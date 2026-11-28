@@ -11,7 +11,7 @@ ver="${1:?usage: scripts/release.sh X.Y.Z [--push]}"; push=0; [ "${2:-}" = "--pu
 [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must look like 1.2.3"; exit 1; }
 tag="v$ver"
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "run this on main"; exit 1; }
-[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "the tree has uncommitted changes"; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no | grep -v ' CHANGELOG.md$' || true)" ] || { echo "the tree has uncommitted changes (only CHANGELOG.md may be uncommitted: it goes into the release commit)"; exit 1; }
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && { echo "tag $tag already exists"; exit 1; }
 grep -qE "^## +v?${ver//./\\.}( |$)" CHANGELOG.md || { echo "CHANGELOG.md has no section for $ver"; exit 1; }
 cur="$(node -p "require('./package.json').version")"
