@@ -1732,3 +1732,7 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
 .cg-opt > span { font-weight: 600; } .cg-opt.primary small { opacity: .9; }
 .wz-note + .wz-note { margin-top: 10px; }
 .cg-hold .cg-opts { max-width: 520px; }
+
+/* task card: the explicit "done" / "reopen" button under the meta line */
+.tc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.tc-actions .tc-done { min-height: 40px; padding-inline: 16px; font-weight: 600; }
