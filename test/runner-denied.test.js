@@ -70,3 +70,21 @@ test('an assistant message never ends with a signature; the name inside a senten
   assert.equal(send(a, `מה ${n.name_he} צריך לעשות?`), `מה ${n.name_he} צריך לעשות?`, 'a name inside the sentence stays');
   assert.equal(send(owner, `תודה. ${n.name_he}`), `תודה. ${n.name_he}`, 'the owner\'s own message is never changed');
 });
+
+test('one answer per owner message also across a cut-off run: the retry replaces the interrupted run\'s reply and is told so', () => {
+  process.env.MESIMOT_SEMANTIC = '0';
+  const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createChat } = require('../lib/chat');
+  const db = open(':memory:'); const store = createStore(db); const chat = createChat(db, store, createKnowledge(db, store));
+  const owner = store.ownerId(), a = store.assistantId();
+  const ask = chat.sendChat(owner, { text: 'יובל התייחס לזה?' });
+  const r1 = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
+  db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(r1, ask.id);
+  const first = chat.sendChat(a, { text: 'תשובה מהריצה שנקטעה' }, { agent: true });
+  db.prepare("UPDATE claude_runs SET finished_at=?, error='interrupted' WHERE id=?").run(new Date().toISOString(), r1);
+  const r2 = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
+  db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(r2, ask.id);
+  const second = chat.sendChat(a, { text: 'התשובה המלאה' }, { agent: true });
+  assert.equal(second.id, first.id, 'the retry edits the cut-off reply instead of adding a second one');
+  assert.equal(second.text, 'התשובה המלאה'); assert.match(second.note, /REPLACED/);
+  assert.equal(chat.listChat({ limit: 10 }).filter((m) => m.author === 'claude').length, 1);
+});

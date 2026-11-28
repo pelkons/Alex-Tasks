@@ -316,7 +316,7 @@
           <h3 class="cs-h"><span>הערות ועדכונים</span><span class="cs-n" x-text="(detail.notes || []).length"></span></h3>
           <ol class="tl">
             <template x-for="n in notesView()" :key="n.id">
-              <li class="tl-item"><div class="tl-meta"><span x-text="dayTime(n.created_at)" :title="fmtDateTime(n.created_at)"></span><span x-show="n.author" x-text="' · '+n.author"></span></div><div class="tl-text" dir="auto" x-text="n.text"></div></li>
+              <li class="tl-item"><div class="tl-meta"><span x-text="dayTime(n.created_at)" :title="fmtDateTime(n.created_at)"></span><span x-show="n.author" x-text="' · '+n.author"></span></div><div class="tl-text" dir="auto" x-html="chatHtml(n.text, detail.refs)" @click="chatClick($event)"></div></li>
             </template>
           </ol>
           <button type="button" class="tc-more" x-show="notesView().length < (detail.notes || []).length" @click="unfold('notes:'+detail.id)" x-text="'עוד '+((detail.notes || []).length - notesView().length)+' הערות'"></button>
