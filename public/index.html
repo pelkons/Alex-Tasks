@@ -20,7 +20,7 @@
 <script src="/assets/app.js"></script>
 <script defer src="/assets/vendor/alpine.min.js"></script>
 </head>
-<body x-data="app()" x-init="init()" x-cloak>
+<body x-data="app()" x-cloak><!-- Alpine 3 calls init() of the data object by itself: an x-init="init()" here ran everything twice (two poll loops, double timers) -->
 
 <header class="topbar">
   <div class="topbar-in">
