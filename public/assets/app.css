@@ -1716,3 +1716,4 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
 /* settings: updates */
 .upd-log { margin: 4px 0 0; padding-inline-start: 18px; line-height: 1.6; }
 .upd-tail { margin: 8px 12px; padding: 8px 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.wz select { padding-left: 38px; padding-right: 14px; text-align: start; }
