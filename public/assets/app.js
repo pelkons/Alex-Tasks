@@ -980,12 +980,26 @@ function app() {
           if (this.route.name === 'task' && add.some((m) => m.scope === 'task' && m.task_id === this.route.id)) { await this.loadDetail(true); this.scrollTaskFeed(); }
           if (stick) this.scrollFeed(); else this.newBelow += add.length;
         }
+        await this.chatChangesPoll();
       } else {
         const first = await this.api('GET', '/api/chat?limit=80');
         if (!Array.isArray(first)) throw new Error('chat list');
         this.chatMsgs = first.map((m) => this.normMsg(m)).filter(Boolean);
         this.lastMsgId = this.chatMsgs.length ? this.chatMsgs[this.chatMsgs.length - 1].id : 0;
         this.markSeen(); this.scrollFeed();
+        this._chatSince = null; await this.chatChangesPoll();
+      }
+    },
+    // a message already shown can change later (the assistant's retry rewrites its reply, an edit, a deletion): apply those changes in place
+    async chatChangesPoll() {
+      let r; try { r = await this.api('GET', '/api/chat/changes' + (this._chatSince ? '?since=' + encodeURIComponent(this._chatSince) : '')); } catch { return; }
+      if (!r || !r.now) return;
+      const first = !this._chatSince; this._chatSince = r.now;
+      if (first) return;
+      if (Array.isArray(r.deleted) && r.deleted.length) this.chatMsgs = this.chatMsgs.filter((m) => !r.deleted.includes(m.id));
+      for (const x of r.changed || []) {
+        const i = this.chatMsgs.findIndex((m) => m.id === x.id);
+        if (i >= 0) { const n = this.normMsg(x); if (n) this.chatMsgs.splice(i, 1, n); }
       }
     },
     wide() { return window.matchMedia('(min-width: 1024px)').matches; },

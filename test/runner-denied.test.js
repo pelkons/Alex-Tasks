@@ -13,3 +13,46 @@ test('commands refused by the permission system are listed, the ones that ran ar
   assert.deepStrictEqual(deniedCommands({ raw: '' }), []);
   assert.deepStrictEqual(deniedCommands({}), []);
 });
+
+test('a refused attempt: its chat replies are withdrawn (Telegram copy deleted), cards and other runs stay; the page learns about the change', () => {
+  process.env.MESIMOT_SEMANTIC = '0';
+  const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createChat } = require('../lib/chat');
+  const { withdrawReplies } = require('../lib/runner');
+  const db = open(':memory:'); const store = createStore(db); const chat = createChat(db, store, createKnowledge(db, store));
+  const owner = store.ownerId(), a = store.assistantId();
+  const ask = chat.sendChat(owner, { text: 'שלח לי מייל לדוגמה' });
+  const runId = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
+  db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(runId, ask.id);
+  const since = chat.chatChanges({}).now;
+  const floor = db.prepare('SELECT MAX(id) m FROM chat_messages').get().m;
+  const bad = chat.sendChat(a, { text: 'לא הצלחתי לשלוח' }, { agent: true });
+  db.prepare('UPDATE chat_messages SET telegram_message_id=77 WHERE id=?').run(bad.id);
+  const card = db.prepare("INSERT INTO chat_messages (author, channel, text, created_at, run_id, outbox_id) VALUES ('claude', 'web', 'card', ?, ?, 9)").run(new Date().toISOString(), runId).lastInsertRowid;
+  const deletedTg = [];
+  assert.equal(withdrawReplies(db, runId, floor, { tgDelete: (id) => deletedTg.push(id) }), 1);
+  assert.ok(db.prepare('SELECT deleted_at FROM chat_messages WHERE id=?').get(bad.id).deleted_at, 'the refused attempt\'s reply is hidden');
+  assert.ok(!db.prepare('SELECT deleted_at FROM chat_messages WHERE id=?').get(card).deleted_at, 'a card stays');
+  assert.ok(!db.prepare('SELECT deleted_at FROM chat_messages WHERE id=?').get(ask.id).deleted_at, 'the owner\'s message stays');
+  const again = chat.sendChat(a, { text: 'הכנתי טיוטה לאישור' }, { agent: true });
+  assert.notEqual(again.id, bad.id, 'the retry\'s answer is a new message, not an edit of the hidden one');
+  const ch = chat.chatChanges({ since });
+  assert.ok(ch.deleted.includes(bad.id), 'the open page is told to remove it');
+  return new Promise((r) => setImmediate(() => { assert.deepEqual(deletedTg, [77]); r(); }));
+});
+
+test('chat changes: a reply rewritten in place reaches a page that already shows it', () => {
+  process.env.MESIMOT_SEMANTIC = '0';
+  const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createChat } = require('../lib/chat');
+  const db = open(':memory:'); const store = createStore(db); const chat = createChat(db, store, createKnowledge(db, store));
+  const owner = store.ownerId(), a = store.assistantId();
+  const ask = chat.sendChat(owner, { text: 'מה המצב?' });
+  const runId = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
+  db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(runId, ask.id);
+  const first = chat.sendChat(a, { text: 'תשובה ראשונה' }, { agent: true });
+  const t0 = chat.chatChanges({}); assert.deepEqual([t0.changed.length, t0.deleted.length], [0, 0]);
+  const second = chat.sendChat(a, { text: 'תשובה מתוקנת' }, { agent: true });
+  assert.equal(second.id, first.id, 'one reply per owner message: the second edits the first');
+  const ch = chat.chatChanges({ since: t0.now });
+  assert.equal(ch.changed.length, 1); assert.equal(ch.changed[0].id, first.id); assert.equal(ch.changed[0].text, 'תשובה מתוקנת');
+  const old = chat.chatChanges({ since: new Date(Date.now() + 60000).toISOString() }); assert.equal(old.changed.length, 0, 'an edit older than the page\'s last check is not sent again');
+});
