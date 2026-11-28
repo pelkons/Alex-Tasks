@@ -18,7 +18,7 @@ short signal that opens the right page of the site.
   (a question, a confirmation, an approval) is dropped too.
 - **Dedupe and tag.** The same event is queued once (20 hours). Items of one kind share a `tag` (for example all "Alex is waiting for an answer"
   items use `waiting`, a task uses `task:<id>`), so the phone shows one notification per thing; a new one replaces it.
-- **Quiet hours and Shabbat** are the same setting as for e-mail and Telegram. An item waits until they end, except system alerts
+- **Quiet hours and Shabbat** are the same setting as for Telegram. An item waits until they end, except system alerts
   (health and watchdog already decide what may break them, exactly as for Telegram) and an answer to a message the owner has just written.
 
 ## What is pushed

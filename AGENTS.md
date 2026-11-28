@@ -11,7 +11,7 @@ Two different agents use this repository. Do not mix them up:
 
 1. Linux server, Node (20+), Fastify, one SQLite file encrypted with SQLCipher, files encrypted with AES-GCM.
 2. `bin/mesimot-server` runs the site and API on `127.0.0.1:8110` and a second listener for Alex Link on the Tailscale address, port 8130.
-3. `bin/mesimot-runner` polls the mailbox and Telegram, batches events, starts the assistant, and runs the scheduled jobs.
+3. `bin/mesimot-runner` polls Telegram, batches events, starts the assistant, and runs the scheduled jobs.
 4. The assistant is the owner's own Claude Code, Codex or Gemini CLI, run headless (`lib/agents/`). No model and no vendor key is in the code.
 5. The assistant works through built-in MCP tools (`bin/mesimot-mcp`) or the `mesimot` CLI. Both call the server's HTTP API.
 6. Correctness is enforced in code, not by instructions: `lib/context.js`, `lib/apply.js`, `lib/gate.js`, `lib/entities.js`.
@@ -28,7 +28,6 @@ bin/        entry points: mesimot (CLI), mesimot-server, mesimot-runner, mesimot
 lib/        server and logic (one file per concern; see the flow table below)
   agents/   adapters for claude-code, codex, gemini; models.js = per-job model routing
   mcp/      the built-in tool server: tools.js (every tool), mode.js (switch, profiles), validate.js, api.js
-  mail/     mail providers: agentmail, imap (Proton Bridge)
 public/     the web app: index.html, assets/, partials/ (shared blocks, setup wizard), sw.js, manifest
 agent/      AGENTS.template.md (the assistant's rules), memory.example/, memory/ (the owner's, untracked)
 deploy/     install.sh, units.sh, systemd/ (user units), check-agent.sh, backup.sh, telegram-local.sh
@@ -49,7 +48,7 @@ Secrets live in `~/.config/mesimot/` (`env`, `db.key`, `outbox-sign.key`, `vapid
 | Live mail from Alex Link | `lib/ingest.js` (storage, listener), `lib/importer.js` (threads, triage, digest), `lib/connector.js` (pairing, devices, roles, installer publishing) | `docs/OUTLOOK-INGEST.md`, `docs/CONNECTOR-APP.md` |
 | Old-mail archive | `lib/archive.js`, `bin/mesimot-archive` | `docs/OUTLOOK-INGEST.md` |
 | Deletions in Outlook | `lib/presence.js`, `lib/trash.js` | `docs/OUTLOOK-INGEST.md`, `docs/TRASH.md` |
-| Other mail routes | `lib/email.js`, `lib/mail/*`, `lib/importer.js` | `docs/PROTON.md` |
+| Mail from dropped files | `lib/importer.js` (`lib/email.js` holds the shared helpers `ingestMessage`, `ensureContacts`) | `docs/HOW-IT-WORKS.md` |
 | A run of the assistant | `lib/runner.js` (prompts, batching, jobs), `lib/agents/*`, `lib/context.js`, `lib/apply.js`, `lib/gate.js` | `docs/HOW-IT-WORKS.md` |
 | Tools of the assistant | `lib/mcp/tools.js`, `lib/mcp/mode.js`, `bin/mesimot-mcp` | `docs/MCP.md` |
 | Model per job, usage limits | `lib/agents/models.js`, `lib/usage.js` | `docs/HOW-IT-WORKS.md` |

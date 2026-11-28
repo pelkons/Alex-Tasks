@@ -116,7 +116,7 @@ Rules for every part:
    * Explain in one line that the built-in tools (MCP) are on.
 3. **"מיילים נכנסים"** (incoming mail).
    * Option 1, recommended: "Outlook במחשב Windows (Alex Link)". It shows the download button, "חבר מחשב חדש" with the code and a copy button, and live status (waiting, connected, last mail received). These come from the existing connector APIs.
-   * Option 2: a mailbox for forwarding (AgentMail or Proton Bridge). Fields for the known keys only. They are written to `~/.config/mesimot/env` (mode 600) by an owner-only endpoint that only knows a fixed allowlist of keys, never returns stored values (it only says "מוגדר"), and restarts the runner.
+   * Option 2 (dropped before the release: the assistant has no mailbox of its own): a mailbox for forwarding (AgentMail or Proton Bridge). Fields for the known keys only. They are written to `~/.config/mesimot/env` (mode 600) by an owner-only endpoint that only knows a fixed allowlist of keys, never returns stored values (it only says "מוגדר"), and restarts the runner.
    * Status ✅ when either one works.
 4. **"טלגרם והתראות"** (Telegram and notifications).
    * Telegram: BotFather instructions in 3 lines, a token field (same env endpoint), then the existing binding flow with the code, and "שלח הודעת בדיקה".

@@ -19,22 +19,21 @@ Found by reading the code (`lib/runner.js`, `lib/importer.js`, `lib/ingest.js`, 
 | 1 | **Live Outlook mail burst** | `lib/ingest.js` `mail()` -> `importer.adoptLive()` (rolling batch, `liveBatch`) -> runner `importTick` | the connector pushes many NEW (non-archive) mails: an old `mail_since`, a re-pairing, hundreds of mails moved into the Inbox | one triage run per 40 threads, then one run per relevant thread (about 1.5 runs with the validation gate), unbounded | hold at the `parsed` step (section 3.1) |
 | 2 | **Outlook backfill batches** | `importer.liveBatch(backfill)` (`meta.backfill`), same pipeline as 1 | the connector sends an older period as a non-archive backfill | same as 1 (the real history has a 494-mail backfill that cost about $36 and an earlier 458-mail import about $179) | same hold |
 | 3 | **Bulk import dropped in the chat** | `importer.intake()` / `isBatch()` (4 or more mail files, any zip) -> `startFromFiles()` -> runner `importTick` -> `triageImport` | the owner drops an Outlook export | triage (cheap model, 40 threads per call) plus one run per relevant thread | same hold |
-| 4 | **Mail batch forwarded as attachments** | `importer.intakeMailBatch()` (called from `lib/email.js` `pollOnce`) | one mail with 4 or more mail messages attached | same as 3 | same hold |
-| 5 | **Container re-run** | `scripts/reprocess-containers.js` -> `importer.startFromFiles()` | a repair script run by hand | same as 3 | same hold (the import pipeline is shared) |
-| 6 | **Forwarded mail backlog** | `lib/email.js` `pollOnce` -> events -> runner `decideBase` -> `runOnce('batch')` (5 mails per run) | the owner forwards many single mails, or released staged uploads | one run per 5 mails | backlog hold in `decideBase` (section 3.2) |
-| 7 | **Import audit** | `runner.auditImportOnce` (`bin/mesimot-runner --audit-import`) | CLI by hand | one cheap run per 40 tasks | bounded and cheap; the CLI prints the estimate (`--yes` above the threshold) |
-| 8 | **Writing-style analysis** | `runner.styleAnalyseOnce` <- `bin/mesimot style analyse`, `lib/setup.js` `startAnalysis` (wizard and Settings button), `bin/mesimot-runner --style-analyse` | owner CLI, the web button, or the assistant's mass-work request | one cheap run per target (person, group, role, default), budget 40 | `styleAnalyseOnce` refuses above the threshold without `confirmed`; the web button and the CLI show the estimate first |
-| 9 | **Project passport backfill** | `runner.profileBackfillOnce` <- `bin/mesimot-runner --profile-backfill` | CLI, or the assistant's mass-work request | one run per active project (up to 60 turns each) plus one validation re-prompt | same refusal without `confirmed` |
-| 10 | **Facts backfill** | `runner.factsBackfillOnce(emailIds)` <- `--facts-backfill`, `reingestTick` | CLI, re-ingest queue | ONE run for ALL the given mails (the prompt grows with the list) | the function now works in chunks of 10 mails per run, and refuses above the threshold without `confirmed` |
-| 11 | **Files backfill** | `runner.filesBackfillOnce(fileIds)` <- `--files-backfill`, `reingestTick` | CLI, re-ingest queue | one run per file section, plus one per file | same refusal |
-| 12 | **Re-ingest queue** | `runner.reingestTick` (every 2 minutes, 3 mails per tick) | the connector re-sends mail that was garbled; each such mail goes to `reingest_queue` | unbounded backlog: 3 mails per tick, every tick, until the queue is empty | backlog hold when the queue is above the threshold (section 3.5) |
-| 13 | **Mass work asked in the chat** | the assistant has NO tool or command that starts items 8 to 11 (`style analyse` is `CLI_ONLY`, the runner flags are not reachable from its shell) | the owner asks "go over all the old mails", "analyse all the files" | the assistant would loop inside ONE chat run | new tool `bulk_request` (CLI `mesimot bulk request`): the only way the assistant can ask for mass work, and it always goes through the gate |
-| 14 | **Name fix after a mass import** | `runner.nameFix` (after every run) | many contacts with Latin-only names | ONE run per call, but the prompt carried every such contact | capped at 40 contacts per call (each tried at most twice, as before) |
-| 15 | **Entity resolution** | `runOnce` context (`requiredEntities`), one re-prompt | per run | at most 1 extra pass per run | bounded per run, no gate needed |
-| 16 | **Curator** | `runner.curatorOnce` (weekly timer) | timer | 1 run plus at most 2 validation rounds; the prompt is the memory files (bounded by `MEM_WORDS`) | bounded, no gate needed; `usage.js` already delays it under the daily budget |
-| 17 | **Pulse** | `runner.pulseOnce` | timer, at most once per slot | 1 run plus 1 correction | bounded |
-| 18 | **Reconcile** | `runner.reconcileOnce` (daily, and after each finished non-live import) | timer, import end | 1 run; the prompt has at most 60 tasks, 40 mails, 30 chat messages, 20 files | bounded; one per finished import (each import is itself gated) |
-| 19 | **Web search, chat, task chat** | `runOnce('chat')`, `webOnce` | a message of the owner | one run | normal use, never gated |
+| 4 | **Container re-run** | `scripts/reprocess-containers.js` -> `importer.startFromFiles()` | a repair script run by hand | same as 3 | same hold (the import pipeline is shared) |
+| 5 | **Single-mail backlog** | events -> runner `decideBase` -> `runOnce('batch')` (5 mails per run) | many single unprocessed mails, or released staged uploads | one run per 5 mails | backlog hold in `decideBase` (section 3.2) |
+| 6 | **Import audit** | `runner.auditImportOnce` (`bin/mesimot-runner --audit-import`) | CLI by hand | one cheap run per 40 tasks | bounded and cheap; the CLI prints the estimate (`--yes` above the threshold) |
+| 7 | **Writing-style analysis** | `runner.styleAnalyseOnce` <- `bin/mesimot style analyse`, `lib/setup.js` `startAnalysis` (wizard and Settings button), `bin/mesimot-runner --style-analyse` | owner CLI, the web button, or the assistant's mass-work request | one cheap run per target (person, group, role, default), budget 40 | `styleAnalyseOnce` refuses above the threshold without `confirmed`; the web button and the CLI show the estimate first |
+| 8 | **Project passport backfill** | `runner.profileBackfillOnce` <- `bin/mesimot-runner --profile-backfill` | CLI, or the assistant's mass-work request | one run per active project (up to 60 turns each) plus one validation re-prompt | same refusal without `confirmed` |
+| 9 | **Facts backfill** | `runner.factsBackfillOnce(emailIds)` <- `--facts-backfill`, `reingestTick` | CLI, re-ingest queue | ONE run for ALL the given mails (the prompt grows with the list) | the function now works in chunks of 10 mails per run, and refuses above the threshold without `confirmed` |
+| 10 | **Files backfill** | `runner.filesBackfillOnce(fileIds)` <- `--files-backfill`, `reingestTick` | CLI, re-ingest queue | one run per file section, plus one per file | same refusal |
+| 11 | **Re-ingest queue** | `runner.reingestTick` (every 2 minutes, 3 mails per tick) | the connector re-sends mail that was garbled; each such mail goes to `reingest_queue` | unbounded backlog: 3 mails per tick, every tick, until the queue is empty | backlog hold when the queue is above the threshold (section 3.5) |
+| 12 | **Mass work asked in the chat** | the assistant has NO tool or command that starts items 8 to 11 (`style analyse` is `CLI_ONLY`, the runner flags are not reachable from its shell) | the owner asks "go over all the old mails", "analyse all the files" | the assistant would loop inside ONE chat run | new tool `bulk_request` (CLI `mesimot bulk request`): the only way the assistant can ask for mass work, and it always goes through the gate |
+| 13 | **Name fix after a mass import** | `runner.nameFix` (after every run) | many contacts with Latin-only names | ONE run per call, but the prompt carried every such contact | capped at 40 contacts per call (each tried at most twice, as before) |
+| 14 | **Entity resolution** | `runOnce` context (`requiredEntities`), one re-prompt | per run | at most 1 extra pass per run | bounded per run, no gate needed |
+| 15 | **Curator** | `runner.curatorOnce` (weekly timer) | timer | 1 run plus at most 2 validation rounds; the prompt is the memory files (bounded by `MEM_WORDS`) | bounded, no gate needed; `usage.js` already delays it under the daily budget |
+| 16 | **Pulse** | `runner.pulseOnce` | timer, at most once per slot | 1 run plus 1 correction | bounded |
+| 17 | **Reconcile** | `runner.reconcileOnce` (daily, and after each finished non-live import) | timer, import end | 1 run; the prompt has at most 60 tasks, 40 mails, 30 chat messages, 20 files | bounded; one per finished import (each import is itself gated) |
+| 18 | **Web search, chat, task chat** | `runOnce('chat')`, `webOnce` | a message of the owner | one run | normal use, never gated |
 
 Not a gate target (no assistant call): the archive path (`lib/archive.js`), the code-only repair scripts (the `backfill-*` files in `scripts/`), the housekeeping.
 
@@ -85,7 +84,7 @@ The choices are applied by `importer.applyHold()`:
 sees it (`processed_at` is set, no event, no run). It is the zero-cost path of the plan; for mail that arrived through `/ingest/mail` it is the effect of
 the archive path without moving the already stored file (a deviation from the plan, see below).
 
-Mail forwarded one by one to the assistant's mailbox (`lib/email.js`) waits in the table `emails` with no import row. `costgate.gateLiveMail()` (called from
+Single mails without an import row wait in the table `emails`. `costgate.gateLiveMail()` (called from
 `decideBase`) holds a pile of `bulk_burst_mails` unprocessed mails above the threshold; while the hold is open neither the mail nor its events start a run
 (`heldMailCut` in the runner), and the owner's messages still run at once.
 
@@ -173,5 +172,5 @@ two kinds would have been a normal day and the last two are exactly what the gat
 ## 7. Tests
 
 `test/costgate.test.js` (estimates from history and from defaults, thresholds, one card per hold, burst versus normal day, each mail choice, the timeout,
-owner-only answers on the web and in Telegram, forwarded mail, re-ingest, style, backfills, mass-work request, wizard 409, CLI `--yes`),
+owner-only answers on the web and in Telegram, single-mail backlog, re-ingest, style, backfills, mass-work request, wizard 409, CLI `--yes`),
 `scripts/test-costgate-ui.js` (Playwright: the card, Settings and the style panel at 360, 412 and 1280 px, light and dark).

@@ -21,7 +21,7 @@ If you only want to install it, read [SETUP.md](SETUP.md). If you are a coding a
  +--------------------------------^---------------------------------------------+
                                   | HTTP API, the assistant's own token
  +--------------------------------+---------------------------------------------+
- | bin/mesimot-runner: mail poll, Telegram bot, batching, jobs, push delivery   |
+ | bin/mesimot-runner: Telegram bot, batching, jobs, push delivery             |
  |    starts  the user's agent CLI  (claude -p / codex exec / gemini -p)        |
  |             with built-in MCP tools (bin/mesimot-mcp) or the mesimot CLI     |
  |    then    the validation gate checks what the agent did                     |
@@ -72,9 +72,8 @@ Alex Link ──POST /ingest/mail (.msg + meta)──> lib/ingest.js     stores 
 * **A burst waits for you.** Mail arrives in small batches on a normal day (the largest batch in the first month was 14 mails). When a batch of 30 mails or more, or a bulk import from the chat, would cost more than your threshold (15 runs or $1.5 by default), the import is held after the dedupe step and ONE card in the chat (and in Telegram) shows what it costs: **all**, **only the last 2 or 7 days**, or **from now on** (the mail is kept and searchable, and the assistant never sees it). Nothing is spent until you press a button; with no answer for 7 days the free option is chosen. [COST-GATE.md](COST-GATE.md).
 * The standby computer's mail is refused (`409 standby`), so two computers never feed the same mailbox ([ALEX-LINK.md](ALEX-LINK.md)).
 
-Other routes into the same pipeline:
+Other route into the same pipeline (the assistant has no mailbox of its own: mail comes only from Outlook through Alex Link and from files you drop into the chat):
 
-* **A mailbox.** `lib/email.js` polls the assistant's mailbox every minute through a provider (`lib/mail/`: `agentmail` or `imap` for the Proton Mail Bridge, [PROTON.md](PROTON.md)). It takes only mail from your own addresses, or forwarded by them, that passes a DMARC check. It is optional.
 * **Dropped files.** Exported `.msg`, `.eml` or a zip dropped into the chat start a daily import with the same pipeline and a digest at the end. Above the cost threshold the import is held for your choice, as above.
 * **Chat and Telegram.** Text, voice and files go to the chat.
 
@@ -168,7 +167,7 @@ Rules enforced in code ([OUTBOX-CONNECTOR.md](OUTBOX-CONNECTOR.md)):
 * **Nothing is sent without your approval of the exact text.** Any edit after approval cancels it. An approval older than 24 hours is not honoured.
 * Sending is **off** by default, only your web session can turn it on, and there is a daily limit (default 20).
 * The assistant can only create drafts. There is no approve or send command or tool.
-* The server never sends mail to others. It emails only you (digests, alerts). Mail to other people goes out from your Outlook, so it also lands in your Sent Items.
+* The server sends no email at all. Digests, reminders and alerts reach you in the chat, Telegram and web push. Mail to other people goes out from your Outlook, so it also lands in your Sent Items.
 * A claimed message with no result is never retried by the server, so nothing is sent twice.
 
 ## Writing-style learning
@@ -198,7 +197,7 @@ Code: `lib/styleanalysis.js` (the analysis), `lib/writingstyle.js` (resolver, ga
 | Unit | What it is |
 |---|---|
 | `mesimot.service` | The site, the API and the Alex Link listener |
-| `mesimot-runner.service` | Mail poll, Telegram bot, the assistant runs, push delivery |
+| `mesimot-runner.service` | Telegram bot, the assistant runs, push delivery |
 | `mesimot-archive.service` | The old-mail worker (low priority) |
 | `mesimot-tunnel.service` | Cloudflare Tunnel (only when `config/cloudflared.yml` exists) |
 | `mesimot-botapi.service` | The local Telegram Bot API server (optional, [TELEGRAM.md](TELEGRAM.md)) |
@@ -207,12 +206,12 @@ Code: `lib/styleanalysis.js` (the analysis), `lib/writingstyle.js` (resolver, ga
 
 | Timer | When | What |
 |---|---|---|
-| `mesimot-daily` | Sun to Thu 08:00 | Morning reminders (code only) and the mail digest |
+| `mesimot-daily` | Sun to Thu 08:00 | Morning reminders (code only) and the morning digest in the chat |
 | `mesimot-pulse` | Sun to Thu, every 2 hours 08:00 to 18:00 | Code finds what needs you; the assistant writes one short message or stays silent |
 | `mesimot-reconcile` | Sun to Thu 18:30 | Checks open tasks against recent mail, chat and files |
 | `mesimot-curator` | Friday 10:00 | Tidies the assistant's memory |
 | `mesimot-usage` | Sunday 08:40 | Weekly usage summary |
-| `mesimot-housekeeping` | 03:00 | Verified mailbox cleanup, recycle-bin expiry, disk check, log rotation, VACUUM |
+| `mesimot-housekeeping` | 03:00 | Recycle-bin expiry, disk check, log rotation, VACUUM |
 | `mesimot-backup` | 03:30 (server clock) | Encrypted database backup into `backups/` |
 | `mesimot-offsite` | 04:15 (server clock) | Optional off-site copy ([BACKUP.md](BACKUP.md)); not enabled by the installer |
 | `mesimot-update` | 04:20 | Check for a release ([UPDATES.md](UPDATES.md)) |

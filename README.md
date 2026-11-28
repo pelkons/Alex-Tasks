@@ -2,7 +2,7 @@
 
 A Hebrew task board that your own coding assistant runs for you.
 
-You forward mail, write or speak in a chat (on the site or in Telegram), and an assistant named **Alex** (the name is yours to change) turns it into tasks, projects, people and calendar items. It links mail threads to the tasks they continue, keeps a card of dated facts per project, drafts replies in your own writing style, and reminds you of what matters. The web app is a window onto the data. The work is done by an AI coding agent that you already have.
+Your Outlook mail arrives through Alex Link; you also write or speak in a chat (on the site or in Telegram), and an assistant named **Alex** (the name is yours to change) turns it into tasks, projects, people and calendar items. It links mail threads to the tasks they continue, keeps a card of dated facts per project, drafts replies in your own writing style, and reminds you of what matters. The web app is a window onto the data. The work is done by an AI coding agent that you already have.
 
 > The interface and the assistant's replies are **Hebrew** (right to left). The code, the command line and these docs are English. A Hebrew version of this page: [README.he.md](README.he.md).
 
@@ -26,7 +26,7 @@ You forward mail, write or speak in a chat (on the site or in Telegram), and an 
  | Your server (Linux, systemd user units)                                         |
  |                                                                                 |
  |  site + API (Fastify, 127.0.0.1:8110)   <->   encrypted SQLite database + files |
- |  runner: mail poll, Telegram bot, timers, jobs                                  |
+ |  runner: Telegram bot, timers, jobs                                       |
  |        |                                                                        |
  |        v                                                                        |
  |  the assistant = your own Claude Code / Codex / Gemini CLI                      |
@@ -46,7 +46,7 @@ The assistant never touches the database directly. It calls the same API as the 
 * **Mail from Outlook** through *Alex Link*, a small Windows program: new mail and calendar changes arrive within minutes; one morning digest, and an immediate message only for urgent items.
 * **Old mail archive**: the server can take tens of thousands of old messages and make them searchable without any assistant calls. It is a server feature with its own upload contract ([docs/OUTLOOK-INGEST.md](docs/OUTLOOK-INGEST.md)); the Alex Link in this repository does not upload it.
 * **Bulk work asks first**: a burst of mail, a big import, the style analysis and the backfills show you their estimate (runs, API-equivalent dollars, days of your normal use) with buttons before the assistant starts: everything, only the recent part, or from now on (free, searchable). Small work never asks. See [docs/COST-GATE.md](docs/COST-GATE.md).
-* **Other mail routes**: forward mail to the assistant's mailbox (AgentMail or Proton Mail through the Bridge), or drag a day of exported `.msg` / `.eml` files into the chat.
+* **Mail from files**: drag a day of exported `.msg` / `.eml` files (or a zip of them) into the chat. The assistant has no mailbox of its own: mail comes only from your Outlook through Alex Link and from files you drop into the chat.
 * **Project card**: dated facts and a short status per project, with the source of each.
 * **Questions answered from your own data** (`mesimot ask`): keyword and semantic search, answers with file and page.
 * **Outgoing mail in your style**: Alex prepares a draft, a code check enforces your writing style, you approve the exact text with a button, Alex Link sends it from Outlook. Nothing is sent without that approval. Alex learns your style from the mail you sent and from your edits, and nothing it learns is used until you approve it.
@@ -95,7 +95,7 @@ Every night at 04:20 the server looks for a newer release on GitHub. By default 
 
 * The agent runs without a screen, with a short list of allowed tools. Mail, attachments and web pages are treated as **data, not instructions**.
 * Correctness is enforced **in code**, not only by instructions to the agent (context requirements, one-transaction apply, the validation gate). See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
-* The server itself emails only the owner. Mail to anyone else is sent only by Alex Link from your Outlook, after you approve the exact text.
+* The server sends no email at all. Mail goes out only through Alex Link from your Outlook, after you approve the exact text. Alerts and reminders reach you in the chat, Telegram and web push.
 * Everything stored on disk is encrypted: the database, files, run logs and backups. One key file protects it, and **losing that key means losing the data**. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
 * Secrets live only in `~/.config/mesimot/` (mode 600), never in the repository. The site needs a login. The Alex Link listener accepts only Tailscale addresses.
 * Your mail, files and chat text are sent to the AI vendor of the agent you chose, as with any use of that agent. Read that vendor's terms.

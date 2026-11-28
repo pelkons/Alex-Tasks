@@ -11,7 +11,6 @@ Start with the [README](../README.md) in the root. A coding agent should start w
 | [TELEGRAM.md](TELEGRAM.md) | The bot: binding, what is sent, approvals with buttons, the local Bot API server for big files. |
 | [UPDATES.md](UPDATES.md) | How updates arrive (states, policies, rollback) and how a maintainer publishes a release. |
 | [PUSH.md](PUSH.md) | Web push notifications on the phone. |
-| [PROTON.md](PROTON.md) | Using Proton Mail through the Bridge as the assistant's mailbox. |
 | [BACKUP.md](BACKUP.md) | The optional nightly encrypted off-site backup to Proton Drive. |
 | [ENCRYPTION.md](ENCRYPTION.md) | What is encrypted, the key, restore on a new server, key rotation. |
 | [TRASH.md](TRASH.md) | The recycle bin: what goes there and how it is restored. |

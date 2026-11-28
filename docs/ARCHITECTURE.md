@@ -7,7 +7,7 @@ a small CLI the agent works through, validation, scheduling, storage and the web
 ```
  owner ── web app (public/, Alpine.js, PWA) ──┐
        ── Telegram bot (text, voice, files) ──┤
-       ── forwarded email (mail provider) ────┤
+       ── Outlook mail, via Alex Link ─────────┤
        ── chat drop of mail files / zip ──────┤
                                               ▼
                      Fastify server (lib/server.js, 127.0.0.1)
@@ -38,23 +38,23 @@ a small CLI the agent works through, validation, scheduling, storage and the web
 | Store | `lib/store.js`, `lib/db.js` | Tasks, projects, people, notes, events (with undo), statuses; migrations are additive. |
 | Knowledge | `lib/knowledge.js`, `lib/docs.js`, `lib/mailfile.js` | Files and chunks (PDF text, OCR, Office, mail files), project facts (dated, superseded, never deleted), knowledge items. |
 | Search | `lib/search.js`, `lib/semantic.js`, `lib/ask.js` | FTS5 keyword search, local e5 embeddings (sqlite-vec), reciprocal-rank fusion; `ask` adds domain synonyms and returns chunks with file and page. |
-| Runner | `lib/runner.js` | Polls the mailbox and Telegram, decides when to run, builds the prompt, calls the adapter, applies the gate loop; also the scheduled jobs. |
+| Runner | `lib/runner.js` | Polls Telegram, decides when to run, builds the prompt, calls the adapter, applies the gate loop; also the scheduled jobs. |
 | Adapters | `lib/agents/*` | One module per agent CLI: tool restrictions, stream parsing, usage and cost. Model and effort are routed per job (`lib/agents/models.js`). |
 | Gate | `lib/gate.js` | The invariants below. |
 | Entities | `lib/entities.js` | Partial people and vague projects, retroactive merge and re-linking. |
 | New projects | `lib/projectask.js` | The assistant cannot create a project (`store.createProject` refuses its actor, the API answers `pending_approval`, the gate reverts a project written around the API). It proposes with `mesimot project propose`; the owner answers one question (site card + attention list + Telegram via `proposals` kinds `project_new` / `project_pick`): yes creates it, "no, it is project Y" adds an alias and moves the waiting items, "not a project" stores the normalized name with variants as rejected, never proposed again. A pending name is asked once; its items stay unassigned, marked "ממתין לאישור פרויקט". |
 | Passport | `lib/profile.js` | The project PASSPORT (buildings, floors, new / existing units, track, commercial, contractor, architect) and the LATEST STATUS PER PROCESS (design, permit, construction, marketing). Dated rows with a source and history; an older value never replaces a newer one; the owner's edit on the site wins and is marked (the assistant never replaces his passport value, and his status only with a strictly newer one); the assistant must give a real `email:`/`file:`/`protocol:`/`chat:` source. CLI `mesimot project profile|status`, `apply` `profile` / `statuses` / `fact_topics` / `profile_checked`; the gate asks when a processed mail or a new protocol speaks about them. Facts carry a topic (design, permit, construction, finance, marketing, people, other) for the grouped list on the project page. One-off backfill: `bin/mesimot-runner --profile-backfill [ids]` (one run per project, background, no chat). |
-| Mail | `lib/mail/*`, `lib/email.js` | An optional mailbox the owner forwards mail to: providers (AgentMail HTTP, IMAP/SMTP for Proton Bridge), scoped folders, verified cleanup, sent copies. It also sends the owner's digests. |
+| Mail helpers | `lib/email.js` | Shared helpers: `ingestMessage` stores one full message as an `emails` row (fixtures, scripts, tests) and `ensureContacts` makes contacts of the addresses seen in a thread. The assistant has no mailbox of its own: mail comes only from Alex Link and from dropped files. |
 | Outlook link | `lib/ingest.js`, `lib/connector.js`, `lib/presence.js`, `lib/archive.js`, `lib/outbox.js` | The main mail route: the listener for Alex Link on the Tailscale address, device pairing and roles, live mail and calendar, the old-mail archive, deletion sync, and outgoing mail with the owner's approval (docs/ALEX-LINK.md, docs/HOW-IT-WORKS.md). |
 | Setup and updates | `lib/setup.js`, `public/partials/setup.html`, `lib/updater.js` | The first-run wizard and updates from GitHub releases (docs/SETUP.md, docs/UPDATES.md). |
 | Import | `lib/importer.js` | The daily bulk email import (below). |
-| Web push | `lib/push.js`, `public/sw.js`, `public/assets/push.js` | Notifications to the installed web app (docs/PUSH.md): a queue any process writes, delivered by the runner; categories, quiet hours and Shabbat as for e-mail and Telegram; a tiny payload (title, one line, a path). Telegram is unchanged. |
+| Web push | `lib/push.js`, `public/sw.js`, `public/assets/push.js` | Notifications to the installed web app (docs/PUSH.md): a queue any process writes, delivered by the runner; categories, quiet hours and Shabbat as for Telegram; a tiny payload (title, one line, a path). Telegram is unchanged. |
 | Usage | `lib/usage.js` | Tokens, cache tokens and API-equivalent cost per agent call, rate-limit back-off, weekly summary. |
 | UI | `public/` | Hebrew-only, RTL, resizable split panes on desktop, bottom-sheet chat on phones. |
 
 ## Pipelines
 
-**Email intake.** Live mail from Outlook arrives through Alex Link (docs/HOW-IT-WORKS.md). A forwarded email (or one typed into the chat) is stored with its thread (participants, dates, normalized subject, project numbers) and its
+**Email intake.** Live mail from Outlook arrives through Alex Link (docs/HOW-IT-WORKS.md). An email (or one typed into the chat) is stored with its thread (participants, dates, normalized subject, project numbers) and its
 attachments, which are downloaded, text-extracted (PDF text, OCR for scans and images, Office files, nested mail) and chunked. `lib/context.js` then finds,
 in code, the related open tasks, earlier mail, project facts, partial people and vague projects, and lists the attachments of related emails.
 The agent must give a decision (close / advance / update / no change) for each related task in ONE `mesimot apply` call, which is rejected as a whole when
@@ -104,9 +104,7 @@ final text after its own checks.
 
 * The agent runs headless with tools limited per adapter: the `mesimot` CLI, read of its own directory and the file archive, write of its memory and
   a scratch directory. Shell redirects, substitutions and the Write tool are denied for the Claude adapter; the gate catches what a looser adapter does.
-* Email and attachment text is wrapped as data in every prompt; the owner-only rule applies to anything the system sends by email.
-* Mail providers work in a scoped folder set (INBOX and the assistant's own folders); nothing else in the mailbox is opened, moved or deleted, and nothing
-  is deleted without a verified local copy.
+* Email and attachment text is wrapped as data in every prompt; the server itself sends no email: mail leaves only through Alex Link's outbox, after the owner approves the exact text.
 * Everything stored is encrypted at rest (database and backups AES-256 via SQLCipher, stored files and run logs AES-256-GCM, one master key in `~/.config/mesimot/db.key`): `docs/ENCRYPTION.md`.
 * Secrets only in `~/.config/mesimot/env` (mode 600); the web password is stored hashed; the API token is for the local CLI.
 * Public exposure is optional (Cloudflare Tunnel); the site needs a login.

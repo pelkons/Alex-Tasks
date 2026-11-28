@@ -69,11 +69,9 @@ When it runs in a terminal it asks these questions. Press Enter to keep the defa
 | Question | Meaning |
 |---|---|
 | Your name in Hebrew / English | The owner's name. |
-| Your email address(es), comma separated | Your work addresses. The first one is the work address. Mail forwarded from these addresses is accepted. |
+| Your email address(es), comma separated | Your work addresses. The first one is the work address. |
 | The assistant's name in Hebrew / English | Default `אלכס` / `Alex`. |
 | Public address of the site | For example `https://tasks.example.com`. Empty means local only, `http://127.0.0.1:8110`. |
-| The assistant's own mailbox address | Only if you forward mail to a mailbox. Empty is fine when you use Alex Link. |
-| Mail provider: `agentmail` or `imap` | Only matters if you use a mailbox. `imap` is for Proton Mail through the Bridge. |
 | Time zone | Default `Asia/Jerusalem`. Used for the timers. |
 | Telegram bot token | Empty means no Telegram for now. |
 
@@ -196,7 +194,7 @@ The wizard has nine steps. Each one shows its **real** state, checked by the ser
 |---|---|---|
 | 1. עליך (About you) | Your names, work email addresses (one per line), role and company (optional), the time zone, the assistant's names. Press save. | The details are saved and are not the defaults. Saving rewrites the configuration (the previous file is kept as `.bak`), re-renders the assistant's instructions and restarts the runner. |
 | 2. המוח של אלכס (The brain) | Pick the agent. If it is missing, the page shows the install and login commands to run in a terminal (section 3). Press "בדוק". | One tiny headless call, up to 60 seconds, the same as `deploy/check-agent.sh`. |
-| 3. מיילים נכנסים (Incoming mail) | Recommended: connect Alex Link (section 6). Or set up a mailbox that you forward mail to: choose AgentMail or Proton Mail Bridge and fill the form. | Alex Link: a device has made contact. Mailbox: it is configured and was polled in the last 30 minutes. |
+| 3. מיילים נכנסים (Incoming mail) | Connect Alex Link (section 6): it is the only way live mail reaches the assistant. Old mail can be dropped into the chat as files. | A device has made contact. |
 | 4. טלגרם והתראות (Telegram and notifications) | Create a bot, paste the token, bind it, and optionally enable push on this device (sections 7 and 8). | The bot is bound to your chat, or at least one device receives push. |
 | 5. שליחת מיילים (Sending mail) | The switch that lets Alex Link send approved mail, the daily limit and the sender address. | Sending is on and an active Alex Link computer exists. |
 | 6. הסגנון שלך (Your style) | Start the analysis of your sent mail (section 9). | Proposed or active styles exist. Needs sent mail in the archive first. |
@@ -206,11 +204,11 @@ The wizard has nine steps. Each one shows its **real** state, checked by the ser
 
 Steps 3, 4, 5, 6 and 7 are optional: they may stay empty without being a problem.
 
-**Where the secrets go.** The wizard can write only a fixed list of keys to the env file of this installation, and only from your logged-in browser session: `MAIL_PROVIDER`, `AGENTMAIL_API_KEY`, the `MAIL_IMAP_*` and `MAIL_SMTP_*` settings, `MAIL_ADDRESS`, `MAIL_OWNER_ADDRESS`, `MAIL_TLS_INSECURE_LOCAL`, and `TELEGRAM_BOT_TOKEN`. It never shows a saved secret back. After saving, the runner restarts so the new values apply. The file is `~/.config/mesimot/env`, or the file named by `MESIMOT_ENV_FILE`.
+**Where the secrets go.** The wizard can write only a fixed list of keys to the env file of this installation, and only from your logged-in browser session: `TELEGRAM_BOT_TOKEN` (any other key is refused). It never shows a saved secret back. After saving, the runner restarts so the new values apply. The file is `~/.config/mesimot/env`, or the file named by `MESIMOT_ENV_FILE`.
 
 ## 6. Alex Link: Outlook on Windows
 
-Alex Link is optional. Without it you can still use the chat, forwarded mail and dropped mail files. With it, mail and calendar flow in by themselves and you can send approved mail from Outlook. The full user guide is [ALEX-LINK.md](ALEX-LINK.md). The short path:
+Alex Link is optional. Without it you can still use the chat and dropped mail files. With it, mail and calendar flow in by themselves and you can send approved mail from Outlook. The full user guide is [ALEX-LINK.md](ALEX-LINK.md). The short path:
 
 1. **[Terminal] Tailscale and the listener.** Alex Link talks to a second listener of the server, `http://<server-tailscale-ip>:8130`, which is bound to the Tailscale address only and accepts only Tailscale source addresses. Install Tailscale on the server and on the PC, and log in on both.
 2. **[Terminal] The listener token.** The listener starts only when `MESIMOT_INGEST_TOKEN` is set in `~/.config/mesimot/env`. The installer creates it (also when you re-run it on an older installation). Check that the listener runs:
@@ -248,14 +246,13 @@ Then in Settings, "התראות וטלגרם", turn on "התראות במכשי�
 
 ## 9. Mail options and sending
 
-There are four ways for mail to reach the assistant. You can use several.
+There are three ways for mail to reach the assistant. The assistant has no mailbox of its own. You can use several.
 
 | Way | Setup |
 |---|---|
 | Alex Link (recommended) | Section 6. Live mail and calendar from Outlook. |
-| Forward to the assistant's mailbox | Wizard step 3. AgentMail needs `AGENTMAIL_API_KEY`; the Proton Mail Bridge needs the `MAIL_IMAP_*` and `MAIL_SMTP_*` settings. See [PROTON.md](PROTON.md) for the Bridge. Only mail from your own addresses, or forwarded by them (a subject starting with FW or Fwd), with a passing DMARC check, is taken. The list of allowed addresses is in Settings, "דואר". |
 | Drag exported mail into the chat | `.msg`, `.eml` or a `.zip` of them. Handled as a daily import. |
-| Type or forward text into the chat or Telegram | Always available. |
+| Type text into the chat or Telegram | Always available. |
 
 ### Enabling sending
 
