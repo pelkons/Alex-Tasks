@@ -1002,6 +1002,19 @@ function app() {
         if (this._chatLoading) return; this._chatLoading = true; // concurrent polls used to push the same message twice
         let add; try { add = await this.api('GET', '/api/chat?after=' + this.lastMsgId); } finally { this._chatLoading = false; }
         if (!Array.isArray(add)) return;
+        await this.addChatMsgs(add);
+        await this.chatChangesPoll();
+      } else {
+        const first = await this.api('GET', '/api/chat?limit=80');
+        if (!Array.isArray(first)) throw new Error('chat list');
+        this.chatMsgs = first.map((m) => this.normMsg(m)).filter(Boolean);
+        this.lastMsgId = this.chatMsgs.length ? this.chatMsgs[this.chatMsgs.length - 1].id : 0;
+        this.markSeen(); this.scrollFeed();
+        this._chatSince = null; await this.chatChangesPoll();
+      }
+    },
+    // new messages for the open page: from the poll, or an answer released when the assistant's run finished (it may have a lower id than the newest message)
+    async addChatMsgs(add) {
         add = add.filter((m) => !this.chatMsgs.some((x) => x.id === m.id));
         if (add.length) {
           const stick = this._stick !== false || add.every((m) => m.author !== 'claude');
@@ -1013,15 +1026,6 @@ function app() {
           if (this.route.name === 'task' && add.some((m) => m.scope === 'task' && m.task_id === this.route.id)) { await this.loadDetail(true); this.scrollTaskFeed(); }
           if (stick) this.scrollFeed(); else this.newBelow += add.length;
         }
-        await this.chatChangesPoll();
-      } else {
-        const first = await this.api('GET', '/api/chat?limit=80');
-        if (!Array.isArray(first)) throw new Error('chat list');
-        this.chatMsgs = first.map((m) => this.normMsg(m)).filter(Boolean);
-        this.lastMsgId = this.chatMsgs.length ? this.chatMsgs[this.chatMsgs.length - 1].id : 0;
-        this.markSeen(); this.scrollFeed();
-        this._chatSince = null; await this.chatChangesPoll();
-      }
     },
     // a message already shown can change later (the assistant's retry rewrites its reply, an edit, a deletion): apply those changes in place
     async chatChangesPoll() {
@@ -1030,10 +1034,12 @@ function app() {
       const first = !this._chatSince; this._chatSince = r.now;
       if (first) return;
       if (Array.isArray(r.deleted) && r.deleted.length) this.chatMsgs = this.chatMsgs.filter((m) => !r.deleted.includes(m.id));
+      const fresh = [];
       for (const x of r.changed || []) {
         const i = this.chatMsgs.findIndex((m) => m.id === x.id);
-        if (i >= 0) { const n = this.normMsg(x); if (n) this.chatMsgs.splice(i, 1, n); }
+        if (i >= 0) { const n = this.normMsg(x); if (n) this.chatMsgs.splice(i, 1, n); } else fresh.push(x);
       }
+      if (fresh.length) await this.addChatMsgs(fresh);
     },
     wide() { return window.matchMedia('(min-width: 1024px)').matches; },
     chatVisible() { return this.wide() || this.chatOpen; },

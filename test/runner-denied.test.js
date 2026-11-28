@@ -49,9 +49,12 @@ test('chat changes: a reply rewritten in place reaches a page that already shows
   const runId = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
   db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(runId, ask.id);
   const first = chat.sendChat(a, { text: 'תשובה ראשונה' }, { agent: true });
+  db.prepare("UPDATE claude_runs SET finished_at=?, error='interrupted' WHERE id=?").run(new Date().toISOString(), runId); // shown to the owner, then the run was cut off
   const t0 = chat.chatChanges({}); assert.deepEqual([t0.changed.length, t0.deleted.length], [0, 0]);
+  const run2 = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
+  db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(run2, ask.id);
   const second = chat.sendChat(a, { text: 'תשובה מתוקנת' }, { agent: true });
-  assert.equal(second.id, first.id, 'one reply per owner message: the second edits the first');
+  assert.equal(second.id, first.id, 'one reply per owner message: the retry edits the reply the owner already saw');
   const ch = chat.chatChanges({ since: t0.now });
   assert.equal(ch.changed.length, 1); assert.equal(ch.changed[0].id, first.id); assert.equal(ch.changed[0].text, 'תשובה מתוקנת');
   const old = chat.chatChanges({ since: new Date(Date.now() + 60000).toISOString() }); assert.equal(old.changed.length, 0, 'an edit older than the page\'s last check is not sent again');
@@ -87,4 +90,24 @@ test('one answer per owner message also across a cut-off run: the retry replaces
   assert.equal(second.id, first.id, 'the retry edits the cut-off reply instead of adding a second one');
   assert.equal(second.text, 'התשובה המלאה'); assert.match(second.note, /REPLACED/);
   assert.equal(chat.listChat({ limit: 10 }).filter((m) => m.author === 'claude').length, 1);
+});
+
+test('one final answer: during a run the owner does not see the assistant\'s text; when the run ends it appears once, unedited', () => {
+  process.env.MESIMOT_SEMANTIC = '0';
+  const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createChat } = require('../lib/chat');
+  const db = open(':memory:'); const store = createStore(db); const chat = createChat(db, store, createKnowledge(db, store));
+  const owner = store.ownerId(), a = store.assistantId();
+  const ask = chat.sendChat(owner, { text: 'שלחתי על זה מייל, נכון?' });
+  const since = chat.chatChanges({}).now;
+  const runId = chat.startRun('chat', 1); db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(runId, ask.id);
+  chat.sendChat(a, { text: 'טיוטה ראשונה של התשובה' }, { agent: true });
+  const fin = chat.sendChat(a, { text: 'כן, שלחת ב-26/11 בבוקר.' }, { agent: true });
+  const mine = (o) => chat.listChat({ limit: 20 }, { owner: o }).filter((m) => m.author === 'claude');
+  assert.equal(mine(true).length, 0, 'the owner sees nothing while the run works');
+  assert.equal(mine(false).length, 1, 'the assistant and the code still see it');
+  assert.equal(chat.chatChanges({ since }).changed.length, 0, 'not released yet');
+  chat.finishRun(runId, {});
+  const shown = mine(true); assert.equal(shown.length, 1); assert.equal(shown[0].text, 'כן, שלחת ב-26/11 בבוקר.');
+  assert.ok(!db.prepare('SELECT edited_at FROM chat_messages WHERE id=?').get(fin.id).edited_at, 'no "edited" mark: the owner never saw the first wording');
+  assert.ok(chat.chatChanges({ since }).changed.some((m) => m.id === fin.id), 'an open page learns about the released answer');
 });
