@@ -3,7 +3,7 @@
 Newest first. Every release has an English part and a Hebrew part; the Hebrew part is what the site shows in Settings, "עדכונים".
 Write for the owner, in plain words: what changed for you, not how the code changed.
 
-## 0.1.0 - 2026-12-01
+## 0.1.0 - 2026-11-28
 
 ### English
 - First release of Alex Tasks: a Hebrew task board that your own coding assistant (Claude Code, Codex or Gemini CLI) runs for you.
