@@ -3,6 +3,30 @@
 Newest first. Every release has an English part and a Hebrew part; the Hebrew part is what the site shows in Settings, "עדכונים".
 Write for the owner, in plain words: what changed for you, not how the code changed.
 
+## 0.1.1 - 2026-11-29
+
+### English
+- One final answer: the assistant's reply appears only when it has finished all its checks, and a shown answer is not changed afterwards. It no longer signs its messages.
+- A mail draft is answered with the draft card alone, without extra text around it.
+- Every project has its own chat, and it also shows the conversations inside the project's tasks. The main chat stays for general matters.
+- Task numbers (#177) are shown in the list and on the card, and the list search finds a task by its number.
+- A clear "done" button on the task card. The task list keeps its place when you close a task.
+- The project list on a wide screen is a tidy table: open and overdue tasks, the nearest due date, the latest status and the last update.
+- The app icon is the beaver itself, whole on every phone.
+- The page asks the server much less often (an old bug ran everything twice), which matters for the workers.dev mirror and its daily limit.
+- Claude Code can run on its official one-year token (`claude setup-token`), so the assistant does not stop when the monthly login expires.
+
+### עברית
+- תשובה אחת סופית: התשובה של העוזר מופיעה רק כשסיים את כל הבדיקות, ואחרי שהופיעה היא לא משתנה. העוזר כבר לא חותם על ההודעות.
+- כשמבקשים מייל, מופיע רק כרטיס הטיוטה עם הכפתורים, בלי טקסט מסביב.
+- לכל פרויקט צ׳אט משלו, ובו גם השיחות שבתוך המשימות של הפרויקט. הצ׳אט הראשי נשאר לנושאים כלליים.
+- מספרי המשימות (#177) מופיעים ברשימה ובכרטיס, והחיפוש ברשימה מוצא משימה לפי המספר.
+- כפתור ברור "סימון כבוצע" בכרטיס המשימה. הרשימה נשארת באותו מקום כשסוגרים משימה.
+- רשימת הפרויקטים במסך רחב היא טבלה מסודרת: משימות פתוחות ובאיחור, היעד הקרוב, המצב האחרון והעדכון האחרון.
+- הסמל של האפליקציה הוא הבונה עצמו, שלם בכל טלפון.
+- הדף פונה לשרת הרבה פחות (תקלה ישנה הריצה הכול פעמיים), וזה חשוב לכתובת הגיבוי ב-workers.dev ולמגבלה היומית שלה.
+- Claude Code יכול לעבוד עם המפתח הרשמי לשנה (`claude setup-token`), כך שהעוזר לא נעצר כשההתחברות החודשית פגה.
+
 ## 0.1.0 - 2026-11-28
 
 ### English
