@@ -1,0 +1,15 @@
+<div class="set-group bk-key-area">
+  <div class="set-row" x-show="!bk.key && !bk.ask"><span class="set-l"><b>מפתח ההצפנה</b><small>בלי המפתח אי אפשר לשחזר את הנתונים מאף גיבוי</small></span>
+    <button class="btn small" @click="bk.ask = true; bk.err = ''; $nextTick(() => $refs.bkpw && $refs.bkpw.focus())">הצג מפתח הצפנה</button></div>
+  <form x-show="bk.ask && !bk.key" @submit.prevent="bkShow()" class="set-row set-col bk-form">
+    <label class="field"><span>הקלידו שוב את סיסמת האתר</span>
+      <input type="password" x-ref="bkpw" x-model="bk.pw" autocomplete="current-password" aria-label="סיסמת האתר"></label>
+    <p class="sm cn-err" x-show="bk.err" x-text="bk.err"></p>
+    <div class="btnrow"><button class="btn small primary" type="submit" :disabled="bk.busy || !bk.pw">הצג</button><button class="btn small" type="button" @click="bkHide()">ביטול</button></div>
+  </form>
+  <div x-show="bk.key" class="set-row set-col bk-shown">
+    <div class="bk-key" dir="ltr" x-text="bk.key" @focus="$event.target.select()" tabindex="0"></div>
+    <div class="btnrow"><button class="btn small" @click="copyText(bk.key)">העתק</button><button class="btn small" @click="bkHide()">הסתר</button></div>
+    <p class="sm">שמרו את המפתח ב-Bitwarden. בלי המפתח אי אפשר לשחזר את הנתונים.</p>
+  </div>
+</div>

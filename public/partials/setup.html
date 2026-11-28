@@ -1,0 +1,234 @@
+<div class="wz" data-test="wizard">
+  <template x-if="!wz.st || !st"><div class="empty">טוען…</div></template>
+  <template x-if="wz.st && st">
+  <div>
+    <div class="wz-top">
+      <h1>הגדרה ראשונית</h1>
+      <button class="btn small ghost" @click="wzLater()" data-test="wz-later" x-show="!boot.setup_done">אמשיך אחר כך</button>
+      <button class="btn small ghost" @click="go('/settings?c=setup')" x-show="boot.setup_done">חזרה להגדרות</button>
+    </div>
+    <div class="wz-wrap">
+      <nav class="wz-rail" aria-label="שלבי ההגדרה" data-test="wz-rail">
+        <template x-for="(s, i) in wzSteps()" :key="s.id">
+          <button class="wz-ri" :class="[s.state, {on: s.id === wz.step}]" :aria-current="s.id === wz.step ? 'step' : null" @click="wzGo(s.id)" :data-step="s.id">
+            <span class="wz-ic" :class="s.state" aria-hidden="true" x-text="wzIcon(s.state) || (i + 1)"></span>
+            <span class="wz-rt"><b x-text="s.title"></b><small x-text="s.detail"></small></span>
+          </button>
+        </template>
+      </nav>
+
+      <section class="wz-main">
+        <div class="wz-prog" data-test="wz-prog">
+          <span x-text="'שלב ' + (wzIdx() + 1) + ' מתוך ' + wzSteps().length"></span>
+          <div class="wz-bar" role="progressbar" :aria-valuenow="wzIdx() + 1" aria-valuemin="1" :aria-valuemax="wzSteps().length"><i :style="'width:' + ((wzIdx() + 1) / wzSteps().length * 100) + '%'"></i></div>
+        </div>
+
+        <article class="wz-card" :data-step="wz.step">
+          <header class="wz-ch">
+            <h2 tabindex="-1" x-text="wzCur().title"></h2>
+            <span class="wz-badge" :class="wzCur().state" data-test="wz-badge" x-text="wzWord(wzCur().state)"></span>
+          </header>
+          <p class="wz-intro" x-text="wzCur().intro"></p>
+          <p class="wz-detail" :class="wzCur().state" x-show="wzCur().detail && wz.step !== 'summary'" x-text="wzCur().detail"></p>
+
+          <!-- 1. עליך -->
+          <template x-if="wz.step==='profile'">
+            <form class="wz-form" @submit.prevent="wzSaveProfile()" data-test="wz-profile">
+              <label class="field"><span>השם שלכם בעברית</span><input type="text" x-model="wz.form.name_he" maxlength="80" autocomplete="name" required></label>
+              <label class="field"><span>השם באנגלית</span><input type="text" x-model="wz.form.name_en" maxlength="80" dir="ltr"></label>
+              <label class="field"><span>כתובות דוא״ל של העבודה (כתובת בכל שורה)</span><textarea x-model="wz.form.emails" rows="2" dir="ltr" placeholder="name@example.com" required></textarea></label>
+              <label class="field"><span>תפקיד (לא חובה)</span><input type="text" x-model="wz.form.role" maxlength="100"></label>
+              <label class="field"><span>חברה (לא חובה)</span><input type="text" x-model="wz.form.company" maxlength="100"></label>
+              <label class="field"><span>אזור זמן</span><input type="text" x-model="wz.form.timezone" list="wz-tz" dir="ltr" autocomplete="off"></label>
+              <datalist id="wz-tz"><template x-for="z in (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['Asia/Jerusalem'])" :key="z"><option :value="z"></option></template></datalist>
+              <div class="wz-two">
+                <label class="field"><span>שם העוזר בעברית</span><input type="text" x-model="wz.form.assistant_he" maxlength="40" required></label>
+                <label class="field"><span>שם העוזר באנגלית</span><input type="text" x-model="wz.form.assistant_en" maxlength="40" dir="ltr"></label>
+              </div>
+              <button class="btn primary" type="submit" :disabled="wz.busy === 'profile'" data-test="wz-save-profile">שמירה</button>
+              <p class="wz-err" x-show="wz.err" role="alert" x-text="wz.err"></p>
+            </form>
+          </template>
+
+          <!-- 2. המוח של אלכס -->
+          <template x-if="wz.step==='agent'">
+            <div data-test="wz-agent">
+              <div class="set-group">
+                <template x-for="o in wz.st.agent.options" :key="o.name">
+                  <div class="set-row set-col wz-ag" :data-agent="o.name">
+                    <div class="wz-ag-top"><span class="set-l"><b x-text="o.label"></b>
+                        <small x-text="(o.ready ? 'מותקן בשרת' : 'לא מותקן בשרת') + (o.name === wz.st.agent.name ? ' · נבחר' : '')"></small></span>
+                      <span class="btnrow">
+                        <button class="btn small" x-show="o.name !== wz.st.agent.name" @click="wzPickAgent(o.name)" :disabled="!!wz.busy">בחירה</button>
+                        <button class="btn small primary" x-show="o.name === wz.st.agent.name && o.ready" @click="wzCheckAgent(o.name)" :disabled="!!wz.busy" data-test="wz-agent-check" x-text="wz.busy === 'agent-check' ? 'בודק… (עד דקה)' : (wz.st.agent.check && wz.st.agent.check.agent === o.name ? 'בדוק שוב' : 'בדוק')"></button></span></div>
+                    <template x-if="o.name === wz.st.agent.name && !o.ready || (o.name === wz.st.agent.name && wz.st.agent.check && wz.st.agent.check.agent === o.name && !wz.st.agent.check.ok)">
+                      <div class="wz-cmds">
+                        <small>פותחים מסוף בשרת ומריצים:</small>
+                        <div class="copy-row"><input type="text" readonly dir="ltr" :value="o.help.install" @focus="$event.target.select()" aria-label="פקודת התקנה"><button class="btn small" @click="copyText(o.help.install)">העתקה</button></div>
+                        <div class="copy-row"><input type="text" readonly dir="ltr" :value="o.help.login" @focus="$event.target.select()" aria-label="פקודת התחברות"><button class="btn small" @click="copyText(o.help.login)">העתקה</button></div>
+                        <small class="muted">אחר כך לוחצים על "בדוק שוב". הוראות רשמיות: <span dir="ltr" x-text="o.help.link"></span></small>
+                      </div>
+                    </template>
+                    <p class="wz-res" :class="wz.st.agent.check && wz.st.agent.check.ok ? 'ok' : 'bad'" x-show="o.name === wz.st.agent.name && wz.st.agent.check && wz.st.agent.check.agent === o.name" x-text="wz.st.agent.check ? wz.st.agent.check.text : ''" data-test="wz-agent-res"></p>
+                  </div>
+                </template>
+              </div>
+              <p class="set-hint" x-text="wz.st.agent.mcp && wz.st.agent.mcp !== 'off' ? 'הכלים המובנים של אלכס (MCP) פעילים: הוא מפעיל את המערכת דרך כלים ולא דרך פקודות.' : 'הכלים המובנים של אלכס (MCP) כבויים כרגע. אפשר להפעיל בהגדרות, מודלים ועלויות.'"></p>
+            </div>
+          </template>
+
+          <!-- 3. מיילים נכנסים -->
+          <template x-if="wz.step==='mail'">
+            <div data-test="wz-mail">
+              <h3 class="set-h set-h1">מומלץ: חיבור Outlook במחשב שלכם</h3>
+              <p class="wz-note">Alex Link היא תוכנה קטנה למחשב Windows שבו Outlook פתוח. היא מעבירה לאלכס מיילים ויומן, ושולחת מיילים שאישרתם.</p>
+              <!--#include cn-pair-->
+              <div class="set-group set-gap" data-test="wz-cn-live">
+                <div class="set-row"><span class="set-l"><b>מצב החיבור</b></span><span class="set-val"><b x-text="cn.devices.filter(d => !d.revoked).length ? ingestState() : 'ממתין לחיבור המחשב הראשון'"></b>
+                  <small x-text="cn.devices.filter(d => !d.revoked).length + ' מחשבים מחוברים' + (ingest && ingest.last_contact_at ? ' · קשר אחרון: ' + fmtDateTime(ingest.last_contact_at) : '')"></small></span></div>
+                <div class="set-row" x-show="ingest"><span class="set-l"><b>מיילים</b></span><span class="set-val"><span x-text="ingest ? ingest.mail.total + ' התקבלו' : ''"></span>
+                  <small x-show="ingest && ingest.mail.last_received_at" x-text="ingest && ingest.mail.last_received_at ? 'אחרון: ' + fmtDateTime(ingest.mail.last_received_at) : ''"></small></span></div>
+              </div>
+
+              <h3 class="set-h">או: תיבת דואר שאליה מעבירים מיילים</h3>
+              <details class="set-group wz-box" :open="wzEnvSet('AGENTMAIL_API_KEY') || wzEnvSet('MAIL_IMAP_USER')">
+                <summary class="wz-sum">הגדרת תיבת דואר</summary>
+                <div class="wz-form">
+                  <label class="field"><span>סוג התיבה</span>
+                    <select x-model="wz.mailProv" @focus="wz.mailProv = wz.mailProv || wzEnvVal('MAIL_PROVIDER') || 'agentmail'" data-test="wz-mail-prov">
+                      <option value="">בחירה…</option><option value="agentmail">AgentMail</option><option value="imap">Proton Mail Bridge (IMAP)</option></select></label>
+                  <template x-if="(wz.mailProv || wzEnvVal('MAIL_PROVIDER')) === 'agentmail'">
+                    <div class="wz-form">
+                      <label class="field"><span>כתובת התיבה של אלכס</span><input type="text" x-model="wz.form.inbox" dir="ltr" placeholder="assistant@example.com" @change="wzSaveInbox()"></label>
+                      <label class="field"><span x-text="'מפתח API' + (wzEnvSet('AGENTMAIL_API_KEY') ? ' (מוגדר. להחלפה הקלידו חדש)' : '')"></span><input type="password" x-model="wz.env.AGENTMAIL_API_KEY" autocomplete="off" dir="ltr"></label>
+                      <button class="btn primary" @click="wz.env.MAIL_PROVIDER = 'agentmail'; wzSaveEnv(['MAIL_PROVIDER', 'AGENTMAIL_API_KEY'], 'mailbox')" :disabled="!!wz.busy">שמירה</button>
+                    </div>
+                  </template>
+                  <template x-if="(wz.mailProv || wzEnvVal('MAIL_PROVIDER')) === 'imap'">
+                    <div class="wz-form">
+                      <div class="wz-two"><label class="field"><span>שרת IMAP</span><input type="text" x-model="wz.env.MAIL_IMAP_HOST" :placeholder="wzEnvVal('MAIL_IMAP_HOST') || '127.0.0.1'" dir="ltr"></label>
+                        <label class="field"><span>פורט</span><input type="text" inputmode="numeric" x-model="wz.env.MAIL_IMAP_PORT" :placeholder="wzEnvVal('MAIL_IMAP_PORT') || '1143'" dir="ltr"></label></div>
+                      <div class="wz-two"><label class="field"><span x-text="'משתמש IMAP' + (wzEnvSet('MAIL_IMAP_USER') ? ' (מוגדר)' : '')"></span><input type="text" x-model="wz.env.MAIL_IMAP_USER" dir="ltr" autocomplete="off"></label>
+                        <label class="field"><span x-text="'סיסמת IMAP' + (wzEnvSet('MAIL_IMAP_PASS') ? ' (מוגדרת)' : '')"></span><input type="password" x-model="wz.env.MAIL_IMAP_PASS" dir="ltr" autocomplete="off"></label></div>
+                      <div class="wz-two"><label class="field"><span>שרת SMTP</span><input type="text" x-model="wz.env.MAIL_SMTP_HOST" :placeholder="wzEnvVal('MAIL_SMTP_HOST') || '127.0.0.1'" dir="ltr"></label>
+                        <label class="field"><span>פורט</span><input type="text" inputmode="numeric" x-model="wz.env.MAIL_SMTP_PORT" :placeholder="wzEnvVal('MAIL_SMTP_PORT') || '1025'" dir="ltr"></label></div>
+                      <div class="wz-two"><label class="field"><span x-text="'משתמש SMTP' + (wzEnvSet('MAIL_SMTP_USER') ? ' (מוגדר)' : '')"></span><input type="text" x-model="wz.env.MAIL_SMTP_USER" dir="ltr" autocomplete="off"></label>
+                        <label class="field"><span x-text="'סיסמת SMTP' + (wzEnvSet('MAIL_SMTP_PASS') ? ' (מוגדרת)' : '')"></span><input type="password" x-model="wz.env.MAIL_SMTP_PASS" dir="ltr" autocomplete="off"></label></div>
+                      <label class="field"><span>כתובת התיבה של אלכס</span><input type="text" x-model="wz.env.MAIL_ADDRESS" :placeholder="wzEnvVal('MAIL_ADDRESS') || 'assistant@example.com'" dir="ltr"></label>
+                      <button class="btn primary" @click="wz.env.MAIL_PROVIDER = 'imap'; wzSaveEnv(['MAIL_PROVIDER', 'MAIL_IMAP_HOST', 'MAIL_IMAP_PORT', 'MAIL_IMAP_USER', 'MAIL_IMAP_PASS', 'MAIL_SMTP_HOST', 'MAIL_SMTP_PORT', 'MAIL_SMTP_USER', 'MAIL_SMTP_PASS', 'MAIL_ADDRESS'], 'mailbox')" :disabled="!!wz.busy">שמירה</button>
+                    </div>
+                  </template>
+                  <p class="wz-note">הפרטים נשמרים בקובץ הסודות של השרת ולא מוצגים שוב. אחרי השמירה השירות מופעל מחדש.</p>
+                  <p class="wz-err" x-show="wz.err" role="alert" x-text="wz.err"></p>
+                </div>
+              </details>
+            </div>
+          </template>
+
+          <!-- 4. טלגרם והתראות -->
+          <template x-if="wz.step==='telegram'">
+            <div data-test="wz-telegram">
+              <h3 class="set-h set-h1">טלגרם</h3>
+              <ol class="wz-how"><li>בטלגרם פותחים שיחה עם <bdi dir="ltr">@BotFather</bdi> ושולחים <bdi dir="ltr">/newbot</bdi></li><li>בוחרים שם לבוט, ומקבלים טוקן ארוך</li><li>מדביקים אותו כאן ושומרים</li></ol>
+              <div class="set-group wz-form-in">
+                <div class="wz-form">
+                  <label class="field"><span x-text="'טוקן הבוט' + (wzEnvSet('TELEGRAM_BOT_TOKEN') ? ' (מוגדר. להחלפה הקלידו חדש)' : '')"></span><input type="password" x-model="wz.env.TELEGRAM_BOT_TOKEN" dir="ltr" autocomplete="off" placeholder="123456789:AA..." data-test="wz-tg-token"></label>
+                  <button class="btn primary" @click="wzSaveEnv(['TELEGRAM_BOT_TOKEN'], 'tgtoken')" :disabled="!!wz.busy || !wz.env.TELEGRAM_BOT_TOKEN" data-test="wz-tg-save">שמירת הטוקן</button>
+                  <p class="wz-err" x-show="wz.err" role="alert" x-text="wz.err"></p>
+                </div>
+              </div>
+              <div class="set-gap"><!--#include tg-card--></div>
+              <h3 class="set-h">התראות במכשיר הזה</h3>
+              <!--#include push-switch-->
+              <h3 class="set-h">התקנה כאפליקציה בטלפון</h3>
+              <div class="set-group"><div class="set-row set-col"><small><b>אנדרואיד (Chrome):</b> תפריט ⋮ ← "התקנת האפליקציה" או "הוספה למסך הבית".</small>
+                  <small><b>אייפון (Safari):</b> שיתוף ← "הוסף למסך הבית", ואז פותחים את האפליקציה משם ומפעילים התראות.</small></div></div>
+            </div>
+          </template>
+
+          <!-- 5. שליחת מיילים -->
+          <template x-if="wz.step==='outbox'">
+            <div data-test="wz-outbox">
+              <ol class="wz-how"><li>אלכס כותב טיוטה</li><li>אתם רואים כרטיס עם כפתורי אישור</li><li>אחרי האישור, Outlook במחשב שלכם שולח את המייל</li></ol>
+              <div class="set-group set-gap wz-warn" x-show="!cn.devices.some(d => !d.revoked && d.role === 'active')" data-test="wz-outbox-nolink">
+                <div class="set-row"><span class="set-l"><small>השליחה צריכה Alex Link פעיל. בלי מחשב מחובר אפשר לדלג על השלב ולחזור אליו אחר כך.</small></span><button class="btn small" @click="wzGo('mail')">לשלב המיילים</button></div></div>
+              <h3 class="set-h">הפעלה ומגבלה</h3>
+              <!--#include outbox-switch-->
+              <h3 class="set-h">כתובות מורשות</h3>
+              <!--#include allowlist-->
+            </div>
+          </template>
+
+          <!-- 6. הסגנון שלך -->
+          <template x-if="wz.step==='styles'">
+            <div data-test="wz-styles"><!--#include style-analyse--></div>
+          </template>
+
+          <!-- 7. פרויקטים ואנשים -->
+          <template x-if="wz.step==='projects'">
+            <div data-test="wz-projects">
+              <div class="wz-form">
+                <label class="field"><span>ספרו לאלכס על העבודה שלכם: פרויקטים, אנשים חשובים, מי הבוס</span>
+                  <textarea x-model="wz.story" rows="6" maxlength="8000" placeholder="למשל: אני מנהל פרויקט בנייה ברחוב הדקל. הבוס שלי הוא רונית לוי. דנה כהן היא מנהלת העבודה." data-test="wz-story"></textarea></label>
+                <button class="btn primary" @click="wzStory()" :disabled="!!wz.busy || wz.story.trim().length < 10" data-test="wz-story-send">שליחה לאלכס</button>
+                <p class="wz-note">אלכס יציע פרויקטים ואנשים, ואתם מאשרים בצ׳אט. שום דבר לא נוצר בלי אישור.</p>
+                <button class="btn small" x-show="wz.st.story_sent" @click="go('/chat')">פתיחת הצ׳אט</button>
+              </div>
+              <h3 class="set-h">או: רשימת פרויקטים</h3>
+              <div class="wz-form">
+                <label class="field"><span>שם פרויקט בכל שורה</span><textarea x-model="wz.proj" rows="3" data-test="wz-proj"></textarea></label>
+                <button class="btn" @click="wzProjects()" :disabled="!!wz.busy || !wz.proj.trim()" data-test="wz-proj-add">יצירת הפרויקטים</button>
+                <p class="wz-note" x-show="wz.projRes" x-text="wz.projRes"></p>
+                <p class="wz-err" x-show="wz.err" role="alert" x-text="wz.err"></p>
+              </div>
+            </div>
+          </template>
+
+          <!-- 8. גיבוי ועדכונים -->
+          <template x-if="wz.step==='backup'">
+            <div data-test="wz-backup">
+              <h3 class="set-h set-h1">מפתח ההצפנה</h3>
+              <!--#include backup-key-->
+              <h3 class="set-h">גיבוי</h3>
+              <div class="set-group" x-show="bk.st">
+                <div class="set-row"><span class="set-l"><b>גיבוי מקומי אחרון</b></span><span class="set-val" x-text="bk.st && bk.st.local.last_at ? fmtDateTime(bk.st.local.last_at) : 'עוד אין. הגיבוי רץ כל לילה'"></span></div>
+                <div class="set-row"><span class="set-l"><b>גיבוי חיצוני</b></span><span class="set-val" :class="{'bk-bad': bk.st && bk.st.offsite.last_ok === false}" x-text="bk.st ? (bk.st.offsite.configured ? (bk.st.offsite.last_ok ? 'הצליח · ' + fmtDateTime(bk.st.offsite.last_run_at) : 'נכשל: ' + (bk.st.offsite.last_error || '')) : 'עוד לא הוגדר') : ''"></span></div>
+              </div>
+              <p class="set-hint">הגדרת גיבוי חיצוני: ראו את docs/BACKUP.md במאגר הקוד.</p>
+              <h3 class="set-h">עדכונים</h3>
+              <!-- PLACEHOLDER (part C of docs/ONBOARDING-PLAN.md connects this to the update policy of part A) -->
+              <div class="set-group" data-test="wz-updates-placeholder"><div class="set-row"><span class="set-l"><b>מדיניות עדכונים</b><small>תופיע כאן אחרי שמערכת העדכונים תחובר</small></span></div></div>
+            </div>
+          </template>
+
+          <!-- 9. סיכום -->
+          <template x-if="wz.step==='summary'">
+            <div data-test="wz-summary">
+              <div class="set-group">
+                <template x-for="s in wzSteps().filter(x => x.id !== 'summary')" :key="'sum'+s.id">
+                  <button class="set-row wz-sumrow" @click="wzGo(s.id)" :data-step="s.id">
+                    <span class="wz-ic" :class="s.state" aria-hidden="true" x-text="wzIcon(s.state) || '·'"></span>
+                    <span class="set-l"><b x-text="s.title"></b><small x-text="s.detail"></small></span>
+                    <span class="wz-badge" :class="s.state" x-text="wzWord(s.state)"></span>
+                  </button>
+                </template>
+              </div>
+              <div class="btnrow wz-fin">
+                <button class="btn primary big" @click="wzFinish()" data-test="wz-finish" x-show="!boot.setup_done">סיום</button>
+                <button class="btn big" @click="go('/')" x-show="boot.setup_done">למסך הראשי</button>
+              </div>
+            </div>
+          </template>
+
+          <footer class="wz-foot" data-test="wz-foot">
+            <button class="btn" @click="wzPrev()" x-show="wzIdx() > 0" data-test="wz-prev">הקודם</button>
+            <span class="wz-spacer"></span>
+            <button class="btn" @click="wzSkip()" x-show="wz.step !== 'summary' && wzCur().state !== 'done'" data-test="wz-skip">דלג</button>
+            <button class="btn primary" @click="wzNext()" x-show="wz.step !== 'summary'" data-test="wz-next">המשך</button>
+          </footer>
+        </article>
+      </section>
+    </div>
+  </div>
+  </template>
+</div>

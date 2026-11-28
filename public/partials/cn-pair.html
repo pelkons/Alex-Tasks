@@ -1,0 +1,12 @@
+<div class="set-group">
+  <div class="set-row"><span class="set-l"><b>Alex Link</b><small>התוכנה במחשב Windows: קולטת מיילים ויומן ושולחת מיילים שאושרו</small></span>
+    <span class="set-v"><button class="btn small primary" @click="cnNewCode()">חבר מחשב חדש</button></span></div>
+  <template x-if="cn.code">
+    <div class="set-row set-col cn-code">
+      <div class="copy-row"><input type="text" readonly :value="cn.code.connect_string" dir="ltr" @focus="$event.target.select()" aria-label="קוד חיבור"><button class="btn small" @click="copyText(cn.code.connect_string)">העתקה</button></div>
+      <small class="muted" x-text="'מדביקים את הקוד בתוכנה. תקף עד '+fmtDateTime(cn.code.expires_at)+', לשימוש אחד'"></small>
+    </div>
+  </template>
+  <div class="set-row"><span class="set-l"><b>הורדת התוכנה</b><small dir="ltr" class="set-ltr" x-text="cn.latest && cn.latest.version ? 'v'+cn.latest.version : 'עדיין לא הועלתה תוכנה'"></small></span>
+    <a class="btn small" href="/api/connector/download" x-show="cn.latest && cn.latest.version" download>הורדה</a></div>
+</div>

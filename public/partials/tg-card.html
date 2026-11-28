@@ -1,0 +1,16 @@
+<div class="set-group tg-card" data-test="tg-card">
+  <div class="set-row"><span class="set-l"><b x-text="st.telegram.bound ? 'הבוט מחובר' : (st.telegram.configured ? 'הבוט מוכן לחיבור' : 'הבוט לא הוגדר')"></b>
+      <small x-text="st.telegram.bound ? 'עונה רק לכם' : (st.telegram.configured ? 'לחצו על חיבור ופתחו את הקישור בטלפון' : 'צריך טוקן מ-BotFather')"></small></span>
+    <button class="btn small danger" x-show="st.telegram.bound" @click="unbindTelegram()">ניתוק הבוט</button>
+    <button class="btn small primary" x-show="st.telegram.configured && !st.telegram.bound" @click="tgBind()" :disabled="tg.busy" data-test="tg-bind">חיבור הבוט</button></div>
+  <template x-if="tg.code && !st.telegram.bound">
+    <div class="set-row set-col tg-code" data-test="tg-code">
+      <small>פתחו את הקישור בטלפון ולחצו Start. או שלחו לבוט את ההודעה הזאת:</small>
+      <div class="copy-row"><input type="text" readonly :value="'/start ' + tg.code" dir="ltr" @focus="$event.target.select()" aria-label="קוד חיבור"><button class="btn small" @click="copyText('/start ' + tg.code)">העתקה</button></div>
+      <div class="btnrow"><a class="btn small" :href="tg.link" target="_blank" rel="noopener">פתיחה בטלגרם</a></div>
+      <small class="muted">הקוד תקף 10 דקות. הדף יתעדכן לבד כשהחיבור יצליח.</small>
+    </div>
+  </template>
+  <div class="set-row" x-show="st.telegram.bound"><span class="set-l"><b>הודעת בדיקה</b><small>אלכס ישלח הודעה קצרה לטלגרם</small></span>
+    <button class="btn small" @click="tgTest()" :disabled="tg.busy" data-test="tg-test">שליחת הודעת בדיקה</button></div>
+</div>
