@@ -26,12 +26,7 @@ What the Alex Link in this repository (version 1.1.0, see `connector/windows/src
    journalctl --user -u mesimot -n 50 --no-pager | grep ingest
    ```
 
-   You want `ingest listening on 100.x.x.x:8130 (Tailscale only)`. If you see `ingest listener not started: MESIMOT_INGEST_TOKEN is not set`, the env file has no listener token. The installer does not create one, so add it and restart:
-
-   ```bash
-   echo "MESIMOT_INGEST_TOKEN=$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 32)" >> ~/.config/mesimot/env
-   systemctl --user restart mesimot
-   ```
+   You want `ingest listening on 100.x.x.x:8130 (Tailscale only)`. If you see `ingest listener not started: MESIMOT_INGEST_TOKEN is not set`, the env file has no listener token: run `deploy/install.sh` again (it adds one), then `systemctl --user restart mesimot`.
 
    The PC never sees this token. It is the server's own "old style" token, and the listener needs it to start. Computers connect with their own tokens (below).
 3. The port can be changed with `MESIMOT_INGEST_PORT` (default 8130).

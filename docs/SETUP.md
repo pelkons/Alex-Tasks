@@ -23,7 +23,7 @@ A note on names: the product is *Alex Tasks*. The code, the command line and the
 | `pdftotext`, `pdftoppm`, `pdfinfo` | Debian package `poppler-utils`. PDF text. |
 | `tesseract` with Hebrew and English data | Packages `tesseract-ocr`, `tesseract-ocr-heb`, `tesseract-ocr-eng`. OCR of scans and photos (the code calls `tesseract -l heb+eng`). |
 | `ffmpeg`, ImageMagick (`convert`), `unzip` | Voice, image conversion, zip files. |
-| **Google Chrome** at `/usr/bin/google-chrome` | The health check, which also guards every deploy and update, opens the site in headless Chrome. The path is fixed in the code. See [Troubleshooting](#12-troubleshooting), problem 8. |
+| **Google Chrome or Chromium** (recommended) | The health check, which also guards every deploy and update, opens the site in a headless browser. It is found automatically (`google-chrome`, `chromium`, `chromium-browser`), or set `MESIMOT_CHROME` in `~/.config/mesimot/env`. Without one, the UI check is a warning and the gate relies on the API checks. See [Troubleshooting](#12-troubleshooting), problem 8. |
 | A coding agent CLI, logged in with your own account | See section 3. |
 | A few GB of free disk | The voice and search models are downloaded on first use. The Outlook archive needs much more: see [OUTLOOK-INGEST.md](OUTLOOK-INGEST.md). |
 
@@ -35,7 +35,7 @@ sudo apt install -y git curl util-linux python3 python3-venv poppler-utils \
   tesseract-ocr tesseract-ocr-heb tesseract-ocr-eng ffmpeg imagemagick unzip
 ```
 
-Chrome: download the `.deb` from <https://www.google.com/chrome/> and install it with `sudo apt install ./google-chrome-stable_current_*.deb`. If you prefer Chromium, make `/usr/bin/google-chrome` a link to it.
+Chrome: download the `.deb` from <https://www.google.com/chrome/> and install it with `sudo apt install ./google-chrome-stable_current_*.deb`. Chromium from the distribution (`sudo apt install chromium`) works too.
 
 Optional extras:
 
@@ -115,12 +115,7 @@ The health check reads the same file to log in. Keep it there.
 
 ### The `mesimot` command
 
-The documents write `mesimot <command>`. In a plain checkout the program is `bin/mesimot`, so write `node bin/mesimot ...`, or put a link on your `PATH`:
-
-```bash
-mkdir -p ~/.npm-global/bin
-ln -sf "$PWD/bin/mesimot" ~/.npm-global/bin/mesimot     # any directory on your PATH works
-```
+The documents write `mesimot <command>`. The installer links the program to `~/.local/bin/mesimot`; if `~/.local/bin` is not on your `PATH` (the installer says so), add it, or write `node bin/mesimot ...` in the repository.
 
 The assistant looks for the program in `~/.npm-global/bin` as well as on the normal `PATH`. With the default tool setting (MCP) it does not need the shell command at all, but the fallback and some messages use it.
 
@@ -181,7 +176,7 @@ cloudflared tunnel create mesimot                       # prints the tunnel id
 cloudflared tunnel route dns mesimot tasks.example.com
 ```
 
-Then put the id in `config/mesimot.config.json` as `"tunnel_id": "<the id>"`, set `site_url` and `public_url` to your address, and run `deploy/install.sh` again. It renders `config/cloudflared.yml` from `deploy/cloudflared.yml.template` and enables `mesimot-tunnel.service`. The credentials file stays in `~/.cloudflared/`.
+On a new installation pass it to the installer (`deploy/install.sh --tunnel-id <the id> --domain https://tasks.example.com`). On an existing one, put the id in `config/mesimot.config.json` as `"tunnel_id": "<the id>"`, set `site_url` and `public_url` to your address, and run `deploy/install.sh` again. It renders `config/cloudflared.yml` from `deploy/cloudflared.yml.template` and enables `mesimot-tunnel.service`. The credentials file stays in `~/.cloudflared/`.
 
 ### Tailscale (**[Terminal]**)
 
@@ -218,11 +213,9 @@ Steps 3, 4, 5, 6 and 7 are optional: they may stay empty without being a problem
 Alex Link is optional. Without it you can still use the chat, forwarded mail and dropped mail files. With it, mail and calendar flow in by themselves and you can send approved mail from Outlook. The full user guide is [ALEX-LINK.md](ALEX-LINK.md). The short path:
 
 1. **[Terminal] Tailscale and the listener.** Alex Link talks to a second listener of the server, `http://<server-tailscale-ip>:8130`, which is bound to the Tailscale address only and accepts only Tailscale source addresses. Install Tailscale on the server and on the PC, and log in on both.
-2. **[Terminal] The listener token.** The listener does not start until `MESIMOT_INGEST_TOKEN` is set in `~/.config/mesimot/env`. The installer does not create it (see the notes in [ALEX-LINK.md](ALEX-LINK.md)), so add it once:
+2. **[Terminal] The listener token.** The listener starts only when `MESIMOT_INGEST_TOKEN` is set in `~/.config/mesimot/env`. The installer creates it (also when you re-run it on an older installation). Check that the listener runs:
 
    ```bash
-   echo "MESIMOT_INGEST_TOKEN=$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 32)" >> ~/.config/mesimot/env
-   systemctl --user restart mesimot
    journalctl --user -u mesimot -n 20 --no-pager | grep ingest     # expect: ingest listening on 100.x.x.x:8130 (Tailscale only)
    ```
 3. **[Windows] Get the installer** `AlexLink-Setup-<version>.exe` from the Releases page of the GitHub repository (when a release carries it), or from the site: Settings, "מחשב Outlook", "הורדה", once an installer is published on your server ([ALEX-LINK.md](ALEX-LINK.md#getting-the-installer)). Run it: no administrator rights are needed.
@@ -303,10 +296,10 @@ First look at three places:
 | 2 | Services stop when you log out | `loginctl show-user $USER -p Linger` shows `no` | `loginctl enable-linger $USER` |
 | 3 | The agent is "not installed" or "not logged in" | Wizard step 2, or `deploy/check-agent.sh <agent>` | Install and log in as in section 3. If the services cannot find it, set `MESIMOT_CLAUDE_BIN` (or the Codex or Gemini variable) in the env file and restart the runner: `systemctl --user restart mesimot-runner`. |
 | 4 | Alex does not answer | Settings, "מצב המערכת", and the activity screen; `journalctl --user -u mesimot-runner -n 100 --no-pager`; `mesimot usage` | The runner must be active. A usage limit of your agent plan pauses the assistant: it resumes by itself. A run log: `mesimot vault cat data/runs/<id>.prompt.txt`. |
-| 5 | Mail from Outlook does not arrive | The Alex Link tray icon; Settings, "מחשב Outlook"; `journalctl --user -u mesimot -n 50 --no-pager \| grep -i ingest` | "ingest listener not started: MESIMOT_INGEST_TOKEN is not set": add the token (section 6, step 2). "no Tailscale address": Tailscale is not up on the server. Both computers must be in the same tailnet. |
+| 5 | Mail from Outlook does not arrive | The Alex Link tray icon; Settings, "מחשב Outlook"; `journalctl --user -u mesimot -n 50 --no-pager \| grep -i ingest` | "ingest listener not started: MESIMOT_INGEST_TOKEN is not set": run `deploy/install.sh` again, it adds the token (section 6, step 2). "no Tailscale address": Tailscale is not up on the server. Both computers must be in the same tailnet. |
 | 6 | The connection code fails | The app says the code is wrong or expired | Codes live 15 minutes and work once. Make a new one. The PC must reach the server's Tailscale address on port 8130. |
 | 7 | Telegram is silent | `mesimot telegram status`; runner journal ("telegram: no bot token configured") | Check the token and press "חיבור הבוט" again. `MESIMOT_TELEGRAM=0` turns the bot off: remove it. |
-| 8 | A health check or a deploy fails on the browser test, and an update rolls back | The check "ממשק" in "מצב המערכת" says Chrome did not start | Install Google Chrome at `/usr/bin/google-chrome` (section 1). |
+| 8 | A health check or a deploy fails on the browser test, and an update rolls back | The check "ממשק" in "מצב המערכת" says the browser did not start | Install Chrome or Chromium, or point `MESIMOT_CHROME` at it (section 1). |
 | 9 | An update does not apply | `mesimot update status` shows `blocked`, `development` or `error` | See [UPDATES.md](UPDATES.md#states). `blocked` means you changed tracked files. |
 | 10 | You forgot the site password | | `node bin/mesimot web-password --generate` |
 | 11 | Disk is full or the archive upload gets 507 | `df -h`; `mesimot archive status` | Free space. The archive refuses uploads under 20 GB free. Old backups are removed by the nightly job. |

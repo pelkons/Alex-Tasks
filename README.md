@@ -106,7 +106,7 @@ Every night at 04:20 the server looks for a newer release on GitHub. By default 
 * Some schedules assume Israel: the work week is Sunday to Thursday, and quiet hours, Shabbat and the 07:30 morning digest use Jerusalem time.
 * Claude Code is the adapter tested against a real agent end to end. Codex and Gemini are covered by tests with stand-in programs and have fewer restrictions (see [docs/MCP.md](docs/MCP.md) and the table in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)).
 * Alex Link needs Windows with classic Outlook, and Tailscale on both sides.
-* The health check that guards every deploy and update opens the site in Google Chrome at `/usr/bin/google-chrome`. See [docs/SETUP.md](docs/SETUP.md).
+* The health check that guards every deploy and update opens the site in headless Chrome or Chromium (found automatically, or set `MESIMOT_CHROME`). Without a browser that check is only a warning. See [docs/SETUP.md](docs/SETUP.md).
 * Voice and semantic search download models of a few GB on first use.
 * Cost depends on your agent plan. The system records tokens and an API-equivalent cost estimate and backs off at a usage limit.
 
