@@ -165,6 +165,7 @@
                 <template x-if="t.due_date"><span><span class="k">עד</span> <em class="est" x-show="t.due_source==='estimated'" title="יעד משוער">~</em><b x-text="fmtDate(t.due_date)"></b></span></template>
                 <template x-if="!t.due_date"><span class="nodue">ללא יעד — אלכס יקבע</span></template>
               </span>
+              <span class="tno" dir="ltr" x-text="'#'+t.id" title="מספר המשימה"></span>
             </span>
             <span class="meta">
               <span x-show="t.assignee && t.assignee_id !== ownerId()" x-text="t.assignee"></span>
@@ -193,6 +194,7 @@
       <div class="tcard">
         <div class="tc-top">
           <button type="button" class="plabel big pbtn" :class="{unassigned: detail.project_default}" :style="'--pcol:'+pc(detail)" @click="openPicker('project', $event)" title="פרויקט"><i></i><span x-text="detail.pending_project ? 'ממתין לאישור פרויקט «'+detail.pending_project+'»' : detail.project"></span></button>
+          <span class="tno big" dir="ltr" x-text="'#'+detail.id" title="מספר המשימה: כך אפשר לכתוב לאלכס, למשל &quot;משימה 177&quot;"></span>
           <span class="spacer"></span>
           <button class="icon-btn drawer-close" @click="closeTask()" aria-label="סגירת הכרטיס" title="סגירה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
