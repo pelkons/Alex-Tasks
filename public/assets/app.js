@@ -188,7 +188,7 @@ function app() {
         this.detail = null;
         if (r.name === 'home') {
           await this.loadLists(); if (r.chat) this.openChat(true);
-          if (prev && prev.name === 'task' && this.listScroll != null) this.$nextTick(() => window.scrollTo(0, this.listScroll));
+          if (prev && prev.name === 'task' && this.listScroll != null) this.$nextTick(() => { window.scrollTo(0, this.listScroll); this.restoreListSpot(); });
         }
         else if (r.name === 'activity') { await this.loadBoot(); await this.loadActivity(); }
         else if (r.name === 'archive') { await this.loadBoot(); await this.loadArchive(); }
@@ -337,9 +337,31 @@ function app() {
     async setFilter(k, v) { this.filters[k] = v; await this.loadTasks(); },
     filterByProject(id) { this.filters = { q: '', project: id, assignee: null, status: null, requester: null, group: this.filters.group }; this.go('/'); },
     filterByAssignee(id) { this.filters = { q: '', project: null, assignee: id, status: null, requester: null, group: this.filters.group }; this.go('/'); },
+    // THE LIST STAYS WHERE IT WAS: the row of the task you open is remembered with its place on the screen; when you come back that row is put at the same
+    // place again, also when something above it loaded meanwhile (attention cards, a refreshed list), until you scroll yourself
+    listScroller() { const m = document.querySelector('.pane-list'); return m && m.offsetParent !== null && m.scrollHeight > m.clientHeight + 2 && getComputedStyle(m).overflowY !== 'visible' ? m : null; },
+    rememberListSpot(id) {
+      const row = document.querySelector(`.rows .row[data-task="${id}"]`); if (!row) return;
+      const sc = this.listScroller(); const top = row.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top : 0);
+      this._listSpot = { id, top, at: Date.now() };
+    },
+    restoreListSpot() {
+      const spot = this._listSpot; if (!spot) return;
+      let userMoved = false; const stop = () => { userMoved = true; };
+      for (const ev of ['wheel', 'touchstart', 'keydown']) window.addEventListener(ev, stop, { once: true, passive: true });
+      const place = () => {
+        if (userMoved || this.route.name !== 'home') return;
+        const row = document.querySelector(`.rows .row[data-task="${spot.id}"]`); if (!row) return;
+        const sc = this.listScroller(); const now = row.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top : 0);
+        const d = Math.round(now - spot.top); if (Math.abs(d) < 2) return;
+        if (sc) sc.scrollTop += d; else window.scrollBy(0, d);
+      };
+      for (const ms of [0, 60, 200, 450, 900, 1500, 2500]) setTimeout(() => requestAnimationFrame(place), ms);
+      setTimeout(() => { for (const ev of ['wheel', 'touchstart', 'keydown']) window.removeEventListener(ev, stop); }, 2600);
+    },
     openTask(id) {
       if (this.route.name === 'task' && this.route.id === id) return this.closeTask();
-      if (this.route.name === 'home') this.listScroll = window.scrollY;
+      if (this.route.name === 'home') { this.listScroll = window.scrollY; this.rememberListSpot(id); }
       return this.go('/task/' + id);
     },
     closeTask() { return this.go('/'); },

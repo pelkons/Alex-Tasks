@@ -153,7 +153,7 @@
     <template x-if="sec.title"><div class="grp-h" :class="{unassigned: sec.def}" :style="'--pcol:'+sec.color"><i></i><span x-text="sec.title"></span><span class="n" x-text="sec.items.length"></span></div></template>
     <div class="rows" :class="{grouped: filters.group}">
       <template x-for="t in sec.items" :key="t.id">
-        <div class="row" :class="{sel: route.id===t.id, urgent: t.priority_sort===1, overdue: isLate(t), unassigned: t.project_default, 'row-enter': enterId===t.id}" :style="'--pc:'+t.priority_color+';--pcol:'+pc(t)">
+        <div class="row" :data-task="t.id" :class="{sel: route.id===t.id, urgent: t.priority_sort===1, overdue: isLate(t), unassigned: t.project_default, 'row-enter': enterId===t.id}" :style="'--pc:'+t.priority_color+';--pcol:'+pc(t)">
           <button class="check" @click="toggleDone(t, $event)" aria-label="סימון כהושלמה"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.8" pathLength="1"/></svg></i></button>
           <button class="body" @click="!t._bad && openTask(t.id)">
             <span class="plabel" :class="{unassigned: t.project_default}" :style="'--pcol:'+pc(t)"><i></i><span x-text="t.pending_project ? 'ממתין לאישור פרויקט' : t.project" :title="t.pending_project ? 'פרויקט מוצע: '+t.pending_project : ''"></span></span>
