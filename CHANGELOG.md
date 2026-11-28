@@ -1,0 +1,24 @@
+# Changelog
+
+Newest first. Every release has an English part and a Hebrew part; the Hebrew part is what the site shows in Settings, "עדכונים".
+Write for the owner, in plain words: what changed for you, not how the code changed.
+
+## 0.1.0 - 2026-12-01
+
+### English
+- First release of Alex Tasks: a Hebrew task board that your own coding assistant (Claude Code, Codex or Gemini CLI) runs for you.
+- Mail from Outlook on a Windows computer (through Alex Link) turns into tasks, projects and people, and every change goes through checks before it is saved.
+- Chat on the site and in Telegram: ask for anything, and the assistant changes the tasks and answers.
+- The assistant prepares mail drafts in your writing style; nothing is sent until you approve the exact text.
+- Reminders, a daily digest, push notifications on the phone, a calendar, and a recycle bin with undo.
+- Everything is stored encrypted, with a nightly encrypted backup.
+- Updates: the system checks GitHub for new releases every night and updates itself, or only tells you, as you choose in Settings.
+
+### עברית
+- הגרסה הראשונה של Alex Tasks: לוח משימות בעברית שהעוזר שלך (Claude Code, Codex או Gemini CLI) מנהל בשבילך.
+- מיילים מ-Outlook במחשב Windows (דרך Alex Link) הופכים למשימות, פרויקטים ואנשים, וכל שינוי נבדק לפני שהוא נשמר.
+- שיחה באתר ובטלגרם: מבקשים כל דבר, והעוזר משנה את המשימות ועונה.
+- העוזר מכין טיוטות מייל בסגנון הכתיבה שלך, ושום דבר לא נשלח עד שאתה מאשר את הנוסח המדויק.
+- תזכורות, סיכום יומי, התראות בטלפון, יומן, וסל מחזור עם ביטול פעולה.
+- כל המידע מוצפן, ויש גיבוי מוצפן כל לילה.
+- עדכונים: המערכת בודקת ב-GitHub כל לילה אם יצאה גרסה חדשה, ומתעדכנת לבד או רק מודיעה לך, לפי מה שבחרת בהגדרות.

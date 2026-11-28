@@ -1,0 +1,8 @@
+[Unit]
+Description=Mesimot: check for a new release and apply it by the update policy (Settings, עדכונים)
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+ExecStart=@NODE@ @ROOT@/bin/mesimot update run
+TimeoutStartSec=3600

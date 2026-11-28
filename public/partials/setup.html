@@ -196,8 +196,15 @@
               </div>
               <p class="set-hint">הגדרת גיבוי חיצוני: ראו את docs/BACKUP.md במאגר הקוד.</p>
               <h3 class="set-h">עדכונים</h3>
-              <!-- PLACEHOLDER (part C of docs/ONBOARDING-PLAN.md connects this to the update policy of part A) -->
-              <div class="set-group" data-test="wz-updates-placeholder"><div class="set-row"><span class="set-l"><b>מדיניות עדכונים</b><small>תופיע כאן אחרי שמערכת העדכונים תחובר</small></span></div></div>
+              <div class="set-group" data-test="wz-updates">
+                <template x-if="upd.st">
+                  <div>
+                    <div class="set-row"><span class="set-l"><b>הגרסה שלך</b><small x-text="updWord(upd.st)"></small></span><span class="set-val" dir="ltr" x-text="upd.st.current || '?'"></span></div>
+                    <!--#include update-policy-->
+                  </div>
+                </template>
+                <template x-if="!upd.st"><div class="set-row"><span class="set-l"><small>טוען…</small></span></div></template>
+              </div>
             </div>
           </template>
 

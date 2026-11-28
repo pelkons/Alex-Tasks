@@ -1555,6 +1555,54 @@
         </div>
       </template>
 
+      <!-- עדכונים -->
+      <template x-if="setCat()==='updates'">
+        <div class="set-body upd-card" data-test="updates">
+          <h3 class="sr">עדכונים</h3>
+          <template x-if="upd.st">
+            <div>
+              <div class="set-group">
+                <div class="set-row"><span class="set-l"><b>הגרסה שלך</b></span><span class="set-val" dir="ltr" x-text="upd.st.current || '?'"></span></div>
+                <div class="set-row"><span class="set-l"><b>הגרסה החדשה ביותר</b></span><span class="set-val" dir="ltr" x-text="upd.st.latest || 'עוד לא יצאה'"></span></div>
+                <div class="set-row"><span class="set-l"><b>מצב</b><small x-show="upd.st.checked_at" x-text="'נבדק ' + fmtDateTime(upd.st.checked_at)"></small></span><span class="set-val" data-test="upd-state" :class="{'bk-bad': upd.st.state==='blocked' || upd.st.state==='error'}" x-text="updWord(upd.st)"></span></div>
+                <p class="set-hint" x-show="upd.st.state==='development'">זו גרסת פיתוח (יש בה שינויים שעוד לא יצאו כגרסה), ולכן היא לא מתעדכנת מעצמה.</p>
+                <p class="set-hint cn-err" x-show="upd.st.state==='blocked'" x-text="'קבצים ששונו ידנית: ' + (upd.st.dirty_files || []).join(', ')"></p>
+                <p class="set-hint cn-err" x-show="upd.st.error" x-text="'שגיאה בבדיקה: ' + upd.st.error"></p>
+              </div>
+              <h3 class="set-h">עדכון אוטומטי</h3>
+              <div class="set-group">
+                <!--#include update-policy-->
+                <div class="set-row"><span class="set-l"><b>בדיקה</b></span>
+                  <span class="btnrow"><button class="btn small" data-test="upd-check" @click="updCheck()" :disabled="upd.busy || upd.st.running">בדוק עכשיו</button>
+                  <button class="btn small primary" data-test="upd-apply" x-show="upd.st.state==='available'" @click="updApply()" :disabled="upd.busy || upd.st.running">עדכן עכשיו</button></span></div>
+                <p class="set-hint" x-show="upd.st.running">העדכון רץ עכשיו. האתר עשוי להיפתח מחדש לרגע.</p>
+              </div>
+              <template x-if="upd.st.changelog && upd.st.changelog.length">
+                <div>
+                  <h3 class="set-h">מה חדש</h3>
+                  <div class="set-group">
+                    <template x-for="c in upd.st.changelog" :key="c.version">
+                      <div class="set-row set-col"><span class="set-l"><b dir="ltr" x-text="'גרסה ' + c.version"></b></span>
+                        <ul class="upd-log"><template x-for="b in c.he" :key="b"><li x-text="b"></li></template></ul></div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+              <template x-if="upd.st.last">
+                <div>
+                  <h3 class="set-h">העדכון האחרון</h3>
+                  <div class="set-group">
+                    <div class="set-row"><span class="set-l"><b dir="ltr" x-text="'גרסה ' + upd.st.last.version"></b><small x-text="fmtDateTime(upd.st.last.at)"></small></span>
+                      <span class="set-val" :class="{'bk-bad': !upd.st.last.ok}" x-text="upd.st.last.ok ? 'הצליח' : 'נכשל, חזרתי לגרסה הקודמת'"></span></div>
+                    <template x-if="!upd.st.last.ok && upd.st.last.log_tail"><pre class="upd-tail" dir="ltr" x-text="upd.st.last.log_tail"></pre></template>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+
       <!-- חשבון ואבטחה -->
       <template x-if="setCat()==='account'">
         <div class="set-body">

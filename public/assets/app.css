@@ -1713,3 +1713,6 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
   .wz-rt small { color: var(--muted); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 420px) { .wz-two { grid-template-columns: 1fr; } }
+/* settings: updates */
+.upd-log { margin: 4px 0 0; padding-inline-start: 18px; line-height: 1.6; }
+.upd-tail { margin: 8px 12px; padding: 8px 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
