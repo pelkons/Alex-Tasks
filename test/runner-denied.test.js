@@ -56,3 +56,17 @@ test('chat changes: a reply rewritten in place reaches a page that already shows
   assert.equal(ch.changed.length, 1); assert.equal(ch.changed[0].id, first.id); assert.equal(ch.changed[0].text, 'תשובה מתוקנת');
   const old = chat.chatChanges({ since: new Date(Date.now() + 60000).toISOString() }); assert.equal(old.changed.length, 0, 'an edit older than the page\'s last check is not sent again');
 });
+
+test('an assistant message never ends with a signature; the name inside a sentence and the owner\'s own text stay', () => {
+  process.env.MESIMOT_SEMANTIC = '0';
+  const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createChat } = require('../lib/chat');
+  const db = open(':memory:'); const store = createStore(db); const chat = createChat(db, store, createKnowledge(db, store));
+  const a = store.assistantId(), owner = store.ownerId(); const n = require('../lib/config').get().assistant;
+  const send = (who, text) => chat.sendChat(who, { text }).text;
+  assert.equal(send(a, `הכנתי טיוטה לאישור. ${n.name_he}`), 'הכנתי טיוטה לאישור.');
+  assert.equal(send(a, `סיימתי.\n\n— ${n.name_he}`), 'סיימתי.');
+  assert.equal(send(a, `סיימתי.\nבברכה,\n${n.name_he}`), 'סיימתי.');
+  assert.equal(send(a, `Done. ${n.name_en}.`), 'Done.');
+  assert.equal(send(a, `מה ${n.name_he} צריך לעשות?`), `מה ${n.name_he} צריך לעשות?`, 'a name inside the sentence stays');
+  assert.equal(send(owner, `תודה. ${n.name_he}`), `תודה. ${n.name_he}`, 'the owner\'s own message is never changed');
+});
