@@ -1,150 +1,125 @@
-# Mesimot (Alex Tasks)
+# Alex Tasks
 
-A **Hebrew-first task board that an AI coding agent runs for you.** Forward emails, write or speak to a chat (web or Telegram), drag a day of Outlook mail
-into the chat, and the assistant (named **Alex** by default) turns it all into tasks, keeps a card of dated facts per project, links email threads to the
-tasks they continue, remembers every attached document, drafts replies and reminds you of what matters. The web app is a window onto the data; the work
-is done by an agent you already have.
+A Hebrew task board that your own coding assistant runs for you.
 
-> The user interface and the assistant's replies are **Hebrew by default** (right-to-left). The code, the CLI and the documentation are English.
+You forward mail, write or speak in a chat (on the site or in Telegram), and an assistant named **Alex** (the name is yours to change) turns it into tasks, projects, people and calendar items. It links mail threads to the tasks they continue, keeps a card of dated facts per project, drafts replies in your own writing style, and reminds you of what matters. The web app is a window onto the data. The work is done by an AI coding agent that you already have.
 
-**It is a toolkit, not an AI service.** Mesimot contains no model, no API keys and no vendor credentials. In *automatic mode* it calls the official CLI of a
-coding agent that **you** installed and logged in to (Claude Code, Codex CLI or Gemini CLI), headless, as you would from a terminal. In *interactive mode* you
-open that agent inside this repository and it operates the system through the `mesimot` CLI.
+> The interface and the assistant's replies are **Hebrew** (right to left). The code, the command line and these docs are English. A Hebrew version of this page: [README.he.md](README.he.md).
 
-> **Each user must run Mesimot with their own agent account and follow that vendor's terms of use.** The code never extracts, proxies or reuses an
-> agent's credentials or tokens, never calls a vendor's private endpoints and never shares one login between users. It only starts the official CLI
-> binary as a normal local user would.
+**Name.** The product is called *Alex Tasks*. The code, the npm package, the command line tool and the systemd units keep the older name `mesimot` ("tasks" in Hebrew). Both names mean the same thing.
 
-## Principle: the assistant operates the system, the owner instructs
+**It is a toolkit, not an AI service.** The repository contains no model, no API keys and no vendor credentials. When the assistant has work to do, the server starts the official command line program of a coding agent that **you** installed and logged in to (Claude Code, Codex CLI or Gemini CLI), without a screen, as you would from a terminal.
 
-The owner should do nothing by hand. Every entity page (task, project, person, protocol, calendar day) has its own chat pinned to that entity, and a sentence such as
-"rename this project", "merge these two people" or "move the meeting to Thursday" is carried out by the assistant, through the same validated, undoable path as
-everything else, with a reply that says exactly what changed. Pickers and menus remain as a secondary way. Closed tasks leave the main list for an archive (searchable,
-reopenable); permanent deletion exists, but only after a one-question confirmation with buttons, and a task deletion has a 30-second undo.
+> Each person must run the system with their own agent account and follow that vendor's terms of use. The code never reads, proxies or shares an agent's login, and never calls a vendor's private endpoints.
 
-## Features
+## How the parts fit
 
-* Tasks with project, requester, assignee, due date (explicit or estimated), status, notes, undo of every change.
-* **Email intake** (AgentMail or Proton Mail through the Bridge): threads, participants, attachments with text extraction, OCR and summaries.
-* **Project card**: dated facts per project, the newest supersedes the older one, with the source (email, file, chat).
-* **Questions answered from your own data** (`mesimot ask`): synonyms, keyword + semantic search, answers with file and page; a code-enforced "do not give up" ladder.
-* **Daily bulk import**: drop a day of exported Outlook mail (`.msg`, `.eml`, zip) into the chat; duplicates and noise are dropped, threads are grouped, sent mail
-  closes or opens tasks, one digest comes back.
-* **Live Outlook ingest** (optional): a small connector on a Windows PC pushes new mail and calendar changes over Tailscale (`docs/OUTLOOK-INGEST.md`); mail is processed within minutes, only urgent items interrupt, one morning digest, a read-only calendar mirror.
-* **Validation gate**: the code checks every run (project, requester, dates, people, language, attachments, facts) and re-prompts the agent.
-* People and projects mentioned casually are resolved later and everything that referred to them is re-linked.
-* Meeting minutes tab, calendar feed (subscribe from Outlook), voice messages (local speech-to-text), Telegram bot, web research command (`/s`).
-* **Recycle bin**: everything deleted (tasks, projects, people, minutes, calendar items, chat messages, mail rules) can be restored for 60 days by default
-  (configurable, `docs/TRASH.md`); permanent deletion only from the bin, always confirmed by the owner.
-* Usage measurement (tokens, API-equivalent cost, rate-limit back-off) and a weekly summary.
-* A resizable desktop layout (list | card | chat), PWA, dark mode.
+```
+ Windows PC with Outlook                              Your phone / browser
+ +----------------------+                             +-----------------------+
+ | Alex Link (tray app) |                             | Web app (PWA), push   |
+ +----------+-----------+                             +----------+------------+
+            | mail, calendar, approved sends                      |
+            | (Tailscale only, port 8130)                         | HTTPS (tunnel / Tailscale)
+            v                                                     v
+ +---------------------------------------------------------------------------------+
+ | Your server (Linux, systemd user units)                                         |
+ |                                                                                 |
+ |  site + API (Fastify, 127.0.0.1:8110)   <->   encrypted SQLite database + files |
+ |  runner: mail poll, Telegram bot, timers, jobs                                  |
+ |        |                                                                        |
+ |        v                                                                        |
+ |  the assistant = your own Claude Code / Codex / Gemini CLI                      |
+ |        uses built-in tools (MCP) that call the server's API                     |
+ |        every answer passes the validation gate in code                          |
+ +----------------------------------+----------------------------------------------+
+                                    |
+                                    v
+                             Telegram bot (your chat only)
+```
 
-## Requirements
+The assistant never touches the database directly. It calls the same API as the web app, so every rule, confirmation, log entry and undo lives in the server. How each flow works: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
-* Linux with systemd (user units), Node.js 20+, Python 3 (voice), `pdftotext`, `tesseract` (with Hebrew data), `ffmpeg`, ImageMagick.
-* **A terminal coding agent CLI, installed and logged in with your own account:** Claude Code (reference adapter), Codex CLI or Gemini CLI.
-* Optional: Proton Mail + Proton Bridge (split mode) or an AgentMail inbox for email intake; a Telegram bot; `cloudflared` for a public address; Docker for the local Telegram Bot API.
+## What it does
 
-## Install
+* **Tasks** with project, requester, assignee, due date, status and notes. Every change by the assistant is logged and can be undone.
+* **Mail from Outlook** through *Alex Link*, a small Windows program: new mail and calendar changes arrive within minutes; one morning digest, and an immediate message only for urgent items.
+* **Old mail archive**: the server can take tens of thousands of old messages and make them searchable without any assistant calls. It is a server feature with its own upload contract ([docs/OUTLOOK-INGEST.md](docs/OUTLOOK-INGEST.md)); the Alex Link in this repository does not upload it.
+* **Other mail routes**: forward mail to the assistant's mailbox (AgentMail or Proton Mail through the Bridge), or drag a day of exported `.msg` / `.eml` files into the chat.
+* **Project card**: dated facts and a short status per project, with the source of each.
+* **Questions answered from your own data** (`mesimot ask`): keyword and semantic search, answers with file and page.
+* **Outgoing mail in your style**: Alex prepares a draft, a code check enforces your writing style, you approve the exact text with a button, Alex Link sends it from Outlook. Nothing is sent without that approval. Alex learns your style from the mail you sent and from your edits, and nothing it learns is used until you approve it.
+* **Telegram bot**: text, voice and files; buttons for approvals. See [docs/TELEGRAM.md](docs/TELEGRAM.md).
+* **Phone app (PWA)** with push notifications; meeting minutes; a calendar feed you can subscribe to from Outlook; web research with `/s`.
+* **Recycle bin and undo**: everything you delete can be restored for 60 days by default.
+* **Encryption at rest**, a nightly local backup, and an optional encrypted off-site backup.
+* **Updates** from GitHub releases with a health check and automatic rollback. See [docs/UPDATES.md](docs/UPDATES.md).
+
+## Get started in three stages
+
+**Stage 1. Server (terminal).** You need a Linux server with systemd, and a coding agent CLI installed and logged in.
 
 ```bash
 git clone https://github.com/pelkons/Alex-Tasks.git mesimot && cd mesimot
-deploy/install.sh        # asks a few questions; idempotent; flags: --yes --no-voice --no-systemd --owner-name-he ... (see the header of the script)
-node bin/mesimot web-password --generate
+deploy/install.sh
+node bin/mesimot web-password --generate     # prints where the password file is
+cat ~/.config/mesimot/web-password.txt       # your site password
 ```
 
-The script installs the Node dependencies and the Python venv, writes `config/mesimot.config.json` from your answers, creates `~/.config/mesimot/env`
-(mode 600) and `agent/memory/` from the examples, renders the assistant's instructions (`agent/AGENTS.template.md` (rendered to `agent/AGENTS.md`)) from the template, installs the systemd **user** units
-and enables the timers. AI models for voice and search are downloaded on first use. It **installs no agent for you**: it shows which of the three CLIs it finds
-and prints the official install link for the others. Install one, log in yourself, then `deploy/check-agent.sh claude-code|codex|gemini` runs one tiny call.
+The installer asks a few questions, installs the Node and Python parts, writes your configuration and starts the services. It installs no agent for you: it shows which of the three it finds and where the official install instructions are. After logging in to your agent, check it with `deploy/check-agent.sh claude-code` (or `codex`, `gemini`).
 
-Then open the site (default `http://127.0.0.1:8110`, or your tunnel address), log in with the generated password and tell the assistant about yourself in the chat.
+For a site address, use a Cloudflare Tunnel, Tailscale, or only `http://127.0.0.1:8110` on the server itself. Full steps, requirements and choices: [docs/SETUP.md](docs/SETUP.md).
 
-## Configure
+**Stage 2. The setup wizard (browser).** Open the site and log in. A new installation opens the wizard by itself, with nine steps: about you, the agent, incoming mail, Telegram and notifications, sending mail, your writing style, projects, backup and updates, and a summary. Each step shows its real state, checked by the server. You can skip any step and come back from Settings.
 
-* `config/mesimot.config.json` (template `config/mesimot.config.example.json`): owner and assistant names, team, bosses, site address, inbox, time zone, model routing.
-  Nothing owner-specific is in the code.
-* `~/.config/mesimot/env`: secrets and switches; every variable is documented in `.env.example`.
-* `agent/memory/*.md`: what the assistant knows about you, your people and projects (templates in `agent/memory.example/`). Never committed.
-* Mail provider (`MAIL_PROVIDER`): `agentmail` (default) or `imap` for Proton Mail via the local Bridge, see `docs/PROTON.md`.
-* Telegram: create a bot with @BotFather, put `TELEGRAM_BOT_TOKEN` in the env file, bind it from Settings.
-* A public address is optional: a Cloudflare Tunnel (`tunnel_id` in the config, `deploy/cloudflared.yml.template`).
+**Stage 3. Alex Link (Windows, optional but recommended).** On the PC where Outlook runs, install Alex Link, paste the one-line connection code from Settings, and mail starts to flow. Both the server and the PC need [Tailscale](https://tailscale.com). See [docs/ALEX-LINK.md](docs/ALEX-LINK.md).
 
-## What guarantees correctness
+## Guides
 
-An agent can slip. Everything that matters is therefore enforced **in code**, independent of the agent:
-
-| Layer | File | What it does |
-|---|---|---|
-| Context gathering | `lib/context.js` | For each email/file finds related open tasks, earlier mail, project facts, partial people and vague projects and **requires a decision on each**. |
-| Apply validation | `lib/apply.js` | `mesimot apply` is one transaction; it is rejected when a required decision is missing. |
-| Validation gate | `lib/gate.js` | After every run: project set, requester right, dates, people linked, Hebrew only, no duplicates, email report, attachments, facts, protocol owners. Violations become specific questions that quote the source (2 rounds), then an attention item and a "דורש בדיקה" badge. Every violation is logged. |
-| Entity resolution | `lib/entities.js` | Partial people/projects ("גלעד מפרויקט דוגמית") are completed or merged later and everything that referred to them is re-linked, undoably. |
-| Undo | `lib/undo.js` | Every change of the assistant is an event and can be undone. |
-
-See `docs/ARCHITECTURE.md` for the architecture and the pipelines.
-
-## Built-in tools (MCP): nothing to configure
-
-The assistant works through built-in tools (`bin/mesimot-mcp`, a Model Context Protocol server that ships in this repository and has no extra dependency), not through shell commands:
-Claude Code, Codex and Gemini all get the same tools, generated per run, with the assistant's own token read from `~/.config/mesimot/env`. A new installation uses them out of the box (`all`);
-the tools call the same local API, so every rule, confirmation, audit entry and undo stays on the server. Settings → "כלים מובנים (MCP)" (or `MESIMOT_MCP`): off / chat only / all / tools only (no shell at all).
-The CLI (`bin/mesimot`) stays for people and scripts. Details: [docs/MCP.md](docs/MCP.md).
-
-## Choose the agent (the brain)
-
-`MESIMOT_AGENT=claude-code|codex|gemini` (and optionally `MESIMOT_AGENT_MODEL`), or Settings → "המוח של אלכס". The instructions live in `agent/AGENTS.template.md` (rendered to `agent/AGENTS.md`)
-(`CLAUDE.md` and `GEMINI.md` are links). Adapters (`lib/agents/`):
-
-| Agent | How it is restricted | Gaps |
-|---|---|---|
-| `claude-code` | `claude -p` with an allow list (`mesimot`, read of `agent/` and `files/`, write of `agent/memory` and `agent/tmp`) and a deny list for redirections and substitutions | none known; the reference adapter |
-| `codex` | `codex exec`, `workspace-write` sandbox in `agent/`, approvals off, network only for the local CLI | no per-command allow list: the model could run other shell commands inside the sandbox; the code-side gate and validation still apply |
-| `gemini` | `gemini -p` with a per-run settings file limiting core tools to `run_shell_command(mesimot)` and file tools | file tools are not limited to directories; tools are auto-approved (no one to ask) |
-
-### Model routing (save tokens)
-
-Every kind of run (`chat`, `batch` = email and files, `reconcile`, `curator`, `pulse`, `names`, `gate`, `facts`) has its own model and effort per adapter: `agent_models` in the config, editable in Settings. Default `sonnet` / `medium` for Claude Code; a job moves to a smaller model (e.g. `pulse` → `haiku`/`low`, optional `fallback`) only when its scenarios pass on it. The model and effort of every run are recorded and shown on the activity screen. Benchmark override: `MESIMOT_JOB_MODELS="pulse=haiku:low:sonnet"`.
-
-Only `claude-code` is verified against a real agent today; the others are covered by unit tests with fake binaries. To compare agents run the scenario
-suite with each: see `docs/COMPARING_AGENTS.md`.
-
-**Interactive mode:** open your agent in the repository root; it reads `AGENTS.md` (root) and `agent/AGENTS.template.md` (rendered to `agent/AGENTS.md`), and works through the `mesimot` CLI
-(`mesimot task list`, `mesimot search ...`, `mesimot apply ...`). The same code-side validation applies.
-
-## Operate
-
-| Timer / service | What |
+| I want to | Read |
 |---|---|
-| `mesimot`, `mesimot-runner` | the site; the mailbox poller, Telegram bot and agent runner |
-| `mesimot-watchdog.timer` (5 min) | checks services, heartbeats, site; restarts once, then alerts you |
-| `mesimot-pulse.timer` | daytime pulse (code finds items; the agent writes one message or stays silent) |
-| `mesimot-reconcile.timer`, `mesimot-daily.timer`, `mesimot-curator.timer` | reconciliation, morning reminders, weekly memory tidy |
-| `mesimot-housekeeping.timer` (03:00) | verified mailbox cleanup, disk check, log rotation, VACUUM; files are never deleted automatically |
-| `mesimot-backup.timer` (03:30) | encrypted SQLite backup to `backups/` (30 days) |
+| Install everything step by step | [docs/SETUP.md](docs/SETUP.md) |
+| Understand how the parts work together | [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) |
+| Use or install the Windows program | [docs/ALEX-LINK.md](docs/ALEX-LINK.md) |
+| Set up Telegram | [docs/TELEGRAM.md](docs/TELEGRAM.md) |
+| Update, or publish a release | [docs/UPDATES.md](docs/UPDATES.md) |
+| See every document | [docs/README.md](docs/README.md) |
 
-Status: Settings → "מצב המערכת". Logs: `journalctl --user -u mesimot-runner`. Run logs: `data/runs/`.
-**Restore:** stop the services, `cp backups/mesimot-YYYY-MM-DD.db data/mesimot.db` (backups are encrypted with the same key as the database, so `~/.config/mesimot/db.key` must be present), start them. Files (`files/`) are not in the DB backup: back them up separately. Everything on disk is encrypted: see `docs/ENCRYPTION.md` (and back up the key file separately: without it nothing can be read).
+## Updates in two lines
 
-## Security model
+Every night at 04:20 the server looks for a newer release on GitHub. By default (`auto`) it installs it, runs the health check, and goes back to the old version by itself if the check fails. In Settings, "עדכונים", you can change this to "notify only" or "off".
 
-* The agent runs headless with a tool allow-list per adapter (the `mesimot` CLI, read of its own directory and the archive, write of its memory).
-* Email, attachments and web pages are **untrusted data**: they are wrapped as data in every prompt; the web research run has no access to your data at all.
-* Everything that matters is checked **in code** (context requirements, one-transaction `apply`, the gate); every change is logged and undoable.
-* Mail providers work in a scoped set of folders; nothing is deleted without a verified local copy; the system only emails the owner.
-* Secrets live only in `~/.config/mesimot/env` (mode 600); the site needs a login; the API token is for the local CLI.
+## Security and privacy
 
-## Limitations
+* The agent runs without a screen, with a short list of allowed tools. Mail, attachments and web pages are treated as **data, not instructions**.
+* Correctness is enforced **in code**, not only by instructions to the agent (context requirements, one-transaction apply, the validation gate). See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+* The server itself emails only the owner. Mail to anyone else is sent only by Alex Link from your Outlook, after you approve the exact text.
+* Everything stored on disk is encrypted: the database, files, run logs and backups. One key file protects it, and **losing that key means losing the data**. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
+* Secrets live only in `~/.config/mesimot/` (mode 600), never in the repository. The site needs a login. The Alex Link listener accepts only Tailscale addresses.
+* Your mail, files and chat text are sent to the AI vendor of the agent you chose, as with any use of that agent. Read that vendor's terms.
+* No personal data of anyone is in this repository. Your configuration, the assistant's memory, the database and your files are untracked.
 
-* The reference adapter is Claude Code; the Codex and Gemini adapters are covered by tests with fake binaries but are less restricted (see the table below).
-* Hebrew is the only UI language. The assistant's instructions are written for a construction-project manager and can be adapted in `agent/AGENTS.template.md`.
-* Single user, single machine (SQLite). Voice and semantic search need a few GB of local models.
-* Cost depends on your agent plan: Mesimot records tokens and an API-equivalent cost estimate and backs off when a usage limit is hit, but it cannot raise your limits.
+## Limits
 
-## Develop
+* One owner and one server (a single SQLite database).
+* The interface is Hebrew only. The assistant's instructions are written for a construction project manager and can be changed in `agent/AGENTS.template.md`.
+* Some schedules assume Israel: the work week is Sunday to Thursday, and quiet hours, Shabbat and the 07:30 morning digest use Jerusalem time.
+* Claude Code is the adapter tested against a real agent end to end. Codex and Gemini are covered by tests with stand-in programs and have fewer restrictions (see [docs/MCP.md](docs/MCP.md) and the table in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)).
+* Alex Link needs Windows with classic Outlook, and Tailscale on both sides.
+* The health check that guards every deploy and update opens the site in headless Chrome or Chromium (found automatically, or set `MESIMOT_CHROME`). Without a browser that check is only a warning. See [docs/SETUP.md](docs/SETUP.md).
+* Voice and semantic search download models of a few GB on first use.
+* Cost depends on your agent plan. The system records tokens and an API-equivalent cost estimate and backs off at a usage limit.
 
-`npm test` (no agent needed) · `npm run scenarios` (real agent, throw-away DB) · `scripts/testenv.sh start` (test instance on port 8111). Design: `docs/ARCHITECTURE.md`.
+## For developers and coding agents
+
+Open the repository in your coding agent and start with [AGENTS.md](AGENTS.md): the map of the code, the flows, how to test and how to deploy.
+
+```bash
+npm test                         # unit tests, no agent needed
+npm run scenarios -- --agent=claude-code   # real-agent suite on a throw-away database
+scripts/testenv.sh start         # a test instance on port 8111
+```
 
 ## License
 
-MIT, see `LICENSE`.
+MIT. See [LICENSE](LICENSE).

@@ -46,7 +46,7 @@ The runner chooses the profile from the job name (`JOB_PROFILE` in `lib/mcp/mode
 current adapter reads (`CLAUDE.md`, `AGENTS.md` for Codex, `GEMINI.md`) with the wording of the switch and records the state in `agent/tmp/.instructions`; the other files stay CLI. In `only` every `` `mesimot <command> ...` `` is written as the tool name.
 The prompts that explain how to call `apply` and `run-summary` use `howTo()` from `lib/mcp/mode.js`. A table "if it says `mesimot X Y`, call the tool" keeps the many CLI mentions in gate questions and system messages valid.
 
-## How each adapter attaches the server (phase 0, proven on this server)
+## How each adapter attaches the server (phase 0, proven on the maintainers' server)
 
 **Claude Code 2.1.321: verified end to end** (model haiku, a tiny test server). The working flags, with an inline configuration and nothing else:
 
@@ -60,7 +60,7 @@ claude -p "<prompt>" --model haiku --tools Bash --allowedTools 'Bash(mesimot:*)'
 The init event shows `"tools":["Bash","mcp__spk__add_numbers"],"mcp_servers":[{"status":"connected"}]` and the model called the tool (2 turns). Negative control: without the `mcp__<server>` allow rule the call is refused (`permission_denied`, `dontAsk`), so the rule is required.
 `--tools` limits the built-in tools only; MCP tools are not in it. In `only` the adapter passes no Bash at all (`--tools Read,Edit,Write`).
 
-**Codex 0.148: verified with a local stand-in model** (the login of this server's Codex has an expired refresh token, so a real model call was not possible). A fake Responses endpoint was set as the model provider (`-c model_provider=...`,
+**Codex 0.148: verified with a local stand-in model** (the maintainers' Codex login had an expired refresh token, so a real model call was not possible). A fake Responses endpoint was set as the model provider (`-c model_provider=...`,
 a temporary `CODEX_HOME`); Codex started the server from `-c` overrides, listed all 72 tools to the "model" as `mcp__mesimot/<tool>`, executed the tool call the stand-in asked for (`mcp_tool_call` item, result returned to the model), and the server read the token from the env file (Codex does not forward the environment). The overrides:
 
 ```
@@ -70,7 +70,7 @@ a temporary `CODEX_HOME`); Codex started the server from `-c` overrides, listed 
 
 `only`: `-c features.shell_tool=false -c features.unified_exec=false` removes `exec_command` and `write_stdin` from the model's tools (89 tools become 87: the MCP tools, `update_plan`, `view_image`, the MCP resource readers and the sub-agent tools stay). Codex still edits files with its own patch tool in the `workspace-write` sandbox, as before.
 
-**Gemini CLI 0.71.1: the server loads (`gemini mcp list`: "mesimot ... Connected"); a model call is UNVERIFIED** (no Google login on this server; check it once with `deploy/check-agent.sh gemini` after signing in). The adapter writes `mcpServers.mesimot` (with `trust: true`) and the tool allowlist into the per-run system settings file. **Finding:** Gemini 0.71 skips a system settings file whose directory is not owned by root ("Security Warning: Skipping system settings file ... is insecure"), so the restrictions of the existing adapter were not applied on this version; the adapter now also writes the same settings to `agent/.gemini/settings.json` (project settings, git-ignored) and sets `GEMINI_CLI_TRUST_WORKSPACE=true` (without it the project's MCP servers are disabled). In `only` the allowlist has no `run_shell_command`.
+**Gemini CLI 0.71.1: the server loads (`gemini mcp list`: "mesimot ... Connected"); a model call is UNVERIFIED** (no Google login on the maintainers' server; check it once with `deploy/check-agent.sh gemini` after signing in). The adapter writes `mcpServers.mesimot` (with `trust: true`) and the tool allowlist into the per-run system settings file. **Finding:** Gemini 0.71 skips a system settings file whose directory is not owned by root ("Security Warning: Skipping system settings file ... is insecure"), so the restrictions of the existing adapter were not applied on this version; the adapter now also writes the same settings to `agent/.gemini/settings.json` (project settings, git-ignored) and sets `GEMINI_CLI_TRUST_WORKSPACE=true` (without it the project's MCP servers are disabled). In `only` the allowlist has no `run_shell_command`.
 The names of MCP tools in Gemini's `stats.tools` are normalised to `mcp__mesimot__<tool>` when they contain the server name (the exact prefix of this version is unverified).
 
 ## The tools

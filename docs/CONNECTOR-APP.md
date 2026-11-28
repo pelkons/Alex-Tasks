@@ -11,7 +11,7 @@ with no Python, no copying of token/key files and no Task Scheduler setup by han
 4. On the site: "חבר מחשב חדש" shows a one-line code, for example `alex://<server-tailscale-ip>:8130/K7Q2-M9XD` with a copy button.
 5. He pastes it, presses "חיבור". Done: a green icon appears next to the clock.
 
-## Windows program (built and tested on MAINPC)
+## Windows program (built and tested on the maintainer's PC)
 * Python 3.13 + pywin32, packaged with PyInstaller (one folder, no console), installer with Inno Setup (per-user, no admin, Hebrew + English
   installer text, uninstall from Windows "Apps", option "run at Windows sign-in" ON by default via the HKCU Run key).
 * One process, single instance (named mutex). Background loops: mail push every 10 minutes (and on "סנכרן עכשיו"), outbox poll every 60 seconds,
@@ -21,13 +21,13 @@ with no Python, no copying of token/key files and no Task Scheduler setup by han
   "סנכרן עכשיו", "השהה קליטת מיילים" (toggle), "השהה שליחת מיילים" (toggle), "פתח את Alex Tasks" (opens the site), "פתח יומן" (log folder),
   "החלף שרת / חיבור מחדש", "יציאה". Icon colour: green ok, yellow paused or Outlook closed, red no server for over 30 minutes.
   The old `PAUSE` / `PAUSE_SEND` files keep working (either the file or the menu toggle pauses).
-* Settings and secrets in `%APPDATA%\AlexTasks\`: `config.json` (server URL, device id, toggles) and `secret.bin` = the device token and the
+* Settings and secrets in `%APPDATA%\AlexLink\`: `config.json` (server URL, device id, toggles) and `secret.bin` = the device token and the
   outbox signing key encrypted with Windows DPAPI (CurrentUser). Never written in plain text, never logged.
-* Logs: `%LOCALAPPDATA%\AlexTasks\logs\connector.log`, rotating, 5 x 2 MB, no mail bodies and no secrets.
+* Logs: `%LOCALAPPDATA%\AlexLink\logs\connector.log`, rotating, 5 x 2 MB, no mail bodies and no secrets.
 * Outlook: if Outlook is not running, wait and retry quietly (tray shows "Outlook סגור"); do not start Outlook by itself.
 * Auto-update: once a day and at start, `GET /ingest/connector/latest`; if newer, download, check sha256, run the installer silently
   (`/VERYSILENT /SUPPRESSMSGBOXES`), the installer restarts the program. Never update in the middle of a send.
-* Migration on MAINPC: install, pair, then delete the old Task Scheduler jobs `AlexOutlookConnector` and `AlexOutlookOutbox` and stop the old script.
+* Migration from the old script: install, pair, then delete the old Task Scheduler jobs `AlexOutlookConnector` and `AlexOutlookOutbox` and stop the old script.
   Nothing is lost: the program resumes from the server's `/ingest/status`, duplicates are ignored by the server.
 * Source in the public repo under `connector/windows/` (no secrets, no server address, no names), with `build.ps1` (PyInstaller + Inno Setup)
   and a short `README.md`. The built installer is NOT committed; it is uploaded to the server (see below).

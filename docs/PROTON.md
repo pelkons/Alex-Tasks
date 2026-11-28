@@ -2,7 +2,7 @@
 
 Proton has no public API. The `imap` mail provider (`lib/mail/imap.js`) talks to the official **Proton Mail Bridge** running locally in split
 address mode (IMAP 127.0.0.1:1143, SMTP 127.0.0.1:1025, STARTTLS with a self-signed certificate, Bridge-generated credentials). The provider is selected with
-`MAIL_PROVIDER=imap`; `agentmail` stays the default. **Nothing is switched until you set it.**
+`MAIL_PROVIDER=imap`; `agentmail` stays the default of the code. **Nothing is switched until you set it.** A mailbox is an optional intake route; the main one is Alex Link ([ALEX-LINK.md](ALEX-LINK.md)).
 
 ## Design: a dedicated address in Bridge's SPLIT mode
 
