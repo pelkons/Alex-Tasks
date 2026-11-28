@@ -1,8 +1,15 @@
 <div class="set-group sty-an" x-init="loadAnalysis()" data-test="sty-an">
   <div class="set-row set-col"><small>אלכס לומד איך אתם כותבים לכל אחד, לפי המיילים ששלחתם. הוא מציע סגנונות כתיבה, ושום דבר לא נכנס לשימוש עד שתאשרו אותו.</small></div>
   <div class="set-row"><span class="set-l"><b>ניתוח המיילים ששלחתי</b>
-      <small data-test="an-state" x-text="!an ? 'בודק…' : an.running ? 'מנתח עכשיו. זה יכול לקחת כמה דקות' : an.error ? an.error : an.sent === 0 ? 'עוד אין מיילים ששלחתם בארכיון. חזרו לכאן אחרי ש-Alex Link סיים לסנכרן' : an.finished_at && an.ok ? 'הניתוח הסתיים. ' + an.proposals + ' הצעות מחכות לאישור' : an.sent + ' מיילים ששלחתם מוכנים לניתוח'"></small></span>
-    <button class="btn small primary" @click="startAnalysis()" :disabled="!an || an.running || !an.sent" data-test="an-start" x-text="an && an.running ? 'מנתח…' : 'נתח את המיילים ששלחתי'"></button></div>
+      <small data-test="an-state" x-text="!an ? 'בודק…' : an.running ? 'מנתח עכשיו. זה יכול לקחת כמה דקות' : an.error ? an.error : an.sent === 0 ? 'עוד אין מיילים ששלחתם בארכיון. חזרו לכאן אחרי ש-Alex Link סיים לסנכרן' : an.finished_at && an.ok ? 'הניתוח הסתיים. ' + an.proposals + ' הצעות מחכות לאישור' : an.sent + ' מיילים ששלחתם מוכנים לניתוח'"></small>
+      <small class="an-est" data-test="an-est" x-show="anEst && an && an.sent && !an.running" x-text="anEst ? anEst.text + ' ' + cgText(anEst.all.est) + '.' : ''"></small></span>
+    <button class="btn small primary" @click="startAnalysis()" x-show="!(anEst && anEst.exceeds)" :disabled="!an || an.running || !an.sent" data-test="an-start" x-text="an && an.running ? 'מנתח…' : 'נתח את המיילים ששלחתי'"></button></div>
+  <div class="cg-scope" x-show="anEst && anEst.exceeds && an && an.sent && !an.running" data-test="an-scope">
+    <small class="muted">זה יותר מהסף שהגדרתם (<span x-text="anEst ? anEst.threshold.runs + ' ריצות או ' + usd(anEst.threshold.usd) : ''"></span>). בחרו כמה לנתח:</small>
+    <button type="button" class="btn cg-opt primary" @click="startAnalysis('top')" data-test="an-top"><span>אנשים מרכזיים בלבד</span><small x-text="anEst && anEst.top ? cgText(anEst.top.est) : ''"></small></button>
+    <button type="button" class="btn cg-opt" @click="startAnalysis('all')" data-test="an-all"><span>כולם</span><small x-text="anEst ? cgText(anEst.all.est) : ''"></small></button>
+    <button type="button" class="btn cg-opt" @click="startAnalysis('later')" data-test="an-later"><span>לא עכשיו: אלמד רק מהתיקונים שלך מעכשיו</span><small>ללא עלות</small></button>
+  </div>
   <div class="set-row" x-show="an && an.proposals > 0 && route.name === 'setup'"><span class="set-l"><b>אישור הסגנונות</b><small>הצעות ממתינות בהגדרות</small></span>
     <button class="btn small" @click="go('/settings?c=styles')">פתיחה</button></div>
 </div>

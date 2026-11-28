@@ -178,6 +178,8 @@ test('the real MCP server against the real API: every tool is called for real', 
     await ok('telegram_status', {});
     await reached('push_status', {});
     await ok('usage', { days: 7 });
+    assert.ok((await ok('bulk', { action: 'estimate', job: 'style' })).json.all);
+    await ok('bulk', { action: 'request', job: 'files', days: 30 });
     await ok('health', {});
     const styles = (await ok('style_list', {})).json;
     const key = styles.styles[0].key || styles.styles[0].id;

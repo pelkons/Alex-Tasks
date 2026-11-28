@@ -985,7 +985,8 @@
         <div class="b-text" x-show="!m.confirm" x-html="chatHtml(m.text, m.refs)"></div>
         <div class="cf-card" x-show="m.confirm" x-cloak>
           <p class="b-text" x-text="m.confirm ? m.confirm.text : ''"></p>
-          <div class="btnrow" x-show="m.confirm && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
+          <div class="cg-opts" x-show="m.confirm && m.confirm.options && m.confirm.status==='open'" data-test="cg-card"><template x-for="o in (m.confirm && m.confirm.options || [])" :key="o.key"><button type="button" class="btn cg-opt" :class="{primary: o.recommended}" @click="answerHold(m, o)" :data-test="'cg-opt-'+o.key"><span x-text="o.name || o.label"></span><small x-text="o.est_text"></small></button></template></div>
+          <div class="btnrow" x-show="m.confirm && !m.confirm.options && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='no'">בסדר, לא נמחק.</p>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='failed'" x-text="m.confirm && m.confirm.result ? m.confirm.result.error : ''"></p>
           <p class="sm" x-show="m.confirm && m.confirm.status==='yes'"><b x-text="confirmDone(m.confirm)"></b> <button class="btn small" x-show="canRestore(m.confirm)" @click="undoPurge(m.confirm)">שחזר</button></p>
@@ -1058,7 +1059,8 @@
         <div class="b-text" x-show="!m.confirm" x-html="chatHtml(m.text, m.refs)"></div>
         <div class="cf-card" x-show="m.confirm" x-cloak>
           <p class="b-text" x-text="m.confirm ? m.confirm.text : ''"></p>
-          <div class="btnrow" x-show="m.confirm && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
+          <div class="cg-opts" x-show="m.confirm && m.confirm.options && m.confirm.status==='open'" data-test="cg-card"><template x-for="o in (m.confirm && m.confirm.options || [])" :key="o.key"><button type="button" class="btn cg-opt" :class="{primary: o.recommended}" @click="answerHold(m, o)" :data-test="'cg-opt-'+o.key"><span x-text="o.name || o.label"></span><small x-text="o.est_text"></small></button></template></div>
+          <div class="btnrow" x-show="m.confirm && !m.confirm.options && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='no'">בסדר, לא נמחק.</p>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='failed'" x-text="m.confirm && m.confirm.result ? m.confirm.result.error : ''"></p>
           <p class="sm" x-show="m.confirm && m.confirm.status==='yes'"><b x-text="confirmDone(m.confirm)"></b> <button class="btn small" x-show="canRestore(m.confirm)" @click="undoPurge(m.confirm)">שחזר</button></p>
@@ -1175,7 +1177,8 @@
         <div class="b-text" x-show="!m.confirm" x-html="chatHtml(m.text, m.refs)"></div>
         <div class="cf-card" x-show="m.confirm" x-cloak>
           <p class="b-text" x-text="m.confirm ? m.confirm.text : ''"></p>
-          <div class="btnrow" x-show="m.confirm && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
+          <div class="cg-opts" x-show="m.confirm && m.confirm.options && m.confirm.status==='open'" data-test="cg-card"><template x-for="o in (m.confirm && m.confirm.options || [])" :key="o.key"><button type="button" class="btn cg-opt" :class="{primary: o.recommended}" @click="answerHold(m, o)" :data-test="'cg-opt-'+o.key"><span x-text="o.name || o.label"></span><small x-text="o.est_text"></small></button></template></div>
+          <div class="btnrow" x-show="m.confirm && !m.confirm.options && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='no'">בסדר, לא נמחק.</p>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='failed'" x-text="m.confirm && m.confirm.result ? m.confirm.result.error : ''"></p>
           <p class="sm" x-show="m.confirm && m.confirm.status==='yes'"><b x-text="confirmDone(m.confirm)"></b> <button class="btn small" x-show="canRestore(m.confirm)" @click="undoPurge(m.confirm)">שחזר</button></p>
@@ -1397,6 +1400,27 @@
             <details class="set-row set-col set-more"><summary>פרטים</summary>
               <p>הערכים שווה ערך API. כשהתקרה מושגת נדחית רק עבודה לא דחופה (סיכום זיכרון שבועי, השלמות, חילוץ עובדות מלידיעה בלבד), עד 24 שעות. משימות, דואר שוטף, שרשורי ייבוא, צ׳אט ותזכורות לעולם לא נדחים. בנוסף תקבלו התראה אם ההוצאה היומית גבוהה פי 2 מהממוצע.</p>
               <p>אלכס עובד דרך תוכנת סוכן שכבר מותקנת אצלך ומחוברת לחשבון שלך (Claude Code, Codex או Gemini CLI). המערכת רק מפעילה את התוכנה הרשמית, בלי לגעת בפרטי ההתחברות. ערכי המודל והמאמץ מועברים לסוכן כמו שהם.</p></details>
+          </div>
+          <h3 class="set-h" data-test="cg-h">לפני עבודה גדולה</h3>
+          <div class="set-group cg-set" data-test="cg-settings" x-show="cg">
+            <div class="set-row set-col"><small>כשעבודה של אלכס עלולה לצרוך הרבה מהמגבלות (ייבוא של מאות מיילים, ניתוח של שנה של דואר), הוא שואל אותך קודם, עם הערכת עלות, ומתחיל רק אחרי שבחרת. עבודה קטנה מהסף רצה בלי לשאול. האפשרות "מעכשיו בלבד" תמיד חינם: המיילים הישנים נשמרים לחיפוש באתר.</small></div>
+            <div class="set-row"><span class="set-l"><b>סף: מספר הרצות</b><small>ברירת מחדל 15. מעל זה (או מעל הסף בדולרים) שואלים</small></span>
+              <input type="number" class="set-num" min="1" step="1" :value="st.bulk_confirm_runs" @change="saveSet({bulk_confirm_runs: $event.target.value})" aria-label="סף בהרצות" data-test="cg-runs"></div>
+            <div class="set-row"><span class="set-l"><b>סף: עלות ($)</b><small>שווה ערך API. ברירת מחדל 1.5</small></span>
+              <input type="number" class="set-num" min="0.1" step="0.5" :value="st.bulk_confirm_usd" @change="saveSet({bulk_confirm_usd: $event.target.value})" aria-label="סף בדולרים" data-test="cg-usd"></div>
+            <div class="set-row"><span class="set-l"><b>מיילים שהגיעו בבת אחת</b><small>מאיזה גודל של קבוצת מיילים חדשים נחשב "גל" ושואלים. יום רגיל מגיע בקבוצות קטנות</small></span>
+              <input type="number" class="set-num" min="2" step="1" :value="st.bulk_burst_mails" @change="saveSet({bulk_burst_mails: $event.target.value})" aria-label="גודל גל מיילים" data-test="cg-burst"></div>
+            <div class="set-row set-col" data-test="cg-holds"><b class="sm">שאלות פתוחות</b>
+              <small class="muted" x-show="cg && !cg.holds.length" data-test="cg-none">אין שאלות פתוחות</small>
+              <template x-for="h in (cg ? cg.holds : [])" :key="h.id"><div class="cg-hold" data-test="cg-hold"><b x-text="h.title"></b><span class="sm" x-text="h.text"></span>
+                <div class="cg-opts"><template x-for="o in h.options" :key="o.key"><button type="button" class="btn cg-opt" :class="{primary: o.recommended}" @click="decideHold(h, o)"><span x-text="o.name || o.label"></span><small x-text="o.est_text"></small></button></template></div>
+                <small class="muted" x-text="'נפתחה ' + fmtDateTime(h.created_at) + ' · בלי תשובה עד ' + dayOf(h.expires_at) + ' נבחרת האפשרות החינמית'"></small></div></template>
+            </div>
+            <details class="set-row set-col set-more" data-test="cg-jobs"><summary>הערכת העלות לפי סוג עבודה</summary>
+              <p class="sm" x-text="cg ? 'השימוש הרגיל שלך: כ-' + usd(cg.daily_usd) + ' ליום (' + (cg.daily_basis === 'history' ? 'חציון 14 הימים האחרונים' : 'הערכה גסה, עוד אין מספיק היסטוריה') + '). ימי השימוש בשאלות מחושבים מזה.' : ''"></p>
+              <div class="u-tbl"><div class="u-h cg-h"><span>עבודה</span><span>ריצה</span><span>לפי</span><span>מקור</span></div>
+                <template x-for="j in (cg ? cg.jobs : [])" :key="j.job"><div class="u-r cg-r"><span x-text="j.label"></span><span x-text="usd(j.per_run_usd)"></span><span x-text="j.runs_per_unit + ' ריצות ל' + j.unit"></span><span x-text="j.basis === 'history' ? 'היסטוריה' : 'הערכה גסה'"></span></div></template></div>
+            </details>
           </div>
         </div>
       </template>
@@ -1723,7 +1747,8 @@
         <div class="b-text" x-show="!m.confirm" x-html="chatHtml(m.text, m.refs)"></div>
         <div class="cf-card" x-show="m.confirm" x-cloak>
           <p class="b-text" x-text="m.confirm ? m.confirm.text : ''"></p>
-          <div class="btnrow" x-show="m.confirm && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
+          <div class="cg-opts" x-show="m.confirm && m.confirm.options && m.confirm.status==='open'" data-test="cg-card"><template x-for="o in (m.confirm && m.confirm.options || [])" :key="o.key"><button type="button" class="btn cg-opt" :class="{primary: o.recommended}" @click="answerHold(m, o)" :data-test="'cg-opt-'+o.key"><span x-text="o.name || o.label"></span><small x-text="o.est_text"></small></button></template></div>
+          <div class="btnrow" x-show="m.confirm && !m.confirm.options && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='no'">בסדר, לא נמחק.</p>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='failed'" x-text="m.confirm && m.confirm.result ? m.confirm.result.error : ''"></p>
           <p class="sm" x-show="m.confirm && m.confirm.status==='yes'"><b x-text="confirmDone(m.confirm)"></b> <button class="btn small" x-show="canRestore(m.confirm)" @click="undoPurge(m.confirm)">שחזר</button></p>
@@ -1891,7 +1916,8 @@
         </div>
         <div class="cf-card" x-show="m.confirm" x-cloak>
           <p class="b-text" x-text="m.confirm ? m.confirm.text : ''"></p>
-          <div class="btnrow" x-show="m.confirm && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
+          <div class="cg-opts" x-show="m.confirm && m.confirm.options && m.confirm.status==='open'" data-test="cg-card"><template x-for="o in (m.confirm && m.confirm.options || [])" :key="o.key"><button type="button" class="btn cg-opt" :class="{primary: o.recommended}" @click="answerHold(m, o)" :data-test="'cg-opt-'+o.key"><span x-text="o.name || o.label"></span><small x-text="o.est_text"></small></button></template></div>
+          <div class="btnrow" x-show="m.confirm && !m.confirm.options && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='no'">בסדר, לא נמחק.</p>
           <p class="muted sm" x-show="m.confirm && m.confirm.status==='failed'" x-text="m.confirm && m.confirm.result ? m.confirm.result.error : ''"></p>
           <p class="sm" x-show="m.confirm && m.confirm.status==='yes'"><b x-text="confirmDone(m.confirm)"></b> <button class="btn small" x-show="canRestore(m.confirm)" @click="undoPurge(m.confirm)">שחזר</button></p>

@@ -1717,3 +1717,16 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
 .upd-log { margin: 4px 0 0; padding-inline-start: 18px; line-height: 1.6; }
 .upd-tail { margin: 8px 12px; padding: 8px 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
 .wz select { padding-left: 38px; padding-right: 14px; text-align: start; }
+
+/* ---- the cost gate (lib/costgate.js): the owner's choice before bulk work. One full-width button per option, each with its estimate */
+.cf-card .b-text { white-space: pre-line; }
+.cg-opts { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+.cg-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: auto; min-height: 44px; padding: 10px 14px; text-align: start; white-space: normal; line-height: 1.35; }
+.cg-opt small { opacity: .8; font-size: .78rem; }
+.cg-scope { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px 12px; }
+.cg-hold { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--border); }
+.cg-hold:first-of-type { border-top: 0; }
+.an-est { display: block; margin-top: 2px; }
+.cg-set .cg-h, .cg-set .cg-r { grid-template-columns: 1.4fr .7fr 1.2fr .9fr; }
+@media (max-width: 480px) { .cg-set .cg-h, .cg-set .cg-r { grid-template-columns: 1.3fr .7fr 1.1fr .8fr; font-size: .78rem; } }
+.cg-opt > span { font-weight: 600; } .cg-opt.primary small { opacity: .9; }

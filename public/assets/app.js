@@ -64,7 +64,7 @@ function app() {
     sq: { q: '', kind: '', project: '', person: '', from: '', to: '', archive: false, mailArchive: true }, arc: { q: '', project: '', person: '', from: '', to: '', items: [], total: 0, loading: false },  sres: null, sErr: '',
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
-    wz: { st: null, step: 'profile', form: { name_he: '', name_en: '', emails: '', role: '', company: '', timezone: '', assistant_he: 'אלכס', assistant_en: 'Alex', inbox: '' }, formLoaded: false, busy: '', env: {}, story: '', proj: '', projRes: '', tgToken: '', mailProv: '', timer: null }, tg: { code: null, link: '', busy: false, poll: null }, an: null, setupBrief: null,
+    wz: { st: null, step: 'profile', form: { name_he: '', name_en: '', emails: '', role: '', company: '', timezone: '', assistant_he: 'אלכס', assistant_en: 'Alex', inbox: '' }, formLoaded: false, busy: '', env: {}, story: '', proj: '', projRes: '', tgToken: '', mailProv: '', timer: null }, tg: { code: null, link: '', busy: false, poll: null }, an: null, anEst: null, cg: null, setupBrief: null,
     pp: null, ppErr: '', ppSearch: { q: '', results: [] }, pjSumOpen: false, pjEdit: null, pjAddProc: false, pjFq: '', pjHist: false, pjMore: {}, pjClosedMap: (() => { try { return JSON.parse(localStorage.getItem('pjClosed') || '{}'); } catch (e) { return {}; } })(), projQ: '', showNewProj: false, kNote: '', menuOpen: false,
 
     async init() {
@@ -454,7 +454,7 @@ function app() {
     startPurgeTimer() { if (this._pt) return; this._pt = setInterval(() => { this.purgeTick++; if (!this.purgeLeft()) { clearInterval(this._pt); this._pt = null; } }, 1000); },
     showBinBar(r, title) { if (!r || !r.trash_id) return; this.purgeUndo = { token: r.trash_id, title: title || r.title || '', until: Date.now() + 12000 }; this.startPurgeTimer(); },
     binKeepText() { const d = this.boot && this.boot.trash_days !== undefined ? +this.boot.trash_days : 60; return d > 0 ? `אפשר לשחזר מהסל במשך ${d} ימים.` : 'אפשר לשחזר מהסל.'; },
-    confirmDone(c) { const r = c && c.result; if (!r) return 'בוצע.'; if (r.trash_id) return this.restoredBins[r.trash_id] ? 'הועבר לסל ושוחזר.' : 'הועבר לסל.'; if (r.purged !== undefined) return 'נמחק סופית.'; return 'בוצע.'; },
+    confirmDone(c) { const r = c && c.result; if (!r) return 'בוצע.'; if (r.choice_label) return 'נבחר: ' + String(r.choice_label).replace(/\s*\(.*$/, '') + (r.by === 'timeout' ? ' (אחרי 7 ימים בלי תשובה)' : '') + '.'; if (r.trash_id) return this.restoredBins[r.trash_id] ? 'הועבר לסל ושוחזר.' : 'הועבר לסל.'; if (r.purged !== undefined) return 'נמחק סופית.'; return 'בוצע.'; },
     canRestore(c) { return !!(c && c.status === 'yes' && c.result && c.result.trash_id && !this.restoredBins[c.result.trash_id]); },
     async confirmPurge() {
       const t = this.purgeDlg?.t; if (!t) return;
@@ -483,6 +483,18 @@ function app() {
       if (!(await this.ask(`לרוקן את הסל? ${this.bin.total} פריטים יימחקו סופית, ואי אפשר לשחזר אותם.`, 'רוקן את הסל'))) return;
       try { const r = await this.api('POST', '/api/trash/empty', {}); this.toast(`הסל רוקן (${r.purged} פריטים)`); await Promise.all([this.loadBin(), this.loadBoot()]); } catch (e) { this.fail(e); }
     },
+    // ---- the cost gate (lib/costgate.js): the owner's choice before bulk work. The estimate text is built by the server (the same words on the web card and in Telegram).
+    cgDays(d) { const n = Math.round(d || 0); return n <= 0 ? 'פחות מיום שימוש' : n === 1 ? 'כיום שימוש' : n === 2 ? 'כיומיים של שימוש' : 'כ-' + n + ' ימי שימוש'; },
+    cgText(e) { if (!e || e.basis === 'free' || (!e.runs && !e.usd)) return 'ללא עלות'; return '≈ ' + e.runs + ' ריצות, ≈ ' + (e.usd < 10 ? '$' + (+e.usd).toFixed(e.usd < 0.1 ? 2 : 1) : '$' + Math.round(e.usd)) + ', ' + this.cgDays(e.days_equiv) + (e.basis === 'defaults' ? ' (הערכה גסה)' : ''); },
+    async loadCostgate() { try { this.cg = await this.api('GET', '/api/costgate'); } catch (e) { /* optional */ } },
+    async answerHold(m, o) {
+      try {
+        await this.api('POST', `/api/costgate/holds/${m.confirm.hold_id}/decide`, { choice: o.key });
+        this.toast('נבחר: ' + (o.name || o.label));
+        await this.loadChat(); await Promise.all([this.loadBoot(), this.loadCostgate()]);
+      } catch (e) { this.fail(e); }
+    },
+    async decideHold(h, o) { try { await this.api('POST', `/api/costgate/holds/${h.id}/decide`, { choice: o.key }); this.toast('נבחר: ' + (o.name || o.label)); await Promise.all([this.loadCostgate(), this.loadChat()]); } catch (e) { this.fail(e); } },
     async answerConfirm(m, yes) {
       try {
         const r = await this.api('POST', `/api/confirm/${m.confirm.id}/answer`, { yes });
@@ -961,7 +973,7 @@ function app() {
       };
       tick();
     },
-    importStage(i) { return { collecting: 'ממתין להודעות נוספות…', staging: 'קורא את הקבצים…', parsed: 'מסנן כפילויות…', triage: 'ממיין שרשורים…', processing: 'מעבד שרשורים…', digest: 'מכין סיכום…', done: 'הושלם' }[i.status] || ''; },
+    importStage(i) { return { collecting: 'ממתין להודעות נוספות…', staging: 'קורא את הקבצים…', parsed: 'מסנן כפילויות…', triage: 'ממיין שרשורים…', held: 'ממתין לבחירה שלך (ראו את השאלה בצ׳אט)', processing: 'מעבד שרשורים…', digest: 'מכין סיכום…', done: 'הושלם' }[i.status] || ''; },
     async pollImports() {
       for (const m of this.chatMsgs) {
         if (m.import_id && !m._noimp && (!m.import || m.import.status !== 'done')) { try { const p = await this.api('GET', '/api/imports/' + m.import_id); m.import = p; } catch (e) { m._noimp = true; } }
@@ -1623,7 +1635,7 @@ function app() {
     },
     setOther: null,
     pickModel(key, v, save) { if (v === '__other') { this.setOther = key; this.$nextTick(() => { const el = document.querySelector('[data-other="' + key + '"]'); if (el) el.focus(); }); return; } this.setOther = null; save(v); },
-    async loadSettings() { this.loadStyles(); this.loadSysHealth(); this.loadOutbox(); this.loadIngest(); this.loadConnector(); this.loadBackup(); this.loadUpdates(); this.loadSetupBrief(); this.loadFilters(); this.api('GET', '/api/health').then((h) => { this.health = h; }).catch(() => {}); this.api('GET', '/api/storage').then((s) => { this.storage = s; }).catch(() => {}); this.st = await this.api('GET', '/api/settings'); this.allowText = this.st.email_allowlist.join('\n'); },
+    async loadSettings() { this.loadCostgate(); this.loadStyles(); this.loadSysHealth(); this.loadOutbox(); this.loadIngest(); this.loadConnector(); this.loadBackup(); this.loadUpdates(); this.loadSetupBrief(); this.loadFilters(); this.api('GET', '/api/health').then((h) => { this.health = h; }).catch(() => {}); this.api('GET', '/api/storage').then((s) => { this.storage = s; }).catch(() => {}); this.st = await this.api('GET', '/api/settings'); this.allowText = this.st.email_allowlist.join('\n'); },
     async saveSet(b) { try { await this.api('PATCH', '/api/settings', b); this.toast('נשמר'); await this.loadSettings(); } catch (e) { this.fail(e); await this.loadSettings(); } },
     async renameItem(table, s, name) { try { await this.api('PATCH', `/api/${table}/${s.id}`, { name_he: name }); this.toast('נשמר'); await Promise.all([this.loadSettings(), this.loadBoot()]); } catch (e) { this.fail(e); await this.loadSettings(); } },
     async copyText(t) {
@@ -1657,7 +1669,7 @@ function app() {
     async loadSetup(quiet) {
       const st = await this.api('GET', '/api/setup/status'); this.wz.st = st;
       if (!this.wz.formLoaded) { const p = st.profile; this.wz.form = { ...p, emails: (p.emails || []).join('\n'), timezone: p.timezone || st.tz_default || 'Asia/Jerusalem', assistant_he: p.assistant_he || 'אלכס', assistant_en: p.assistant_en || 'Alex' }; this.wz.formLoaded = true; }
-      if (!quiet || !this.st) { this.st = await this.api('GET', '/api/settings'); this.allowText = this.st.email_allowlist.join('\n'); await Promise.all([this.loadConnector(), this.loadOutbox(), this.loadBackup(), this.loadIngest(), this.loadAnalysis(), this.loadUpdates()]); }
+      if (!quiet || !this.st) { this.st = await this.api('GET', '/api/settings'); this.allowText = this.st.email_allowlist.join('\n'); await Promise.all([this.loadConnector(), this.loadOutbox(), this.loadBackup(), this.loadIngest(), this.loadAnalysis(), this.loadUpdates(), this.loadCostgate()]); }
       else { const t = await this.api('GET', '/api/telegram/status').catch(() => null); if (t && this.st) this.st.telegram = t; this.an = st.analysis; await Promise.all([this.loadConnector(), this.loadIngest()]); }
     },
     wzSteps() { const by = {}; for (const x of (this.wz.st ? this.wz.st.steps : [])) by[x.id] = x; return WZ_STEPS.map((x) => ({ ...x, state: (by[x.id] || {}).state || 'todo', detail: (by[x.id] || {}).detail || '' })); },
@@ -1696,8 +1708,8 @@ function app() {
         this.wz.proj = ''; this.wz.projRes = ok + ' פרויקטים נוצרו' + (dup.length ? ' · לא נוצרו: ' + dup.join(', ') : ''); await this.loadBoot(); await this.loadSetup(true);
       });
     },
-    async loadAnalysis() { try { this.an = (await this.api('GET', '/api/setup/status')).analysis; } catch (e) { /* optional */ } },
-    async startAnalysis() { try { this.an = await this.api('POST', '/api/setup/style-analysis', {}); this.toast('הניתוח התחיל'); const t = setInterval(async () => { await this.loadAnalysis(); if (!this.an || !this.an.running) { clearInterval(t); if (this.an && this.an.ok) { this.loadStyles(); } } }, 4000); } catch (e) { this.fail(e); } },
+    async loadAnalysis() { try { this.an = (await this.api('GET', '/api/setup/status')).analysis; } catch (e) { /* optional */ } if (!this.anEst && this.an && this.an.sent) { try { this.anEst = await this.api('GET', '/api/costgate/estimate?job=style'); } catch (e) { /* no estimate */ } } },
+    async startAnalysis(scope) { try { if (scope === 'later') { this.toast('בסדר. אלמד רק מהתיקונים שלך'); return; } this.an = await this.api('POST', '/api/setup/style-analysis', scope ? { scope } : {}); this.toast('הניתוח התחיל'); const t = setInterval(async () => { await this.loadAnalysis(); if (!this.an || !this.an.running) { clearInterval(t); if (this.an && this.an.ok) { this.loadStyles(); } } }, 4000); } catch (e) { this.fail(e); } },
     async tgBind() {
       if (this.tg.busy) return; this.tg.busy = true;
       try {

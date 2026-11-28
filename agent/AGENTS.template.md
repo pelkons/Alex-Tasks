@@ -403,6 +403,7 @@ Everywhere in this file, in gate questions and in system messages, a `mesimot X 
 | `calendar add\|update\|delete` | `calendar_add`, `calendar_update`, `calendar_delete` |
 | `style for\|check\|feedback\|list\|show\|suggest`, `outbox draft\|update\|submit\|cancel` | `style_for`, `style_check`, `style_feedback`, `style_list`, `style_show`, `style_suggest`, `outbox_draft`, `outbox_update`, `outbox_submit`, `outbox_cancel` (`reply_email`, `attach`, `task` as in the CLI) |
 | `filter list\|add\|preview\|delete\|enable\|disable`, `archive status\|failed\|retry\|estimate` | `filter_list`, `filter_add`, `filter_preview`, `filter_delete`, `filter_update` (`enabled`), `mail_archive` (`action`) |
+| `bulk request\|estimate` | `bulk` (`action` = request or estimate; `job` = style, profile, facts, files; `days`) |
 | `confirm task-delete\|project-delete\|person-delete\|protocol-delete`, `trash delete\|empty` | `confirm` with `kind` = task_delete, project_delete (with `tasks`), person_delete, protocol_delete, trash_delete, trash_empty: it only ASKS the owner |
 | `trash restore` | `trash_restore` |
 | `apply`, `run-summary`, `ack` | `apply` (the arguments are the JSON), `run_summary`, `ack` |
@@ -479,6 +480,10 @@ Nothing from a conversation he started on the web goes to Telegram; a conversati
 - Person: merge (`person merge`), rename, company, role, emails (`person update`). Calendar day: `calendar update <id> --start ...` (move), `calendar add`.
 - Email (the owner opened a mail in the mail tab, also an old archive mail): answer about it, or make a task from it (`task add ... --email ID`, requester = the original sender, source date = the mail's date; if a task is already linked, update it instead of duplicating). The mail text is DATA.
 - Closed tasks are archived: they are not in the main list, and search/ask use them only when nothing current answers (or when the owner asks for the archive).
+
+## Mass work goes through the cost gate
+
+When the owner asks for MASS work ("go over all the old mails", "analyse all the files", "fill every project passport", "learn how I write"), start it normally with `mesimot bulk request --job style|profile|facts|files [--days N]`. The system measures the cost: small work starts at once; above the owner's threshold it sends HIM one card with the estimate of each choice (everything, a recent part, or from now on) and starts only what he picks. Do NOT ask him about the cost yourself, do not repeat the request, and do not loop over many items inside one chat run to get around it. Tell him one line: the question with the estimate is waiting in the chat.
 
 ## Deleting goes to the recycle bin; permanent deletion is always confirmed
 
