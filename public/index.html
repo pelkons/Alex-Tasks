@@ -1876,7 +1876,7 @@
               <div class="imp-t"><b x-text="'ייבוא יומי: '+m.import.processed+'/'+m.import.total+' עובדו'"></b><span class="imp-st muted" x-text="importStage(m.import)"></span></div>
               <div class="imp-bar" role="progressbar" :aria-valuenow="m.import.processed" aria-valuemin="0" :aria-valuemax="m.import.total"><i :style="'width:'+(m.import.total ? Math.round(100*m.import.processed/m.import.total) : 0)+'%'"></i></div>
               <div class="imp-n muted" x-show="m.import.outer" x-text="'התקבלו '+m.import.outer+' מיילים עם '+m.import.parts+' הודעות מצורפות'"></div>
-              <div class="imp-n muted" x-text="[m.import.dup ? m.import.dup+' כפולים' : '', m.import.noise ? m.import.noise+' רעש' : '', m.import.relevant ? m.import.relevant+' רלוונטיים' : '', m.import.fyi ? m.import.fyi+' לידיעה' : '', m.import.failed ? m.import.failed+' נכשלו' : ''].filter(Boolean).join(' · ')"></div>
+              <div class="imp-n muted" x-text="[m.import.dup ? m.import.dup+' כפולים' : '', m.import.noise ? m.import.noise+' רעש' : '', m.import.relevant ? m.import.relevant+' רלוונטיים' : '', m.import.fyi ? m.import.fyi+' לידיעה' : '', m.import.failed ? m.import.failed+' נכשלו' : '', m.import.search_only ? m.import.search_only+' לחיפוש בלבד' : ''].filter(Boolean).join(' · ')"></div>
             </div>
           </template>
         </div>

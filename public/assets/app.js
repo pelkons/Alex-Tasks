@@ -1347,6 +1347,7 @@ function app() {
         case 'file': return a.action === 'update' ? 'עדכן מסמך:' : 'העלה מסמך:';
         case 'chat': return 'כתב בצ׳אט:';
         case 'email': return 'התקבל מייל:';
+        case 'costgate': return a.action === 'ask' ? 'שאל את הבעלים לפני עבודה גדולה:' : a.action === 'auto' ? 'התחיל עבודה קטנה בלי לשאול:' : 'הבעלים בחר (' + (a.new_value || '') + ') לפני עבודה גדולה:';
         default: return 'פעולה:';
       }
     },
