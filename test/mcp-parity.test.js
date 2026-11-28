@@ -28,6 +28,6 @@ test('no stale names: every claimed or CLI-only command exists in bin/mesimot, a
 
 test('the commands the CLI refuses to the assistant (MESIMOT_AGENT_MODE) are never tools', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'bin', 'mesimot'), 'utf8');
-  for (const c of ['web-password', 'rekey', 'backup', 'vault cat', 'sql', 'calendar-token', 'telegram bind', 'push test', 'style analyse', 'style try']) assert.ok(CLI_ONLY.includes(c), c);
+  for (const c of ['web-password', 'rekey', 'backup', 'vault cat', 'sql', 'calendar-token', 'telegram bind', 'push test', 'style analyse', 'style try', 'update apply']) assert.ok(CLI_ONLY.includes(c), c);
   assert.ok((src.match(/MESIMOT_AGENT_MODE/g) || []).length >= 10);
 });

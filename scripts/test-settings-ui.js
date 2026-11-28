@@ -8,7 +8,7 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8111';
 const OUT = process.argv[2] || process.env.SHOTS || '';
-const CATS = ['notify', 'outlook', 'mail', 'calendar', 'ai', 'tasks', 'trash', 'backup', 'account', 'system'];
+const CATS = ['notify', 'outlook', 'mail', 'calendar', 'ai', 'tasks', 'trash', 'backup', 'updates', 'account', 'system'];
 
 (async () => {
   if (OUT) fs.mkdirSync(OUT, { recursive: true });
