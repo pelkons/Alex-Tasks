@@ -992,7 +992,7 @@ function app() {
     async pollLoop() {
       const tick = async () => {
         try { if (!document.hidden) await this.pollNow(); } catch (e) { /* offline */ }
-        setTimeout(tick, this.busy() ? 1500 : 4000);
+        setTimeout(tick, this.busy() ? 2000 : 8000); // every request through the workers.dev mirror counts against its daily limit: quiet when nothing happens
       };
       tick();
     },
