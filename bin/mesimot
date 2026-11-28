@@ -138,10 +138,10 @@ async function main() {
       const c = JSON.parse(fs.readFileSync(path.join(root, 'config', 'mesimot.config.example.json'), 'utf8'));
       const set = (o, k, v) => { if (v !== undefined && v !== true && v !== '') o[k] = v; };
       set(c.owner, 'name_he', opt['owner-name-he']); set(c.owner, 'name_en', opt['owner-name-en']);
-      if (opt['owner-email']) { c.owner.emails = String(opt['owner-email']).split(',').map((x) => x.trim()); c.owner.work_email = c.owner.emails[0]; c.digest_to = c.owner.emails[c.owner.emails.length - 1]; }
+      if (opt['owner-email']) { c.owner.emails = String(opt['owner-email']).split(',').map((x) => x.trim()); c.owner.work_email = c.owner.emails[0]; }
       set(c.assistant, 'name_he', opt['assistant-name-he']); set(c.assistant, 'name_en', opt['assistant-name-en']);
       if (opt.domain) { c.site_url = String(opt.domain).replace(/\/$/, ''); c.public_url = c.site_url; }
-      set(c, 'inbox', opt.inbox); set(c, 'timezone', opt.timezone);
+      set(c, 'timezone', opt.timezone);
       c.mirror_url = ''; c.tunnel_id = opt['tunnel-id'] && opt['tunnel-id'] !== true ? opt['tunnel-id'] : '';
       c.team = []; c.bosses = [];
       fs.mkdirSync(path.dirname(target), { recursive: true });

@@ -36,8 +36,8 @@ test('computeSteps: real facts decide, skip only marks what is not done', () => 
   assert.equal(by({ ...base, agent: { ...base.agent, check: { agent: 'claude-code', ok: false } } }).agent, 'problem', 'failed check');
   assert.equal(by({ ...base, agent: { ...base.agent, check: { agent: 'codex', ok: false } } }).agent, 'todo', 'a check of another agent does not count');
   assert.equal(by({ ...base, agent: { ...base.agent, worked: true } }).agent, 'done', 'the runner already worked');
-  assert.equal(by({ ...base, mail: { configured: true, polled: false } }).mail, 'problem');
-  assert.equal(by({ ...base, mail: { configured: true, polled: true } }).mail, 'done');
+  assert.equal(by({ ...base, mail: { configured: true, polled: false } }).mail, 'todo', 'a mailbox in the facts is ignored: only Alex Link counts');
+  assert.equal(by({ ...base, connector: { devices: 1, contacted: true } }).mail, 'done');
   assert.equal(by({ ...base, outbox: { enabled: true, activeDevice: false } }).outbox, 'problem');
   assert.equal(by({ ...base, outbox: { enabled: true, activeDevice: true } }).outbox, 'done');
   assert.equal(by({ ...base, push: { devices: 1 } }).telegram, 'done');
@@ -54,10 +54,10 @@ test('validateProfile: required fields, emails, time zone, control characters', 
   assert.equal(v.name_he, 'ישראל ישראלי'); assert.deepEqual(v.emails, ['a@example.com', 'b@example.org']);
   const bad = (o) => assert.throws(() => setupLib.validateProfile({ ...ok, ...o }), (e) => e.status === 400);
   bad({ name_he: '' }); bad({ emails: 'not-an-email' }); bad({ emails: '' }); bad({ timezone: 'Mars/Base' }); bad({ timezone: '../etc' });
-  bad({ name_he: 'a\u0000b' }); bad({ name_he: '<b>x</b>' }); bad({ assistant_he: '' }); bad({ role: 'x'.repeat(101) }); bad({ inbox: 'nope' });
+  bad({ name_he: 'a\u0000b' }); bad({ name_he: '<b>x</b>' }); bad({ assistant_he: '' }); bad({ role: 'x'.repeat(101) });
   bad({ emails: Array.from({ length: 7 }, (_, i) => `u${i}@example.com`) });
   assert.throws(() => setupLib.validateProfile({}), (e) => e.status === 400);
-  assert.deepEqual(setupLib.validateProfile({ inbox: 'A@Example.com' }, { partial: true }), { inbox: 'a@example.com' });
+  assert.deepEqual(setupLib.validateProfile({ inbox: 'A@Example.com' }, { partial: true }), {}, 'the removed inbox field is ignored');
 });
 
 test('profile endpoint: owner only, atomic write, backup copy, rendered instructions, runner restart', async () => {
@@ -89,28 +89,26 @@ test('profile endpoint: owner only, atomic write, backup copy, rendered instruct
 test('env endpoint: allowlist only, mode 600, no value is ever returned, owner only', async () => {
   rmEnv(); fs.writeFileSync(process.env.MESIMOT_ENV_FILE, '# my secrets\nMESIMOT_TOKEN=keep-me\nMAIL_PROVIDER=agentmail\n', { mode: 0o644 });
   const X = make(); const h = await X.app.ownerH();
-  let r = await post(X, X.bearer, '/api/setup/env', { values: { MAIL_PROVIDER: 'imap' } }); assert.equal(r.statusCode, 403, 'the assistant token is refused');
+  let r = await post(X, X.bearer, '/api/setup/env', { values: { TELEGRAM_BOT_TOKEN: 'x' } }); assert.equal(r.statusCode, 403, 'the assistant token is refused');
   r = await get(X, X.bearer, '/api/setup/status'); assert.equal(r.statusCode, 403);
   r = await app401(X);
-  for (const k of ['MESIMOT_TOKEN', 'PATH', 'MESIMOT_DB', 'NODE_OPTIONS', 'LD_PRELOAD', 'mail_provider']) { r = await post(X, h, '/api/setup/env', { values: { [k]: 'x' } }); assert.equal(r.statusCode, 400, k); }
-  for (const bad of [{ MAIL_PROVIDER: 'ftp' }, { MAIL_IMAP_PORT: '99999' }, { MAIL_IMAP_PORT: 'abc' }, { MAIL_ADDRESS: 'nope' }, { TELEGRAM_BOT_TOKEN: 'short' }, { MAIL_IMAP_USER: 'a\nMESIMOT_TOKEN=evil' }, { MAIL_IMAP_PASS: 'a$(rm -rf)' }, { MAIL_IMAP_HOST: 'x y' }]) {
+  for (const k of ['MESIMOT_TOKEN', 'PATH', 'MESIMOT_DB', 'NODE_OPTIONS', 'LD_PRELOAD', 'mail_provider', 'MAIL_PROVIDER', 'MAIL_IMAP_USER', 'AGENTMAIL_API_KEY']) { r = await post(X, h, '/api/setup/env', { values: { [k]: 'x' } }); assert.equal(r.statusCode, 400, k); }
+  for (const bad of [{ TELEGRAM_BOT_TOKEN: 'short' }, { TELEGRAM_BOT_TOKEN: 'a\nMESIMOT_TOKEN=evil' }, { TELEGRAM_BOT_TOKEN: '1:a$(rm -rf)' }]) {
     r = await post(X, h, '/api/setup/env', { values: bad }); assert.equal(r.statusCode, 400, JSON.stringify(bad));
   }
   assert.equal(fs.readFileSync(process.env.MESIMOT_ENV_FILE, 'utf8').includes('evil'), false);
   assert.equal(X.calls.restart, 0, 'no restart when nothing was written');
   const secret = 'S3cretPassw0rdValue'; const tok = '100000001:Fake_example_token_value_xx';
-  r = await post(X, h, '/api/setup/env', { values: { MAIL_PROVIDER: 'imap', MAIL_IMAP_USER: 'bridge-user', MAIL_IMAP_PASS: secret, MAIL_IMAP_PORT: '1143', TELEGRAM_BOT_TOKEN: tok, MAIL_ADDRESS: 'alex@example.com' } });
+  r = await post(X, h, '/api/setup/env', { values: { TELEGRAM_BOT_TOKEN: tok } });
   assert.equal(r.statusCode, 200, r.body); assert.ok(!r.body.includes(secret) && !r.body.includes(tok), 'the response never holds a secret');
-  assert.deepEqual(r.json().env.MAIL_IMAP_PASS, { set: true }); assert.deepEqual(r.json().env.TELEGRAM_BOT_TOKEN, { set: true }); assert.equal(r.json().env.MAIL_IMAP_PORT.value, '1143');
-  assert.equal(r.json().env.MAIL_SMTP_PASS.set, false);
+  assert.deepEqual(r.json().env.TELEGRAM_BOT_TOKEN, { set: true }); assert.ok(!('MAIL_IMAP_PASS' in r.json().env), 'no mailbox keys are offered');
   const st = await get(X, h, '/api/setup/status'); assert.ok(!st.body.includes(secret) && !st.body.includes(tok) && !st.body.includes('keep-me'), 'the status never holds a secret');
   const file = fs.readFileSync(process.env.MESIMOT_ENV_FILE, 'utf8');
-  assert.match(file, /^# my secrets$/m); assert.match(file, /^MESIMOT_TOKEN=keep-me$/m, 'unknown lines are kept'); assert.match(file, /^MAIL_PROVIDER=imap$/m); assert.equal((file.match(/MAIL_PROVIDER/g) || []).length, 1, 'replaced, not duplicated');
-  assert.match(file, new RegExp(`^MAIL_IMAP_PASS=${secret}$`, 'm'));
+  assert.match(file, /^# my secrets$/m); assert.match(file, /^MESIMOT_TOKEN=keep-me$/m, 'unknown lines are kept'); assert.match(file, /^MAIL_PROVIDER=agentmail$/m, 'an old mailbox line stays untouched and harmless'); assert.match(file, new RegExp(`^TELEGRAM_BOT_TOKEN=${tok}$`, 'm'));
   assert.equal(fs.statSync(process.env.MESIMOT_ENV_FILE).mode & 0o777, 0o600, 'mode 600, also for a file that existed with 644');
   assert.equal(X.calls.restart, 1);
-  r = await post(X, h, '/api/setup/env', { values: { MAIL_IMAP_PASS: '' } }); assert.equal(r.statusCode, 200);
-  assert.ok(!/MAIL_IMAP_PASS/.test(fs.readFileSync(process.env.MESIMOT_ENV_FILE, 'utf8')), 'an empty value removes the key');
+  r = await post(X, h, '/api/setup/env', { values: { TELEGRAM_BOT_TOKEN: '' } }); assert.equal(r.statusCode, 200);
+  assert.ok(!/TELEGRAM_BOT_TOKEN/.test(fs.readFileSync(process.env.MESIMOT_ENV_FILE, 'utf8')), 'an empty value removes the key');
   const live = path.join(os.homedir(), '.config', 'mesimot', 'env'); assert.notEqual(process.env.MESIMOT_ENV_FILE, live);
   rmEnv();
 });

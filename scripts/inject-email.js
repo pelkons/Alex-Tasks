@@ -11,7 +11,7 @@ const id = 'fixture:' + Date.now();
 const r = ingestMessage(db, store, {
   message_id: id,
   from: 'דנה <dana@exconstruct.example>',
-  to: ['assistant@agentmail.example'],
+  to: ['owner@mail.example'],
   subject: 'FW: חריגות בתקציב רבעון 4 - מגדל הנוף',
   timestamp: new Date().toISOString(),
   labels: ['received', 'mesimot'],

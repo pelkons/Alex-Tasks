@@ -1,5 +1,5 @@
 [Unit]
-Description=Mesimot: system health check (real UI smoke test, APIs, pipeline, mail, Telegram, data)
+Description=Mesimot: system health check (real UI smoke test, APIs, pipeline, Outlook ingest, Telegram, data)
 
 [Service]
 Type=oneshot

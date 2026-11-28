@@ -14,12 +14,12 @@ const { createHealth } = require('../lib/health');
 function setup(over = {}) {
   const db = open(':memory:'); const store = createStore(db); const told = []; const calls = []; const state = { down: new Set(), quiet: false, smoke: { ok: true, facts: { rows: 12, chat_bubbles: 5 }, problems: [] }, now: Date.parse('2026-12-02T10:00:00Z'), mail: true, tg: true };
   const bdir = path.join(TMP, 'backups'); fs.mkdirSync(bdir, { recursive: true }); fs.writeFileSync(path.join(bdir, 'mesimot-2026-12-02.db.gz'), 'x'); fs.utimesSync(path.join(bdir, 'mesimot-2026-12-02.db.gz'), new Date(state.now - 3600000), new Date(state.now - 3600000));
-  for (const k of ['mail_poll', 'telegram_poll', 'loop']) db.prepare('INSERT INTO heartbeat (key, at) VALUES (?,?)').run(k, new Date(state.now - 60000).toISOString());
+  for (const k of ['telegram_poll', 'loop']) db.prepare('INSERT INTO heartbeat (key, at) VALUES (?,?)').run(k, new Date(state.now - 60000).toISOString());
   const h = createHealth(db, store, {
     nowMs: () => state.now, localUrl: 'http://x', password: 'pw', apiToken: 't', backupDir: bdir, dbFile: path.join(TMP, 'none.db'),
     systemctl: (a) => { calls.push(a.join(' ')); const u = a[a.length - 1].replace(/\.(timer|service)$/, ''); if (a[0] === 'is-active') return { code: 0, stdout: state.down.has(u) ? 'inactive' : 'active' }; if (a[0] === 'show') return { code: 0, stdout: 'success' }; return { code: 0, stdout: '' }; },
     fetch: async (url) => { if (/getMe/.test(url)) return { ok: true, json: async () => ({ ok: state.tg }) }; return { ok: true, status: 200, json: async () => (/tasks/.test(url) ? [{ id: 1 }] : /chat/.test(url) ? [{}] : {}) }; },
-    smoke: async () => state.smoke, mailPing: async () => { if (!state.mail) throw new Error('refused'); }, tgToken: 'T', tgBase: 'http://tg', chrome: 'x',
+    smoke: async () => state.smoke, tgToken: 'T', tgBase: 'http://tg', chrome: 'x',
     isQuiet: () => state.quiet, tell: async (t) => { told.push(t); return 'telegram' }, ...over });
   return { db, store, h, state, told, calls };
 }
@@ -66,11 +66,11 @@ test('pipeline: error rate above 20% in the last hour, a stuck run, an import qu
   assert.equal(by(await s.h.run(), 'pipe:import').status, 'ok', 'a rate-limit pause is not a stalled queue');
 });
 
-test('mail, Telegram, outbox: IMAP down, getMe failing, an approved mail not claimed for 10 min, a claimed one without a result', async () => {
-  const s = setup(); s.state.mail = false; s.state.tg = false;
+test('Telegram, outbox: getMe failing, an approved mail not claimed for 10 min, a claimed one without a result', async () => {
+  const s = setup(); s.state.tg = false;
   const mk = (st, col, ageMs) => s.db.prepare(`INSERT INTO outbox (kind, status, content_hash, ${col}, created_at, updated_at) VALUES ('new',?, 'h', ?, ?, ?)`).run(st, new Date(s.state.now - ageMs).toISOString(), new Date().toISOString(), new Date().toISOString());
   mk('approved', 'approved_at', 12 * 60000);
-  let r = await s.h.run(); assert.equal(by(r, 'mail:login').status, 'red'); assert.equal(by(r, 'tg').status, 'red'); assert.equal(by(r, 'outbox').status, 'warn');
+  let r = await s.h.run(); assert.ok(!r.results.some((x) => /^mail:/.test(x.id)), 'no mailbox checks'); assert.equal(by(r, 'tg').status, 'red'); assert.equal(by(r, 'outbox').status, 'warn');
   mk('sending', 'claimed_at', 11 * 60000); r = await s.h.run(); assert.equal(by(r, 'outbox').status, 'red');
 });
 

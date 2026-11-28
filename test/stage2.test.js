@@ -9,7 +9,7 @@ process.env.MESIMOT_FILES = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-files
 const { open } = require('../lib/db');
 const auth = require('../lib/auth');
 const { build } = require('../lib/server');
-const { ingestMessage, wanted } = require('../lib/email');
+const { ingestMessage } = require('../lib/email');
 const { createStore } = require('../lib/store');
 const docs = require('../lib/docs');
 
@@ -121,7 +121,7 @@ test('email intake: forwarded Hebrew Outlook mail is stored with the ORIGINAL se
   const { db } = setup();
   const store = createStore(db);
   const msg = {
-    message_id: '<m1@x>', from: 'Dana <dana@exconstruct.example>', to: ['assistant@agentmail.example'], subject: 'FW: חריגות בתקציב', timestamp: '2026-11-24T08:00:00Z',
+    message_id: '<m1@x>', from: 'Dana <dana@exconstruct.example>', to: ['owner@mail.example'], subject: 'FW: חריגות בתקציב', timestamp: '2026-11-24T08:00:00Z',
     labels: ['received', 'unread'], attachments: [{ filename: 'budget.xlsx', content_type: 'x', size: 10 }],
     text: 'לטיפולך\n\nמאת: יעל רוזן <yael@exconstruct.example>\nנשלח: יום ראשון, 22 בנובמבר 2026 16:20\nאל: דנה\nנושא: חריגות בתקציב\n\nנא להחזיר תשובה עד חמישי',
   };
@@ -139,7 +139,7 @@ test('email intake: participants are stored, unknown addresses become contacts, 
   const { db } = setup();
   const store = createStore(db);
   db.prepare("UPDATE people SET emails='[\"michalg@exconstruct.example\"]' WHERE name_he='מיכל גלעד'").run();
-  const r = ingestMessage(db, store, { message_id: '<p1@x>', from: 'Dana <dana@exconstruct.example>', to: ['assistant@agentmail.example'], subject: 'FW: חוזה', timestamp: '2026-11-24T08:00:00Z', labels: ['received'],
+  const r = ingestMessage(db, store, { message_id: '<p1@x>', from: 'Dana <dana@exconstruct.example>', to: ['owner@mail.example'], subject: 'FW: חוזה', timestamp: '2026-11-24T08:00:00Z', labels: ['received'],
     text: 'FYI\n\nמאת: Noa Sharon <noa@lawfirm.example>\nנשלח: Monday, 23 November 2026 17:40\nאל: rachel@utility.example\nעותק: Dana Levi\u200f <dana@exconstruct.example>; Michal Gilad\u200f <michalg@exconstruct.example>\nנושא: חוזה\n\nראי המצורף' });
   const e = db.prepare('SELECT participants, thread FROM emails WHERE id=?').get(r.id);
   const parts = JSON.parse(e.participants);
@@ -150,17 +150,6 @@ test('email intake: participants are stored, unknown addresses become contacts, 
   assert.ok(people.some((p) => p.emails.includes('rachel@utility.example')));
   assert.equal(people.filter((p) => p.emails.includes('michalg@exconstruct.example')).length, 1, 'Michal is not duplicated');
   assert.equal(people.filter((p) => p.emails.includes('dana@exconstruct.example')).length, 1, 'the owner is not duplicated');
-});
-
-test('email filter: sender, forward subject, DMARC and labels', () => {
-  const allow = ['dana@exconstruct.example', 'dana.levi@mail.example'];
-  const ok = { labels: ['received'], from: 'K <dana@exconstruct.example>', subject: 'x', authentication_results: { dmarc: { result: 'pass' } } };
-  assert.equal(wanted(ok, allow), true);
-  assert.equal(wanted({ ...ok, authentication_results: { dmarc: { result: 'fail' } } }, allow), false);
-  assert.equal(wanted({ ...ok, labels: ['received', 'mesimot'] }, allow), false);
-  assert.equal(wanted({ ...ok, from: 'dana.levi@mail.example', subject: 'שלום' }, allow), false);
-  assert.equal(wanted({ ...ok, from: 'dana.levi@mail.example', subject: 'Fwd: שלום' }, allow), true);
-  assert.equal(wanted({ ...ok, from: 'evil@x.com', subject: 'FW: שלום' }, allow), false);
 });
 
 // ---- file formats
@@ -316,34 +305,6 @@ test('protocols: items stay out of the main board until promoted; promote links 
   assert.equal(list[0].open_actions, 1);
   const many = (await app.inject({ method: 'POST', url: '/api/protocols/promote', headers: bearer, payload: { ids: [pr.items[1].id, item.id] } })).json();
   assert.equal(many.promoted.length, 1); assert.equal(many.skipped.length, 1);
-});
-
-test('incoming mail attachments: signature images are skipped, real files go through the pipeline', async () => {
-  const { skipAttachment, downloadAttachments } = require('../lib/email');
-  assert.equal(skipAttachment({ filename: 'image013.png', content_type: 'image/png', size: 14653 }), true);
-  assert.equal(skipAttachment({ filename: 'logo.png', content_type: 'image/png', size: 5000, content_id: 'x' }), true);
-  assert.equal(skipAttachment({ filename: 'scan.png', content_type: 'image/png', size: 80000 }), false);
-  assert.equal(skipAttachment({ filename: 'spec.pdf', content_type: 'application/pdf', size: 1000 }), false);
-  const { db } = setup();
-  const store = createStore(db);
-  const { createKnowledge } = require('../lib/knowledge');
-  const knowledge = createKnowledge(db, store);
-  const emailId = db.prepare("INSERT INTO emails (message_id, subject, received_at, body_text) VALUES ('<a@b>','x','2026-11-24T10:00:00Z','x')").run().lastInsertRowid;
-  const realFetch = global.fetch;
-  global.fetch = async (url) => {
-    if (/\/attachments\//.test(url)) return { ok: true, json: async () => ({ download_url: 'https://cdn.example/file' }) };
-    return { ok: true, arrayBuffer: async () => Buffer.from('הקבלן אור הדוגמה איחר באספקה') };
-  };
-  try {
-    const saved = await downloadAttachments(db, store, knowledge, emailId, { message_id: '<a@b>', attachments: [
-      { attachment_id: 'a1', filename: 'פרוטוקול.txt', content_type: 'text/plain', size: 30 },
-      { attachment_id: 'a2', filename: 'image001.png', content_type: 'image/png', size: 9000 }] });
-    assert.equal(saved.length, 1);
-    assert.equal(db.prepare('SELECT COUNT(*) c FROM files WHERE email_id=?').get(emailId).c, 1);
-    assert.equal(db.prepare('SELECT COUNT(*) c FROM chunks').get().c, 1);
-    const meta = JSON.parse(db.prepare('SELECT attachments FROM emails WHERE id=?').get(emailId).attachments);
-    assert.equal(meta[1].skipped, 'inline'); assert.equal(meta[0].text_status, 'ok');
-  } finally { global.fetch = realFetch; }
 });
 
 test('people: Hebrew display names, Latin alias for matching, merge keeps every link', async () => {

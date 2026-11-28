@@ -1,5 +1,5 @@
 [Unit]
-Description=Mesimot: morning reminders (code only) and the email digest
+Description=Mesimot: morning reminders (code only) and the morning digest in the chat
 
 [Service]
 Type=oneshot

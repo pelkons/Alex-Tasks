@@ -1,5 +1,5 @@
 [Unit]
-Description=Mesimot: mailbox poller and assistant runner
+Description=Mesimot: assistant runner (batches, Telegram, scheduled jobs)
 After=network-online.target mesimot.service
 
 [Service]

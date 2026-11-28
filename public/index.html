@@ -1233,13 +1233,11 @@
       <template x-if="setCat()==='notify'">
         <div class="set-body">
           <div class="set-group">
-            <label class="set-row"><span class="set-l"><b>סיכום בדוא״ל</b><small>סיכום בוקר ופריטים דחופים, רק אליכם</small></span>
-              <input type="checkbox" class="tgl" :checked="st.notify_email" @change="saveSet({notify_email: $event.target.checked})" data-test="set-notify-email"></label>
             <label class="set-row"><span class="set-l"><b>הודעות בטלגרם</b></span>
-              <input type="checkbox" class="tgl" :checked="st.notify_telegram" @change="saveSet({notify_telegram: $event.target.checked})"></label>
+              <input type="checkbox" class="tgl" :checked="st.notify_telegram" @change="saveSet({notify_telegram: $event.target.checked})" data-test="set-notify-telegram"></label>
             <label class="set-row"><span class="set-l"><b>שקט בשבת</b><small>שישי 16:00 עד מוצאי שבת 20:00</small></span>
               <input type="checkbox" class="tgl" :checked="st.shabbat" @change="saveSet({shabbat: $event.target.checked})"></label>
-            <div class="set-row"><span class="set-l"><b>שעות שקט</b><small>בלי דוא״ל והודעות יזומות</small></span>
+            <div class="set-row"><span class="set-l"><b>שעות שקט</b><small>בלי הודעות יזומות</small></span>
               <span class="set-v set-pair">
                 <select :aria-label="'תחילת שעות שקט'" @change="saveSet({quiet_start: $event.target.value})" data-test="set-quiet-start"><template x-for="o in timeOpts(st.quiet_start)" :key="o[0]"><option :value="o[0]" :selected="o[0]===st.quiet_start" x-text="o[1]"></option></template></select>
                 <span class="muted">עד</span>
@@ -1306,8 +1304,6 @@
       <template x-if="setCat()==='mail'">
         <div class="set-body">
           <!--#include outbox-switch-->
-          <h3 class="set-h">כתובות מורשות</h3>
-          <!--#include allowlist-->
           <h3 class="set-h">סינון מיילים</h3>
           <div class="set-group filters-card">
             <template x-for="f in mailFilters" :key="f.id">
@@ -1447,8 +1443,6 @@
             <div class="set-row"><span class="set-l"><b>מחיקה סופית מהסל אחרי</b><small>חל גם על מה שכבר בסל</small></span>
               <select class="set-sel" @change="saveSet({trash_days: $event.target.value}).then(() => loadBoot())" data-test="trash-days" aria-label="ימים בסל המחזור"><template x-for="o in trashOpts(st.trash_days)" :key="o[0]"><option :value="o[0]" :selected="String(o[0])===String(st.trash_days)" x-text="o[1]"></option></template></select></div>
             <div class="set-row"><span class="set-l"><b>סל המחזור</b><small x-text="boot.trash_total ? boot.trash_total+' פריטים בסל' : 'הסל ריק'"></small></span><button class="btn small" @click="go('/trash')">פתיחה</button></div>
-            <div class="set-row"><span class="set-l"><b>שמירה בתיבת הדואר של המערכת</b><small>מיילים שטופלו ונשמרו במלואם נמחקים מהתיבה (לא מהארכיון)</small></span>
-              <select class="set-sel" @change="saveSet({mailbox_keep_days: $event.target.value})" data-test="mailbox-keep" aria-label="ימי שמירה בתיבה"><template x-for="o in keepOpts(st.mailbox_keep_days)" :key="o[0]"><option :value="o[0]" :selected="String(o[0])===String(st.mailbox_keep_days)" x-text="o[1]"></option></template></select></div>
             <details class="set-row set-col set-more"><summary>פרטים</summary>
               <p>כל מה שנמחק (משימות, פרויקטים, אנשים, פרוטוקולים, פריטי יומן, הודעות, כללי דואר) עובר קודם לסל המחזור ונמחק סופית אחרי מספר הימים שנבחר. ניקוי התיבה רץ בכל לילה; קבצים בארכיון לא נמחקים אוטומטית.</p></details>
           </div>

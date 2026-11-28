@@ -72,7 +72,7 @@ ${body}`;
 let seq = 0;
 function inject(spec) {
   const id = ingestMessage(db, store, {
-    message_id: `fixture:scn-${Date.now()}-${++seq}`, from: 'Dana Levi <dana@exconstruct.example>', to: ['assistant@agentmail.example'],
+    message_id: `fixture:scn-${Date.now()}-${++seq}`, from: 'Dana Levi <dana@exconstruct.example>', to: ['owner@mail.example'],
     subject: 'FW: ' + spec.subject, timestamp: new Date().toISOString(), labels: ['received', 'mesimot'], attachments: [], text: fwdBody(spec),
   }).id;
   return id;
@@ -113,7 +113,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
 (async () => {
   console.log('starting the test instance (own database, own agent memory, port 8111)...');
-  sh(path.join(root, 'scripts', 'testenv.sh'), ['start', '--runner'], { MESIMOT_QUIET_S: '2', MESIMOT_POLL_EMAIL: '0' });
+  sh(path.join(root, 'scripts', 'testenv.sh'), ['start', '--runner'], { MESIMOT_QUIET_S: '2' });
   db = open(process.env.MESIMOT_DB); store = createStore(db);
   const cli = (...a) => sh(path.join(root, 'bin', 'mesimot'), a);
   const knowledge0 = () => createKnowledge(db, store);

@@ -90,39 +90,6 @@
                 <div class="set-row" x-show="ingest"><span class="set-l"><b>מיילים</b></span><span class="set-val"><span x-text="ingest ? ingest.mail.total + ' התקבלו' : ''"></span>
                   <small x-show="ingest && ingest.mail.last_received_at" x-text="ingest && ingest.mail.last_received_at ? 'אחרון: ' + fmtDateTime(ingest.mail.last_received_at) : ''"></small></span></div>
               </div>
-
-              <h3 class="set-h">או: תיבת דואר שאליה מעבירים מיילים</h3>
-              <details class="set-group wz-box" :open="wzEnvSet('AGENTMAIL_API_KEY') || wzEnvSet('MAIL_IMAP_USER')">
-                <summary class="wz-sum">הגדרת תיבת דואר</summary>
-                <div class="wz-form">
-                  <label class="field"><span>סוג התיבה</span>
-                    <select x-model="wz.mailProv" @focus="wz.mailProv = wz.mailProv || wzEnvVal('MAIL_PROVIDER') || 'agentmail'" data-test="wz-mail-prov">
-                      <option value="">בחירה…</option><option value="agentmail">AgentMail</option><option value="imap">Proton Mail Bridge (IMAP)</option></select></label>
-                  <template x-if="(wz.mailProv || wzEnvVal('MAIL_PROVIDER')) === 'agentmail'">
-                    <div class="wz-form">
-                      <label class="field"><span>כתובת התיבה של אלכס</span><input type="text" x-model="wz.form.inbox" dir="ltr" placeholder="assistant@example.com" @change="wzSaveInbox()"></label>
-                      <label class="field"><span x-text="'מפתח API' + (wzEnvSet('AGENTMAIL_API_KEY') ? ' (מוגדר. להחלפה הקלידו חדש)' : '')"></span><input type="password" x-model="wz.env.AGENTMAIL_API_KEY" autocomplete="off" dir="ltr"></label>
-                      <button class="btn primary" @click="wz.env.MAIL_PROVIDER = 'agentmail'; wzSaveEnv(['MAIL_PROVIDER', 'AGENTMAIL_API_KEY'], 'mailbox')" :disabled="!!wz.busy">שמירה</button>
-                    </div>
-                  </template>
-                  <template x-if="(wz.mailProv || wzEnvVal('MAIL_PROVIDER')) === 'imap'">
-                    <div class="wz-form">
-                      <div class="wz-two"><label class="field"><span>שרת IMAP</span><input type="text" x-model="wz.env.MAIL_IMAP_HOST" :placeholder="wzEnvVal('MAIL_IMAP_HOST') || '127.0.0.1'" dir="ltr"></label>
-                        <label class="field"><span>פורט</span><input type="text" inputmode="numeric" x-model="wz.env.MAIL_IMAP_PORT" :placeholder="wzEnvVal('MAIL_IMAP_PORT') || '1143'" dir="ltr"></label></div>
-                      <div class="wz-two"><label class="field"><span x-text="'משתמש IMAP' + (wzEnvSet('MAIL_IMAP_USER') ? ' (מוגדר)' : '')"></span><input type="text" x-model="wz.env.MAIL_IMAP_USER" dir="ltr" autocomplete="off"></label>
-                        <label class="field"><span x-text="'סיסמת IMAP' + (wzEnvSet('MAIL_IMAP_PASS') ? ' (מוגדרת)' : '')"></span><input type="password" x-model="wz.env.MAIL_IMAP_PASS" dir="ltr" autocomplete="off"></label></div>
-                      <div class="wz-two"><label class="field"><span>שרת SMTP</span><input type="text" x-model="wz.env.MAIL_SMTP_HOST" :placeholder="wzEnvVal('MAIL_SMTP_HOST') || '127.0.0.1'" dir="ltr"></label>
-                        <label class="field"><span>פורט</span><input type="text" inputmode="numeric" x-model="wz.env.MAIL_SMTP_PORT" :placeholder="wzEnvVal('MAIL_SMTP_PORT') || '1025'" dir="ltr"></label></div>
-                      <div class="wz-two"><label class="field"><span x-text="'משתמש SMTP' + (wzEnvSet('MAIL_SMTP_USER') ? ' (מוגדר)' : '')"></span><input type="text" x-model="wz.env.MAIL_SMTP_USER" dir="ltr" autocomplete="off"></label>
-                        <label class="field"><span x-text="'סיסמת SMTP' + (wzEnvSet('MAIL_SMTP_PASS') ? ' (מוגדרת)' : '')"></span><input type="password" x-model="wz.env.MAIL_SMTP_PASS" dir="ltr" autocomplete="off"></label></div>
-                      <label class="field"><span>כתובת התיבה של אלכס</span><input type="text" x-model="wz.env.MAIL_ADDRESS" :placeholder="wzEnvVal('MAIL_ADDRESS') || 'assistant@example.com'" dir="ltr"></label>
-                      <button class="btn primary" @click="wz.env.MAIL_PROVIDER = 'imap'; wzSaveEnv(['MAIL_PROVIDER', 'MAIL_IMAP_HOST', 'MAIL_IMAP_PORT', 'MAIL_IMAP_USER', 'MAIL_IMAP_PASS', 'MAIL_SMTP_HOST', 'MAIL_SMTP_PORT', 'MAIL_SMTP_USER', 'MAIL_SMTP_PASS', 'MAIL_ADDRESS'], 'mailbox')" :disabled="!!wz.busy">שמירה</button>
-                    </div>
-                  </template>
-                  <p class="wz-note">הפרטים נשמרים בקובץ הסודות של השרת ולא מוצגים שוב. אחרי השמירה השירות מופעל מחדש.</p>
-                  <p class="wz-err" x-show="wz.err" role="alert" x-text="wz.err"></p>
-                </div>
-              </details>
             </div>
           </template>
 
@@ -155,8 +122,6 @@
                 <div class="set-row"><span class="set-l"><small>השליחה צריכה Alex Link פעיל. בלי מחשב מחובר אפשר לדלג על השלב ולחזור אליו אחר כך.</small></span><button class="btn small" @click="wzGo('mail')">לשלב המיילים</button></div></div>
               <h3 class="set-h">הפעלה ומגבלה</h3>
               <!--#include outbox-switch-->
-              <h3 class="set-h">כתובות מורשות</h3>
-              <!--#include allowlist-->
             </div>
           </template>
 

@@ -6,7 +6,6 @@ const { open } = require('../lib/db');
 const auth = require('../lib/auth');
 const { createStore } = require('../lib/store');
 const { createNotify } = require('../lib/notify');
-const { sendOwnerEmail } = require('../lib/email');
 const { build } = require('../lib/server');
 
 const iso = (s) => new Date(s);
@@ -14,7 +13,7 @@ function setup() {
   const db = open(':memory:');
   const store = createStore(db);
   const sent = [];
-  const notify = createNotify(db, store, { sendEmail: async (m) => { sent.push(m); } });
+  const notify = createNotify(db, store, { post: async (t) => { const [subject, ...rest] = t.split('\n\n'); sent.push({ subject, text: rest.join('\n\n') }); } }); // what the runner posts to the chat
   store.hooks.attention = notify.onAttention;
   return { db, store, notify, sent };
 }
@@ -56,7 +55,6 @@ test('daily reminders: overdue, stale in-progress, due soon; digest queued once;
   assert.equal(sent.length, 0);
   assert.equal(await notify.flush(iso('2026-11-26T08:00:00+02:00')), 1);
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].to, 'dana.levi@mail.example');
   assert.match(sent[0].text, /באיחור \(1\)/); assert.match(sent[0].text, /בטיפול בלי התקדמות/);
   assert.equal(await notify.flush(iso('2026-11-26T09:00:00+02:00')), 0, 'sent once');
   store.updateTask(a, old.id, { status: 'הושלם' });
@@ -65,7 +63,7 @@ test('daily reminders: overdue, stale in-progress, due soon; digest queued once;
   void soon;
 });
 
-test('a question about a boss request is emailed at once, but only outside quiet hours', async () => {
+test('a question about a boss request is posted to the chat at once, but only outside quiet hours', async () => {
   const { db, store, notify, sent } = setup();
   const a = store.assistantId();
   const t = store.createTask(a, { title: 'בקשה של הממונה', requester: 'אבי כהן' });
@@ -77,14 +75,14 @@ test('a question about a boss request is emailed at once, but only outside quiet
   assert.equal(await notify.flush(iso('2026-11-25T23:30:00+02:00')), 0, 'held during quiet hours');
   assert.equal(await notify.flush(iso('2026-11-26T07:05:00+02:00')), 1);
   assert.match(sent[0].subject, /שאלה של אלכס/);
-  notify.saveSettings({ notify_email: false });
-  store.addAttention(a, { kind: 'question', text: 'עוד שאלה', task: t.id });
-  assert.equal(await notify.flush(iso('2026-11-26T12:00:00+02:00')), 0, 'email channel switched off');
 });
 
-test('the only mail the system sends goes to the owner', async () => {
-  const { db } = setup();
-  await assert.rejects(() => sendOwnerEmail(db, { to: 'someone@else.com', subject: 'x', text: 'y' }), /not the owner/);
+test('without a chat to post to nothing is marked as sent', async () => {
+  const db = open(':memory:'); const store = createStore(db); const notify = createNotify(db, store);
+  notify.enqueue({ title: 'x', body: 'y', urgency: 'urgent' });
+  assert.equal(await notify.flush(iso('2026-11-26T12:00:00+02:00')), 0);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM notifications WHERE sent_at IS NULL').get().c, 1);
+  assert.equal('notify_email' in notify.settings() || 'digest_to' in notify.settings(), false, 'no email setting any more');
 });
 
 test('settings API, status and priority renaming, drafts, and password change', async () => {
@@ -96,12 +94,12 @@ test('settings API, status and priority renaming, drafts, and password change', 
   const r0 = await login('correct horse battery');
   const web = { cookie: `mesimot_session=${r0.cookies[0].value}`, 'x-mesimot': '1' };
   let r = (await app.inject({ method: 'GET', url: '/api/settings', headers: web })).json();
-  assert.equal(r.quiet_start, '22:00'); assert.deepEqual(r.email_allowlist, ['dana@exconstruct.example', 'dana.levi@mail.example']);
+  assert.equal(r.quiet_start, '22:00');
+  assert.ok(!('email_allowlist' in r) && !('mailbox_keep_days' in r) && !('notify_email' in r), 'no mailbox or email settings');
   assert.match(r.calendar_url, /\/cal\//);
-  assert.equal((await app.inject({ method: 'PATCH', url: '/api/settings', headers: web, payload: { quiet_start: '23:00', notify_telegram: false, email_allowlist: 'a@b.co, c@d.co' } })).statusCode, 200);
+  assert.equal((await app.inject({ method: 'PATCH', url: '/api/settings', headers: web, payload: { quiet_start: '23:00', notify_telegram: false } })).statusCode, 200);
   r = (await app.inject({ method: 'GET', url: '/api/settings', headers: web })).json();
-  assert.equal(r.quiet_start, '23:00'); assert.equal(r.notify_telegram, false); assert.deepEqual(r.email_allowlist, ['a@b.co', 'c@d.co']);
-  assert.equal((await app.inject({ method: 'PATCH', url: '/api/settings', headers: web, payload: { email_allowlist: 'not-an-address' } })).statusCode, 400);
+  assert.equal(r.quiet_start, '23:00'); assert.equal(r.notify_telegram, false);
   assert.equal((await app.inject({ method: 'PATCH', url: '/api/settings', headers: web, payload: { quiet_end: '7am' } })).statusCode, 400);
   // renaming a status keeps every task attached
   const t = (await app.inject({ method: 'POST', url: '/api/tasks', headers: web, payload: { title: 'x' } })).json();

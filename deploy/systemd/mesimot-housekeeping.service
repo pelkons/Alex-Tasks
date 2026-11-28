@@ -1,5 +1,5 @@
 [Unit]
-Description=Mesimot: nightly housekeeping (verified mailbox cleanup, disk check, rotation, database maintenance)
+Description=Mesimot: nightly housekeeping (recycle-bin expiry, disk check, rotation, database maintenance)
 
 [Service]
 Type=oneshot

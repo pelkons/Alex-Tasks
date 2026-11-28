@@ -86,13 +86,13 @@ const CATS = ['notify', 'outlook', 'mail', 'calendar', 'ai', 'tasks', 'trash', '
       ok((await api(page, 'GET', '/api/settings')).trash_days === 60, `${T}: trash days back to 60`);
 
       await page.goto(BASE + '/settings?c=notify'); await page.waitForTimeout(1200);
-      const before = (await api(page, 'GET', '/api/settings')).notify_email;
-      const tgl = page.locator('[data-test=set-notify-email]');
+      const before = (await api(page, 'GET', '/api/settings')).notify_telegram;
+      const tgl = page.locator('[data-test=set-notify-telegram]');
       ok(await tgl.evaluate((e) => getComputedStyle(e).appearance === 'none' && e.offsetWidth > e.offsetHeight), `${T}: on/off is a switch`);
       await tgl.click(); ok(await toastSeen(page), `${T}: switch: toast`); await page.waitForTimeout(500);
-      ok((await api(page, 'GET', '/api/settings')).notify_email === !before, `${T}: switch saved`);
-      await page.locator('[data-test=set-notify-email]').click(); await page.waitForTimeout(900);
-      ok((await api(page, 'GET', '/api/settings')).notify_email === before, `${T}: switch back`);
+      ok((await api(page, 'GET', '/api/settings')).notify_telegram === !before, `${T}: switch saved`);
+      await page.locator('[data-test=set-notify-telegram]').click(); await page.waitForTimeout(900);
+      ok((await api(page, 'GET', '/api/settings')).notify_telegram === before, `${T}: switch back`);
       const qs = (await api(page, 'GET', '/api/settings')).quiet_start;
       await page.locator('[data-test=set-quiet-start]').selectOption('21:30'); await page.waitForTimeout(900);
       ok((await api(page, 'GET', '/api/settings')).quiet_start === '21:30', `${T}: quiet hours dropdown saved`);

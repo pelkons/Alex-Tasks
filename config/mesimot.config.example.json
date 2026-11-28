@@ -3,7 +3,6 @@
   "public_url": "https://tasks.example.com",
   "tunnel_id": "",
   "timezone": "Asia/Jerusalem",
-  "inbox": "assistant@agentmail.to",
   "owner": {
     "name_he": "ישראל ישראלי",
     "name_en": "Israel Israeli",
@@ -29,7 +28,6 @@
       "name_en": "Ronit Levi"
     }
   ],
-  "digest_to": "israel@example.com",
   "agent_models": {
     "claude-code": {
       "default": {

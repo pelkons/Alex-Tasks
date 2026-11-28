@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const BASE = 'http://127.0.0.1:8111';
 
 (async () => {
-  sh(path.join(root, 'scripts', 'testenv.sh'), ['start', '--runner'], { MESIMOT_QUIET_S: '2', MESIMOT_POLL_EMAIL: '0' });
+  sh(path.join(root, 'scripts', 'testenv.sh'), ['start', '--runner'], { MESIMOT_QUIET_S: '2' });
   const db = open(process.env.MESIMOT_DB), store = createStore(db);
   const owner = store.ownerId(), assistant = store.assistantId();
   const mode = process.env.MESIMOT_MCP || db.prepare("SELECT value FROM settings WHERE key='agent_mcp'").get()?.value;
@@ -73,7 +73,7 @@ const BASE = 'http://127.0.0.1:8111';
   const idsBefore = db.prepare('SELECT COALESCE(MAX(id),0) m FROM emails').get().m;
   await step('10 import of 2 example emails through the normal intake', async () => {
     for (const [i, s] of [['תוכניות קורות מעודכנות לקומה 9', 'שלום, מצורפות תוכניות הקורות לקומה 9. נא לאשר עד 08/12/2026.'], ['חשבון חלקי מספר 4', 'מצורף חשבון חלקי 4 על סך 182,000 ש"ח. נא לאשר לתשלום עד סוף החודש.']].entries())
-      ingestMessage(db, store, { message_id: `fixture:chk-${Date.now()}-${i}`, from: 'Ron Barak <ron@buildco.example>', to: ['assistant@agentmail.example'], subject: 'FW: ' + s[0] + ' - מגדל הדוגמה', timestamp: new Date().toISOString(), labels: ['received', 'mesimot'], attachments: [], text: `לטיפולך\n\n‏________________________________\n‏מאת: Ron Barak\n‏נשלח: Friday, 27 November 2026 09:0${i}\n‏אל: דנה\n‏נושא: ${s[0]}\n\n${s[1]}` });
+      ingestMessage(db, store, { message_id: `fixture:chk-${Date.now()}-${i}`, from: 'Ron Barak <ron@buildco.example>', to: ['owner@mail.example'], subject: 'FW: ' + s[0] + ' - מגדל הדוגמה', timestamp: new Date().toISOString(), labels: ['received', 'mesimot'], attachments: [], text: `לטיפולך\n\n‏________________________________\n‏מאת: Ron Barak\n‏נשלח: Friday, 27 November 2026 09:0${i}\n‏אל: דנה\n‏נושא: ${s[0]}\n\n${s[1]}` });
   }, async () => { const n = db.prepare('SELECT COUNT(*) c FROM emails WHERE id>? AND processed_at IS NOT NULL').get(idsBefore).c; expect(n === 2, `${n} of 2 mails processed`); return `${db.prepare('SELECT COUNT(*) c FROM tasks WHERE source_email_id>?').get(idsBefore).c} task(s) from the mails`; });
 
   const bad = results.filter((r) => !r.ok);

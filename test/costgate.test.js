@@ -6,7 +6,7 @@ process.env.MESIMOT_LIVE_QUIET_S = '0'; process.env.MESIMOT_IMPORT_QUIET_S = '0'
 const os = require('os'); const path = require('path'); const fs = require('fs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-cg-'));
 process.env.MESIMOT_FILES = path.join(tmp, 'files'); process.env.MESIMOT_LOCK = path.join(tmp, 'runner.lock'); process.env.MESIMOT_RUN_LOG = path.join(tmp, 'runs');
-process.env.MESIMOT_AGENT_DIR = path.join(tmp, 'agent'); process.env.MESIMOT_CLAUDE_BIN = path.join(__dirname, 'fixtures', 'fake-claude.sh'); process.env.MESIMOT_MAIL_ENV_FILE = '/nonexistent';
+process.env.MESIMOT_AGENT_DIR = path.join(tmp, 'agent'); process.env.MESIMOT_CLAUDE_BIN = path.join(__dirname, 'fixtures', 'fake-claude.sh');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { open } = require('../lib/db');

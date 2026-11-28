@@ -2,19 +2,19 @@
 # Mesimot installer. Idempotent: run it again after an update. Nothing here installs or logs in an agent program for you.
 #   deploy/install.sh [--no-voice] [--no-systemd] [--yes]
 #     [--owner-name-he "..."] [--owner-name-en "..."] [--owner-email you@example.com] [--assistant-name-he "אלכס"] [--assistant-name-en Alex]
-#     [--domain https://tasks.example.com] [--tunnel-id UUID] [--inbox assistant@agentmail.to] [--mail-provider agentmail|imap] [--telegram-token TOKEN] [--timezone Asia/Jerusalem]
+#     [--domain https://tasks.example.com] [--tunnel-id UUID] [--telegram-token TOKEN] [--timezone Asia/Jerusalem]
 #   Without answers on the command line it asks (when run in a terminal and without --yes).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 NO_VOICE=0; NO_SYSTEMD=0; YES=0
-OWNER_HE=""; OWNER_EN=""; OWNER_EMAIL=""; ASSIST_HE=""; ASSIST_EN=""; DOMAIN_ARG=""; INBOX=""; MAIL_PROVIDER=""; TG_TOKEN=""; TZ_ARG=""; TUNNEL_ARG=""
+OWNER_HE=""; OWNER_EN=""; OWNER_EMAIL=""; ASSIST_HE=""; ASSIST_EN=""; DOMAIN_ARG=""; TG_TOKEN=""; TZ_ARG=""; TUNNEL_ARG=""
 while [ $# -gt 0 ]; do case "$1" in
   --no-voice) NO_VOICE=1;; --no-systemd) NO_SYSTEMD=1;; --yes) YES=1;;
   --owner-name-he) OWNER_HE="$2"; shift;; --owner-name-en) OWNER_EN="$2"; shift;; --owner-email) OWNER_EMAIL="$2"; shift;;
   --assistant-name-he) ASSIST_HE="$2"; shift;; --assistant-name-en) ASSIST_EN="$2"; shift;; --domain) DOMAIN_ARG="$2"; shift;;
   --tunnel-id) TUNNEL_ARG="$2"; shift;;
-  --inbox) INBOX="$2"; shift;; --mail-provider) MAIL_PROVIDER="$2"; shift;; --telegram-token) TG_TOKEN="$2"; shift;; --timezone) TZ_ARG="$2"; shift;;
+  --telegram-token) TG_TOKEN="$2"; shift;; --timezone) TZ_ARG="$2"; shift;;
   *) echo "unknown option: $1"; exit 1;; esac; shift; done
 ask() { # ask VAR "question" "default"  (only in a terminal, without --yes, and when VAR is empty)
   local var="$1" q="$2" def="${3:-}" cur; cur="${!var}"
@@ -47,16 +47,15 @@ if [ ! -f config/mesimot.config.json ]; then
   echo "A few questions (Enter keeps the default; every answer can be changed later in config/mesimot.config.json):"
   ask OWNER_HE "Your name in Hebrew" "הבעלים"; ask OWNER_EN "Your name in English" "Owner"; ask OWNER_EMAIL "Your email address(es), comma separated" ""
   ask ASSIST_HE "The assistant's name in Hebrew" "אלכס"; ask ASSIST_EN "The assistant's name in English" "Alex"
-  ask DOMAIN_ARG "Public address of the site (empty = local only, http://127.0.0.1:8110)" ""; ask INBOX "The assistant's own mailbox address (empty = none yet)" ""
-  ask MAIL_PROVIDER "Mail provider: agentmail or imap (Proton Mail Bridge)" "agentmail"; ask TZ_ARG "Time zone" "Asia/Jerusalem"
+  ask DOMAIN_ARG "Public address of the site (empty = local only, http://127.0.0.1:8110)" ""
+  ask TZ_ARG "Time zone" "Asia/Jerusalem"
   ask TG_TOKEN "Telegram bot token (empty = no Telegram)" ""
   node bin/mesimot init-config --owner-name-he "$OWNER_HE" --owner-name-en "$OWNER_EN" --owner-email "$OWNER_EMAIL" --assistant-name-he "$ASSIST_HE" --assistant-name-en "$ASSIST_EN" \
-    --domain "$DOMAIN_ARG" --inbox "$INBOX" --timezone "$TZ_ARG" ${TUNNEL_ARG:+--tunnel-id "$TUNNEL_ARG"}
+    --domain "$DOMAIN_ARG" --timezone "$TZ_ARG" ${TUNNEL_ARG:+--tunnel-id "$TUNNEL_ARG"}
 fi
 if [ ! -f ~/.config/mesimot/env ]; then
   umask 077
   { echo "# Mesimot secrets (never commit). See .env.example for every variable."; echo "MESIMOT_TOKEN=$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 32)"
-    echo "MAIL_PROVIDER=${MAIL_PROVIDER:-agentmail}"; echo "# AGENTMAIL_API_KEY=   (agentmail) or the MAIL_IMAP_* / MAIL_SMTP_* variables (imap): see .env.example"
     [ -n "$TG_TOKEN" ] && echo "TELEGRAM_BOT_TOKEN=$TG_TOKEN"; } > ~/.config/mesimot/env
   echo "Created ~/.config/mesimot/env (mode 600)"
 fi

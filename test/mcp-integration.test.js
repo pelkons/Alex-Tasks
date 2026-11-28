@@ -52,7 +52,7 @@ test('the real MCP server against the real API: every tool is called for real', 
 
     // ---- seed the world through the real API / intake
     const proj = (await app.inject({ method: 'POST', url: '/api/projects', headers: await app.ownerH(), payload: { name: 'מגדל הדוגמה', aliases: 'Example Tower' } })).json();
-    const mail = ingestMessage(db, createStore(db), { message_id: 'fixture:mcp-1', from: 'Ron Barak <ron@buildco.example>', to: ['assistant@agentmail.example'], subject: 'Plans for the tower', timestamp: new Date().toISOString(), labels: ['received'], attachments: [], text: 'Hello, the pour is on Thursday. Please confirm the plans.' }).id;
+    const mail = ingestMessage(db, createStore(db), { message_id: 'fixture:mcp-1', from: 'Ron Barak <ron@buildco.example>', to: ['owner@mail.example'], subject: 'Plans for the tower', timestamp: new Date().toISOString(), labels: ['received'], attachments: [], text: 'Hello, the pour is on Thursday. Please confirm the plans.' }).id;
     const fid = db.prepare("INSERT INTO files (original_name, path, source, created_at, email_id, project_id, text_status) VALUES ('contract.pdf','/x','email',?,?,?, 'ok')").run(new Date().toISOString(), mail, proj.id).lastInsertRowid;
     const chunk = db.prepare('INSERT INTO chunks (file_id, idx, text, page) VALUES (?,?,?,?)').run(fid, 0, 'Section 9.1 the payment is 182,643 plus VAT.', 5).lastInsertRowid;
     const kn = (await app.inject({ method: 'POST', url: '/api/knowledge', headers: hdr, payload: { project: proj.id, kind: 'fact', title: 'Pour day', body: 'Thursday' } })).json();

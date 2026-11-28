@@ -47,6 +47,7 @@ const fs = require('fs');
   ok(await page.locator('.wz-card button', { hasText: 'חבר מחשב חדש' }).count() === 1, `[${W}] Alex Link pairing button`);
   await page.click('.wz-card button:has-text("חבר מחשב חדש")'); await page.waitForTimeout(800);
   ok((await page.locator('.cn-code input').inputValue()).startsWith('alex://'), `[${W}] pairing code shown with a copy field`);
+  { const t = await page.locator('[data-test="wz-mail"]').innerText(); ok(!/AgentMail|Proton|IMAP|SMTP/i.test(t) && await page.locator('[data-test="wz-mail-prov"]').count() === 0, `[${W}] the incoming-mail step has no mailbox option: Alex Link only`); }
   await noOverflow('mail'); await shot('3-mail');
   await page.click('[data-test="wz-skip"]'); await page.waitForTimeout(800);
   ok((await page.locator('.wz-card h2').innerText()).includes('טלגרם'), `[${W}] skip moves on`);
@@ -61,6 +62,7 @@ const fs = require('fs');
   // 5. outbox without Alex Link
   await page.click('[data-test="wz-next"]'); await page.waitForTimeout(600);
   ok(await page.locator('[data-test="wz-outbox-nolink"]').isVisible(), `[${W}] outbox says it needs an active Alex Link`);
+  ok(await page.locator('[data-test="wz-outbox"] [data-test="set-outbox"]').count() === 1 && await page.locator('[data-test="wz-outbox"] textarea').count() === 0, `[${W}] the sending step shows the real outbox switch and no address list`);
   await noOverflow('outbox'); await shot('5-outbox');
   // 6. styles: no sent mail yet
   await page.click('[data-test="wz-next"]'); await page.waitForTimeout(600);
