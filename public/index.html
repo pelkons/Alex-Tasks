@@ -752,7 +752,7 @@
       <div class="ptable-h" aria-hidden="true"><span>פרויקט</span><span>פתוחות</span><span>באיחור</span><span>יעד קרוב</span><span>מצב אחרון</span><span>עדכון אחרון</span></div>
       <template x-for="p in filteredProjects()" :key="p.id">
         <button class="prow" :class="{sel: route.id===p.id, def: p.is_default}" @click="openProject(p.id)" :style="'--pcol:'+pc({project_color:p.color, project_default:p.is_default})">
-          <span class="pr-name"><i class="pr-dot" aria-hidden="true"></i><span x-text="p.name_he"></span></span>
+          <span class="pr-name" :title="p.name_he"><i class="pr-dot" aria-hidden="true"></i><span x-text="p.name_he"></span></span>
           <span class="pr-open" :title="'משימות פתוחות'"><b x-text="p.open_count"></b><small> פתוחות</small></span>
           <span class="pr-late" :class="{zero: !p.overdue_count}" :title="'משימות באיחור'"><b x-text="p.overdue_count || '—'"></b><small x-show="p.overdue_count"> באיחור</small></span>
           <span class="pr-due" x-text="p.next_due ? shortDate(p.next_due) : '—'" title="היעד הקרוב"></span>

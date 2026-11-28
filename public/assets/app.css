@@ -1741,7 +1741,7 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
    Wide overview (no project open, >= 1024px): a table with the nearest due date, the latest status and the last update. ===== */
 .ptable { display: flex; flex-direction: column; gap: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .ptable-h { display: none; }
-.prow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 10px 14px; background: transparent; border: 0; border-bottom: 1px solid var(--border); text-align: start; color: var(--text); font: inherit; cursor: pointer; }
+.prow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px; background: transparent; border: 0; border-bottom: 1px solid var(--border); text-align: start; color: var(--text); font: inherit; cursor: pointer; }
 .prow:last-child { border-bottom: 0; }
 .prow:hover { background: var(--surface-2); }
 .prow.sel { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
