@@ -109,6 +109,8 @@ The chat shows ONE card for the whole archive ("ארכיון Outlook: n/N נקל
 * The raw queue directory `data/archive-queue/` is encrypted like every stored file and is covered by `mesimot rekey`.
 
 ## Mail presence: deletions made in Outlook (implemented, Alex Link 1.2.0)
+
+> The server side is in this repository. The Alex Link source in `connector/windows/` is version 1.1.0 and does not send this report yet (nor the archive mode below). The user guide is [ALEX-LINK.md](ALEX-LINK.md).
 Until now the server only learned about NEW mail; a mail the owner deleted in Outlook stayed on the site. The connector now also reports what is currently in the mailbox, so the server moves vanished mail to the recycle bin.
 Server code: `lib/presence.js` (the decision), `lib/trash.js` (bin kind `email`), route in `lib/ingest.js`, tests in `test/presence.test.js`.
 

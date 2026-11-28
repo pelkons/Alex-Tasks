@@ -25,7 +25,7 @@ the upload of `files/` skips the `archive/` directory, skips every path recorded
 ## The Proton Drive CLI
 
 Official binary (Proton AG, built on the Proton Drive SDK): `https://proton.me/download/drive/cli/index.html`, installed in `~/.local/opt/proton-drive/proton-drive` (linux-arm64, version 0.9.0, SHA-512 checked against `version.json` on proton.me).
-It stores its session in the system keyring (libsecret / Secret Service), so the user session must have an unlocked keyring (this server runs gnome-keyring in the user session).
+It stores its session in the system keyring (libsecret / Secret Service), so the user session must have an unlocked keyring (a headless server needs something like gnome-keyring running in the user session).
 
 ### One-time login (done by the owner, not by the assistant)
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Mesimot is a task board whose work is done by a **terminal coding agent** (Claude Code, Codex CLI or Gemini CLI) that the user has installed and
+Alex Tasks (the code, the CLI and the services keep the older name `mesimot`) is a task board whose work is done by a **terminal coding agent** (Claude Code, Codex CLI or Gemini CLI) that the user has installed and
 logged in to with their own account. The code contains no model and no vendor credentials. Its job is everything around the agent: intake, context,
 a small CLI the agent works through, validation, scheduling, storage and the web app.
 
@@ -44,7 +44,9 @@ a small CLI the agent works through, validation, scheduling, storage and the web
 | Entities | `lib/entities.js` | Partial people and vague projects, retroactive merge and re-linking. |
 | New projects | `lib/projectask.js` | The assistant cannot create a project (`store.createProject` refuses its actor, the API answers `pending_approval`, the gate reverts a project written around the API). It proposes with `mesimot project propose`; the owner answers one question (site card + attention list + Telegram via `proposals` kinds `project_new` / `project_pick`): yes creates it, "no, it is project Y" adds an alias and moves the waiting items, "not a project" stores the normalized name with variants as rejected, never proposed again. A pending name is asked once; its items stay unassigned, marked "ממתין לאישור פרויקט". |
 | Passport | `lib/profile.js` | The project PASSPORT (buildings, floors, new / existing units, track, commercial, contractor, architect) and the LATEST STATUS PER PROCESS (design, permit, construction, marketing). Dated rows with a source and history; an older value never replaces a newer one; the owner's edit on the site wins and is marked (the assistant never replaces his passport value, and his status only with a strictly newer one); the assistant must give a real `email:`/`file:`/`protocol:`/`chat:` source. CLI `mesimot project profile|status`, `apply` `profile` / `statuses` / `fact_topics` / `profile_checked`; the gate asks when a processed mail or a new protocol speaks about them. Facts carry a topic (design, permit, construction, finance, marketing, people, other) for the grouped list on the project page. One-off backfill: `bin/mesimot-runner --profile-backfill [ids]` (one run per project, background, no chat). |
-| Mail | `lib/mail/*`, `lib/email.js` | Providers (AgentMail HTTP, IMAP/SMTP for Proton Bridge), scoped folders, verified cleanup, sent copies. |
+| Mail | `lib/mail/*`, `lib/email.js` | An optional mailbox the owner forwards mail to: providers (AgentMail HTTP, IMAP/SMTP for Proton Bridge), scoped folders, verified cleanup, sent copies. It also sends the owner's digests. |
+| Outlook link | `lib/ingest.js`, `lib/connector.js`, `lib/presence.js`, `lib/archive.js`, `lib/outbox.js` | The main mail route: the listener for Alex Link on the Tailscale address, device pairing and roles, live mail and calendar, the old-mail archive, deletion sync, and outgoing mail with the owner's approval (docs/ALEX-LINK.md, docs/HOW-IT-WORKS.md). |
+| Setup and updates | `lib/setup.js`, `public/partials/setup.html`, `lib/updater.js` | The first-run wizard and updates from GitHub releases (docs/SETUP.md, docs/UPDATES.md). |
 | Import | `lib/importer.js` | The daily bulk email import (below). |
 | Web push | `lib/push.js`, `public/sw.js`, `public/assets/push.js` | Notifications to the installed web app (docs/PUSH.md): a queue any process writes, delivered by the runner; categories, quiet hours and Shabbat as for e-mail and Telegram; a tiny payload (title, one line, a path). Telegram is unchanged. |
 | Usage | `lib/usage.js` | Tokens, cache tokens and API-equivalent cost per agent call, rate-limit back-off, weekly summary. |
@@ -52,7 +54,7 @@ a small CLI the agent works through, validation, scheduling, storage and the web
 
 ## Pipelines
 
-**Email intake.** A forwarded email (or one typed into the chat) is stored with its thread (participants, dates, normalized subject, project numbers) and its
+**Email intake.** Live mail from Outlook arrives through Alex Link (docs/HOW-IT-WORKS.md). A forwarded email (or one typed into the chat) is stored with its thread (participants, dates, normalized subject, project numbers) and its
 attachments, which are downloaded, text-extracted (PDF text, OCR for scans and images, Office files, nested mail) and chunked. `lib/context.js` then finds,
 in code, the related open tasks, earlier mail, project facts, partial people and vague projects, and lists the attachments of related emails.
 The agent must give a decision (close / advance / update / no change) for each related task in ONE `mesimot apply` call, which is rejected as a whole when
