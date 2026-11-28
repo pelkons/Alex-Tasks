@@ -98,6 +98,7 @@ const USAGE = `mesimot <command>
   chat send --text "..." [--file FILEID[,FILEID]]   (--file sends the document(s) to the owner: web chip + Telegram document)
   push status | push test   (web push to the owner's phone: subscribed devices, one test notification)
   health [--quick] [--json] [--no-alert]   (every system check; --quick = UI smoke test + APIs, the post-deploy gate)
+  update check | status | apply [--tag vX.Y.Z] | run   (updates from GitHub releases; run = what the daily timer does, by the update policy)
   connector publish <AlexLink-Setup-<version>.exe>   (copies the installer to data/connector/ and writes latest.json)
   style for --to "a@b.com, Name" [--reply-email ID] [--task ID]   (BEFORE any mail: the owner's style for them, the guide, his real mails to them, his edits) | check --to .. --body .. | feedback --to .. | list | show <key> | suggest <key> --reason ..
   style analyse [--person "A,B"] [--group G [--classify "what the group is"] [--domains a.com,b.com]] [--role boss|unknown|pm|internal|external] [--default] [--force] [--dry]   (PROPOSED styles from your own sent mail; owner only)   style try --to .. --say .. [--style KEY]   (a dry draft, also in a proposed style)
@@ -336,6 +337,25 @@ async function main() {
       if (sub === 'cat' && arg) { try { process.stdout.write(vault.readFile(require('path').resolve(arg))); } catch (e) { fail(e.message); } return; }
       if (sub === 'status') { const roots = [process.env.MESIMOT_FILES || require('path').join(root, 'files'), process.env.MESIMOT_RUN_LOG || require('path').join(root, 'data', 'runs'), require('../lib/archive').queueDir()]; let enc = 0, plain = 0; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = require('path').join(d, e.name); if (e.isDirectory()) walk(p); else if (e.isFile()) { if (vault.isEncrypted(p)) enc++; else plain++; } } }; for (const r of roots) if (fs.existsSync(r)) walk(r); return out({ encrypted: enc, plain }); }
       fail('usage: vault cat <file> | vault status'); return; }
+    case 'update': { // updates from GitHub releases (lib/updater.js): check | status | apply [--tag vX.Y.Z] | run (the daily timer)
+      if (process.env.MESIMOT_AGENT_MODE) fail('this command is not available to the assistant');
+      if (!['check', 'status', 'apply', 'run'].includes(sub)) fail('usage: update check | status | apply [--tag vX.Y.Z] | run');
+      const uroot = process.env.MESIMOT_UPDATE_ROOT || root;
+      if ((sub === 'apply' || sub === 'run') && !process.env.MESIMOT_HAVE_DEPLOY_LOCK) { // an update always runs under the deploy lock (the same one scripts/deploy.sh users take)
+        const lock = process.env.MESIMOT_DEPLOY_LOCK || '/tmp/mesimot-deploy.lock';
+        const r = require('child_process').spawnSync('flock', ['-w', '1800', lock, process.execPath, __filename, ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, MESIMOT_HAVE_DEPLOY_LOCK: '1' } });
+        if (r.error) fail('cannot take the deploy lock (flock): ' + r.error.message);
+        process.exit(r.status ?? 1);
+      }
+      const udb = require('../lib/db').open(process.env.MESIMOT_DB || path.join(root, 'data', 'mesimot.db'));
+      try { udb.pragma('busy_timeout = 15000'); } catch { /* ignore */ }
+      const notifyOwner = async (text) => { const token = process.env.MESIMOT_TOKEN || readEnvFile().MESIMOT_TOKEN; if (!token) throw new Error('no API token'); const r = await fetch(BASE + '/api/chat', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }); if (!r.ok) throw new Error('chat HTTP ' + r.status); }; // the assistant's own voice in the chat, delivered to Telegram by the normal path
+      const upd = require('../lib/updater').createUpdater({ db: udb, root: uroot, notify: notifyOwner, log: (m) => console.error(String(m).split('\n')[0]) });
+      const brief = (st) => ({ state: st.state, current: st.current, latest: st.latest, checked_at: st.checked_at, error: st.error || null, dirty_files: st.dirty_files, changelog: (st.changelog || []).map((c) => c.version), last: st.last || null });
+      if (sub === 'status') return out({ policy: upd.policy(), ...brief(upd.state()) });
+      if (sub === 'check') return out({ policy: upd.policy(), ...brief(await upd.check()) });
+      if (sub === 'apply') { const r = await upd.apply({ tag: typeof opt.tag === 'string' ? opt.tag : null }); out(r); process.exit(r.ok ? 0 : 1); }
+      return out(await upd.run()); }
     case 'connector': { // the Windows connector installer: `connector publish <AlexLink-Setup-1.0.0.exe>`
       if (sub !== 'publish' || !arg) fail('usage: connector publish <AlexLink-Setup-<version>.exe>');
       try { return out(require('../lib/connector').publish(path.resolve(arg))); } catch (e) { fail(e.message); } }

@@ -72,7 +72,6 @@ echo "Choose with MESIMOT_AGENT=claude-code|codex|gemini in ~/.config/mesimot/en
 
 say "6. Services"
 if [ "$NO_SYSTEMD" = 1 ] || ! have systemctl; then echo "skipped (start by hand: node bin/mesimot-server and node bin/mesimot-runner)"; exit 0; fi
-NODE="$(command -v node)"; CF="$(command -v cloudflared || echo /usr/local/bin/cloudflared)"
 TZN="$(node -p "require('./lib/config').get().timezone || 'Asia/Jerusalem'")"
 DOMAIN="$(node -p "(require('./lib/config').get().site_url||'').replace(/^https?:\/\//,'')")"
 TUNNEL_ID="$(node -p "require('./lib/config').get().tunnel_id || ''")"
@@ -81,13 +80,8 @@ if [ ! -f config/cloudflared.yml ] && [ -n "$TUNNEL_ID" ]; then
   sed -e "s#@DOMAIN@#$DOMAIN#g; s#@TUNNEL_ID@#$TUNNEL_ID#g; s#@HOME@#$HOME#g; s#@PORT@#$PORT#g" deploy/cloudflared.yml.template > config/cloudflared.yml
   echo "Rendered config/cloudflared.yml"
 fi
-dest=~/.config/systemd/user; mkdir -p "$dest"
-for f in deploy/systemd/*; do
-  rm -f "$dest/$(basename "$f")"   # an older install may have left a symlink into the repo: never write through it
-  sed -e "s#@ROOT@#$root#g; s#@NODE@#$NODE#g; s#@CLOUDFLARED@#$CF#g; s#@TZ@#$TZN#g" "$f" > "$dest/$(basename "$f")"
-done
-systemctl --user daemon-reload
-UNITS="mesimot.service mesimot-runner.service mesimot-archive.service mesimot-backup.timer mesimot-reconcile.timer mesimot-daily.timer mesimot-housekeeping.timer mesimot-pulse.timer mesimot-watchdog.timer mesimot-curator.timer mesimot-usage.timer mesimot-health.timer"
+bash deploy/units.sh   # renders every unit into ~/.config/systemd/user and reloads systemd (also used by the updater)
+UNITS="mesimot.service mesimot-runner.service mesimot-archive.service mesimot-backup.timer mesimot-reconcile.timer mesimot-daily.timer mesimot-housekeeping.timer mesimot-pulse.timer mesimot-watchdog.timer mesimot-curator.timer mesimot-usage.timer mesimot-health.timer mesimot-update.timer"
 [ -f config/cloudflared.yml ] && UNITS="$UNITS mesimot-tunnel.service" || echo "No config/cloudflared.yml: the public tunnel is not enabled (set tunnel_id in the config, see deploy/cloudflared.yml.template)"
 systemctl --user enable --now $UNITS
 have loginctl && loginctl enable-linger "$USER" 2>/dev/null || true

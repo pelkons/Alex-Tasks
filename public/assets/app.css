@@ -1646,3 +1646,7 @@ label.set-row { cursor: pointer; }
 .sty-sugg { flex-wrap: wrap; }
 .sty-actions { margin-top: 16px; justify-content: flex-start; flex-wrap: wrap; }
 .ob-style { display: inline-block; font-size: .75rem; padding: 1px 9px; margin-bottom: 6px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); }
+
+/* settings: updates */
+.upd-log { margin: 4px 0 0; padding-inline-start: 18px; line-height: 1.6; }
+.upd-tail { margin: 8px 12px; padding: 8px 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
