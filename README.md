@@ -45,6 +45,7 @@ The assistant never touches the database directly. It calls the same API as the 
 * **Tasks** with project, requester, assignee, due date, status and notes. Every change by the assistant is logged and can be undone.
 * **Mail from Outlook** through *Alex Link*, a small Windows program: new mail and calendar changes arrive within minutes; one morning digest, and an immediate message only for urgent items.
 * **Old mail archive**: the server can take tens of thousands of old messages and make them searchable without any assistant calls. It is a server feature with its own upload contract ([docs/OUTLOOK-INGEST.md](docs/OUTLOOK-INGEST.md)); the Alex Link in this repository does not upload it.
+* **Bulk work asks first**: a burst of mail, a big import, the style analysis and the backfills show you their estimate (runs, API-equivalent dollars, days of your normal use) with buttons before the assistant starts: everything, only the recent part, or from now on (free, searchable). Small work never asks. See [docs/COST-GATE.md](docs/COST-GATE.md).
 * **Other mail routes**: forward mail to the assistant's mailbox (AgentMail or Proton Mail through the Bridge), or drag a day of exported `.msg` / `.eml` files into the chat.
 * **Project card**: dated facts and a short status per project, with the source of each.
 * **Questions answered from your own data** (`mesimot ask`): keyword and semantic search, answers with file and page.
@@ -83,6 +84,7 @@ For a site address, use a Cloudflare Tunnel, Tailscale, or only `http://127.0.0.
 | Use or install the Windows program | [docs/ALEX-LINK.md](docs/ALEX-LINK.md) |
 | Set up Telegram | [docs/TELEGRAM.md](docs/TELEGRAM.md) |
 | Update, or publish a release | [docs/UPDATES.md](docs/UPDATES.md) |
+| Control what bulk work may cost | [docs/COST-GATE.md](docs/COST-GATE.md) |
 | See every document | [docs/README.md](docs/README.md) |
 
 ## Updates in two lines

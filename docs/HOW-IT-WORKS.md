@@ -50,6 +50,8 @@ Alex Link ──POST /ingest/mail (.msg + meta)──> lib/ingest.js     stores 
                       lib/importer.js   parse headers and direction, drop noise by code,
                                         group into threads, apply the owner's mail filters
                                                   │
+                      lib/costgate.js   a burst or a big import waits for the owner's choice (see below)
+                                                  │
                       runner  triage call (job "triage", cheap model): relevant / FYI / noise
                                                   │
                       runner  one assistant run per relevant thread, oldest first
@@ -67,12 +69,13 @@ Alex Link ──POST /ingest/mail (.msg + meta)──> lib/ingest.js     stores 
 * Alex Link sends mail and calendar. The calendar items are a read-only mirror shown as "Outlook". Mail from the **Sent** folder is evidence too: a reply can close a task, a promise becomes a task for you.
 * **Deletion sync.** The server has an endpoint, `POST /ingest/mail-presence`, where a client reports which mail is currently in the mailbox. `lib/presence.js` moves mail that vanished from Outlook to the recycle bin, never mail younger than 10 minutes, and holds the pass and asks you once if more than 30% (and at least 20) of the judged mail would go. The Alex Link in this repository (1.1.0) does not call it yet. Contract: [OUTLOOK-INGEST.md](OUTLOOK-INGEST.md#mail-presence-deletions-made-in-outlook-implemented-alex-link-120).
 * **Old-mail archive.** `meta.archive = true` sends old mail to a separate queue and a low-priority worker (`bin/mesimot-archive`, `lib/archive.js`). It never calls the assistant. Same page: [OUTLOOK-INGEST.md](OUTLOOK-INGEST.md).
+* **A burst waits for you.** Mail arrives in small batches on a normal day (the largest batch in the first month was 14 mails). When a batch of 30 mails or more, or a bulk import from the chat, would cost more than your threshold (15 runs or $1.5 by default), the import is held after the dedupe step and ONE card in the chat (and in Telegram) shows what it costs: **all**, **only the last 2 or 7 days**, or **from now on** (the mail is kept and searchable, and the assistant never sees it). Nothing is spent until you press a button; with no answer for 7 days the free option is chosen. [COST-GATE.md](COST-GATE.md).
 * The standby computer's mail is refused (`409 standby`), so two computers never feed the same mailbox ([ALEX-LINK.md](ALEX-LINK.md)).
 
 Other routes into the same pipeline:
 
 * **A mailbox.** `lib/email.js` polls the assistant's mailbox every minute through a provider (`lib/mail/`: `agentmail` or `imap` for the Proton Mail Bridge, [PROTON.md](PROTON.md)). It takes only mail from your own addresses, or forwarded by them, that passes a DMARC check. It is optional.
-* **Dropped files.** Exported `.msg`, `.eml` or a zip dropped into the chat start a daily import with the same pipeline and a digest at the end.
+* **Dropped files.** Exported `.msg`, `.eml` or a zip dropped into the chat start a daily import with the same pipeline and a digest at the end. Above the cost threshold the import is held for your choice, as above.
 * **Chat and Telegram.** Text, voice and files go to the chat.
 
 ## A chat request
@@ -135,6 +138,8 @@ Every kind of run is a **job**: `chat`, `batch`, `import`, `import_lite`, `impor
 
 `MESIMOT_AGENT_MODEL` sets the default model. A job moves to a cheaper model only when its scenarios pass on it ([COMPARING_AGENTS.md](COMPARING_AGENTS.md)).
 
+**Bulk work asks first.** `lib/costgate.js` estimates the runs, the API-equivalent dollars and "days of your normal use" of any job that can start many runs at once (a big import, the style analysis, the backfills) and asks you with buttons before it starts; small work never asks. See [COST-GATE.md](COST-GATE.md).
+
 `lib/usage.js` records tokens and an API-equivalent cost for every call. When your agent plan hits a limit, the background jobs pause until it resets (chat and live mail are first to resume) and you get one message. An optional daily budget defers only optional work, for at most 24 hours. A day that costs more than twice the 14-day average triggers one warning. A weekly summary is posted on Sunday morning.
 
 ## Outgoing mail
@@ -170,7 +175,7 @@ Rules enforced in code ([OUTBOX-CONNECTOR.md](OUTBOX-CONNECTOR.md)):
 
 A **writing style** is a set of rules that code can check: formality, language, greeting, closing, signature, number of sentences or words, bullets, emoji, forbidden and required phrases, "אתה" or "אתם". The full table is in [WRITING-STYLES.md](WRITING-STYLES.md). Here is how a style comes to exist and improve, in plain words.
 
-**1. What is analysed.** When you ask for it (wizard step 6, Settings, "סגנונות כתיבה", or `mesimot style analyse`), the system looks at **mail you sent in the last 12 months**. It takes only your own text: quoted earlier messages, mobile footers, signature blocks, legal text and very short or very long mails (under 2 or over 400 words) are removed. Mail without a normal recipient is skipped. Then **code** measures, for each target: how many mails, the typical length in words and sentences, which greetings and closings you use and how often, whether you sign, the language, whether you use lists, and which stiff phrases you never use.
+**1. What is analysed.** When you ask for it (wizard step 6, Settings, "סגנונות כתיבה", or `mesimot style analyse`; the estimate of runs and cost is shown first, and above the cost threshold you choose "key people only", "everyone" or "not now: learn only from my edits", [COST-GATE.md](COST-GATE.md)), the system looks at **mail you sent in the last 12 months**. It takes only your own text: quoted earlier messages, mobile footers, signature blocks, legal text and very short or very long mails (under 2 or over 400 words) are removed. Mail without a normal recipient is skipped. Then **code** measures, for each target: how many mails, the typical length in words and sentences, which greetings and closings you use and how often, whether you sign, the language, whether you use lists, and which stiff phrases you never use.
 
 **2. What is proposed.** For the default style, for each person on your team or among your bosses, for groups, and for roles (boss, unknown, and so on), the code turns the numbers into rules. A cheap model (job `style`, with no tools) is then asked for two or three lines that describe the tone, and gets up to 14 short excerpts of your mail (each cut at 400 characters) to read. These excerpts are sent to the AI vendor of your agent, like any other agent work. The result is saved as a **proposed** style, with three real excerpts from your mail kept in your encrypted database. A proposed style is **not used**. An active style, or one you edited, is never overwritten by a new analysis.
 

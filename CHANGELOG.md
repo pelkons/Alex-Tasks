@@ -14,6 +14,7 @@ Write for the owner, in plain words: what changed for you, not how the code chan
 - Everything is stored encrypted, with a nightly encrypted backup.
 - A setup wizard on the site walks a new installation through the owner's details, the assistant's agent, mail, Telegram and notifications, sending, writing style, projects and backup, and shows the real state of each step.
 - Updates: the system checks GitHub for new releases every night and updates itself, or only tells you, as you choose in Settings.
+- Big jobs ask you first: a burst of mail, a large import, the writing-style analysis and the backfills show what they would cost (runs, dollars, days of your normal use) with buttons before the assistant starts. You can take everything, only the recent part, or "from now on", which is free.
 
 ### עברית
 - הגרסה הראשונה של Alex Tasks: לוח משימות בעברית שהעוזר שלך (Claude Code, Codex או Gemini CLI) מנהל בשבילך.
@@ -24,3 +25,4 @@ Write for the owner, in plain words: what changed for you, not how the code chan
 - כל המידע מוצפן, ויש גיבוי מוצפן כל לילה.
 - אשף הגדרה באתר מוביל התקנה חדשה צעד אחר צעד: הפרטים שלך, הסוכן של העוזר, מיילים, טלגרם והתראות, שליחה, סגנון כתיבה, פרויקטים וגיבוי, ומראה את המצב האמיתי של כל שלב.
 - עדכונים: המערכת בודקת ב-GitHub כל לילה אם יצאה גרסה חדשה, ומתעדכנת לבד או רק מודיעה לך, לפי מה שבחרת בהגדרות.
+- עבודות גדולות שואלות קודם: גל של מיילים, ייבוא גדול, ניתוח סגנון הכתיבה והשלמות הרקע מציגים כמה הן יעלו (ריצות, דולרים, ימי שימוש רגילים שלך) עם כפתורים לפני שהעוזר מתחיל. אפשר לבחור הכול, רק את החלק האחרון, או "מעכשיו בלבד", שהוא חינם.

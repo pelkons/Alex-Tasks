@@ -60,6 +60,8 @@ From then on, the computer is listed under Settings, "מחשב Outlook", with it
 
 The first sync starts from about one day before you paired. The calendar covers 30 days back and 180 days ahead. Older mail is not uploaded by this version.
 
+**What this costs.** New mail is processed by the assistant from the moment you pair (starting one day back). Old mail never needs the assistant: it can be added as an **archive**, searchable on the site at no assistant cost ([OUTLOOK-INGEST.md](OUTLOOK-INGEST.md)). If a connector pushes a large amount of NEW (non-archive) mail at once (an old start date, a re-pairing, hundreds of mails moved into the Inbox), the server does not start the assistant on it: it holds the batch and asks you, in the chat and in Telegram, with the estimate of each choice: everything, only the last 2 or 7 days, or from now on (the mail stays searchable and the assistant never sees it). A normal day, which arrives in small batches, never asks. See [COST-GATE.md](COST-GATE.md).
+
 ## The tray icon and menu
 
 | Colour | Meaning |

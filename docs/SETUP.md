@@ -222,6 +222,10 @@ Alex Link is optional. Without it you can still use the chat, forwarded mail and
 4. **[Browser] Make a connection code.** Settings, "מחשב Outlook", "חבר מחשב חדש". You get a line like `alex://100.64.0.10:8130/K7Q2-M9XD`, valid for 15 minutes and for one use.
 5. **[Windows] Paste it** into the window "חיבור לשרת" and press connect. A green tray icon means it works.
 
+### What the first connection costs
+
+New mail is processed from the moment you pair (Alex Link starts one day back). Old mail can be added as an archive for search, with no assistant cost. If a lot of mail arrives at once, the server asks you before the assistant starts; see [COST-GATE.md](COST-GATE.md). The two thresholds (runs and dollars) and the size of a "burst" are in Settings, "מודלים ועלויות", "לפני עבודה גדולה".
+
 ## 7. Telegram
 
 Short version (details in [TELEGRAM.md](TELEGRAM.md)):
@@ -259,7 +263,7 @@ Sending is **off** by default. **[Browser]** Turn it on in the wizard (step 5) o
 
 ### Writing styles
 
-Alex can write in your style. **[Browser]** In the wizard (step 6) or Settings, "סגנונות כתיבה", press the analysis. It needs your **sent** mail in the archive, which comes from Alex Link or a dropped import. It reads the last 12 months of mail you sent, proposes styles, and uses none of them until you approve each one. How it learns and what it keeps: [HOW-IT-WORKS.md](HOW-IT-WORKS.md#writing-style-learning) and [WRITING-STYLES.md](WRITING-STYLES.md). From a terminal: `mesimot style analyse`.
+Alex can write in your style. **[Browser]** In the wizard (step 6) or Settings, "סגנונות כתיבה", press the analysis. The page shows the estimate first (how many runs, the API-equivalent cost and how many days of your normal use). If it is above your threshold you choose "key people only", "everyone" or "not now" (Alex then learns only from your corrections); the CLI shows the same estimate and needs `--yes` above the threshold. It needs your **sent** mail in the archive, which comes from Alex Link or a dropped import. It reads the last 12 months of mail you sent, proposes styles, and uses none of them until you approve each one. How it learns and what it keeps: [HOW-IT-WORKS.md](HOW-IT-WORKS.md#writing-style-learning) and [WRITING-STYLES.md](WRITING-STYLES.md). From a terminal: `mesimot style analyse`.
 
 ## 10. Backups and the key
 

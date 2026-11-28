@@ -28,6 +28,8 @@ Parts:
 * `file`: the message as a `.msg` file (up to 100 MB).
 
 Response `200`: `{ "status": "stored", "email_id": 1, "import_id": 3 }` or `{ "status": "duplicate", "reason": "entry_id | internet_message_id | same_file" }`.
+
+**A burst of new mail waits for the owner.** The server answers `stored` as usual and keeps the mail; the assistant does not start on a live batch of 30 or more mails (or on a backfill batch) whose estimated cost is above the owner's threshold until he chooses on the card in his chat (everything, only the last 2 or 7 days, or from now on: stored and searchable, never given to the assistant). Nothing changes for the connector. See [COST-GATE.md](COST-GATE.md). Old mail that needs no assistant belongs in the archive mode below.
 Idempotent on `entry_id` and on `internet_message_id` (also against mail imported earlier by hand or by forward). `folder` starting with `sent` marks the owner's own mail
 (it can close or update tasks). Mail is processed within minutes; only urgent items reach the owner at once, the rest is in the 07:30 morning digest.
 

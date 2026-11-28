@@ -142,6 +142,7 @@ Names are `mcp__mesimot__<name>`. The CLI column is the parity table: the test `
 | `filter_delete` | Delete a mail filter (goes to the recycle bin). | full | `filter delete` |
 | `filter_update` | Switch a mail filter on or off. | full | `filter enable`, `filter disable` |
 | `mail_archive` | The old Outlook mail archive: status, failed items, retry, or an estimate (emails, full_share). | full | `archive status`, `archive failed`, `archive retry`, `archive estimate` |
+| `bulk` | Request MASS work (style analysis, passports, facts, old files) or read its estimate. Above the owner's threshold he gets a card with the cost of each choice; the assistant never starts mass work any other way. | full | `bulk request`, `bulk estimate` |
 | `telegram_status` | Whether Telegram is configured and bound to the owner. | full | `telegram status` |
 | `push_status` | Web push: the subscribed devices. | full | `push status` |
 | `usage` | Assistant usage and API-equivalent cost (days, by kind or model). | full | `usage` |

@@ -36,7 +36,7 @@ Found by reading the code (`lib/runner.js`, `lib/importer.js`, `lib/ingest.js`, 
 | 18 | **Reconcile** | `runner.reconcileOnce` (daily, and after each finished non-live import) | timer, import end | 1 run; the prompt has at most 60 tasks, 40 mails, 30 chat messages, 20 files | bounded; one per finished import (each import is itself gated) |
 | 19 | **Web search, chat, task chat** | `runOnce('chat')`, `webOnce` | a message of the owner | one run | normal use, never gated |
 
-Not a gate target (no assistant call): the archive path (`lib/archive.js`), the code-only repair scripts (`scripts/backfill-*.js`), the housekeeping.
+Not a gate target (no assistant call): the archive path (`lib/archive.js`), the code-only repair scripts (the `backfill-*` files in `scripts/`), the housekeeping.
 
 ### How the reading was checked
 

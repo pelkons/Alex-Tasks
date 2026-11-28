@@ -53,6 +53,7 @@ Secrets live in `~/.config/mesimot/` (`env`, `db.key`, `outbox-sign.key`, `vapid
 | A run of the assistant | `lib/runner.js` (prompts, batching, jobs), `lib/agents/*`, `lib/context.js`, `lib/apply.js`, `lib/gate.js` | `docs/HOW-IT-WORKS.md` |
 | Tools of the assistant | `lib/mcp/tools.js`, `lib/mcp/mode.js`, `bin/mesimot-mcp` | `docs/MCP.md` |
 | Model per job, usage limits | `lib/agents/models.js`, `lib/usage.js` | `docs/HOW-IT-WORKS.md` |
+| The cost gate (the owner's choice before bulk work) | `lib/costgate.js`; the gates in `lib/runner.js` (`importTick`, `decideBase`, `reingestTick`, the backfills, `styleAnalyseOnce`) and `lib/importer.js` (`applyHold`) | `docs/COST-GATE.md` |
 | Instructions of the assistant | `agent/AGENTS.template.md`, `lib/agentdoc.js` | `docs/MCP.md` |
 | Outgoing mail | `lib/outbox.js`, `lib/writingstyle.js`; Alex Link `outbox_sender.py` | `docs/OUTBOX-CONNECTOR.md` |
 | Writing styles and learning | `lib/writingstyle.js`, `lib/styleanalysis.js` | `docs/WRITING-STYLES.md` |
