@@ -198,3 +198,22 @@ test('Telegram: only the owner chat can approve with the card button; a stale bu
   const big = outbox.create(a, { to: 'a@b.co', subject: 'ארוך', body: 'מילה '.repeat(1000) }); await tg.deliverPending();
   const bk = calls.filter((c) => c.method === 'sendMessage').pop().body.reply_markup.inline_keyboard.flat(); assert.ok(!bk.some((b) => /obok/.test(b.callback_data || '')), 'no approve button on a card that Telegram cannot show in full'); assert.ok(big.id);
 });
+
+test('the draft card is the whole answer: in a chat run the text before it is withdrawn and the text after it stays out of the chat; an owner edit outside a run is not tied to one', () => {
+  const L = lib(); enable(L);
+  const ask = L.chat.sendChat(L.owner, { text: 'תענה ליעל שהתוכניות אושרו' });
+  const runId = L.db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
+  L.db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(runId, ask.id);
+  const before = L.chat.sendChat(L.a, { text: 'מכין טיוטה...' }, { agent: true });
+  const d = draft(L);
+  const c = card(L, d.id);
+  assert.equal(c.run_id, runId, 'the card belongs to the run');
+  assert.ok(L.db.prepare('SELECT deleted_at FROM chat_messages WHERE id=?').get(before.id).deleted_at, 'the text before the card is withdrawn');
+  const after = L.chat.sendChat(L.a, { text: 'הכנתי טיוטה לאישור, צריך ללחוץ על שלח' }, { agent: true });
+  assert.equal(after.suppressed, true); assert.equal(after.id, null);
+  assert.match(L.db.prepare('SELECT summary_he FROM claude_runs WHERE id=?').get(runId).summary_he, /הכנתי טיוטה/, 'kept as the run summary');
+  assert.deepEqual(L.chat.listChat({ limit: 20 }).filter((m) => m.author === 'claude').map((m) => m.id), [c.id], 'the owner sees only the card');
+  L.db.prepare('UPDATE claude_runs SET finished_at=? WHERE id=?').run(new Date().toISOString(), runId);
+  const ed = L.outbox.update(L.owner, d.id, { body: 'שלום יעל,\nהתוכניות אושרו.\nדנה' });
+  assert.equal(card(L, ed.id).run_id, null, 'an owner edit is not tied to a run');
+});
