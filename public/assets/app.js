@@ -99,7 +99,7 @@ function app() {
       window.matchMedia('(min-width: 1024px)').addEventListener('change', () => { this.markSeen(); });
       this.$nextTick(() => this.watchFeed());
       document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.refresh(); this.scrollFeed(); } });
-      setInterval(() => { if (!document.hidden) this.refresh(); }, 30000);
+      setInterval(() => { if (!document.hidden) this.refresh(); }, 60000); // the lists also refresh at once when a run ends (pollNow)
       try { this.seenId = +localStorage.getItem('seenChatId') || 0; this.chatTaskMsgs = localStorage.getItem('chatScopedMsgs') === '1'; } catch (e) {}
       await this.loadBoot();
       // a fresh installation: after the login the owner lands in the setup wizard (a snooze of one day when they chose "later")
@@ -975,6 +975,8 @@ function app() {
     },
 
     // ---------- chat, status, search (stage 2)
+    // fast polling only while the owner waits for an answer (a chat or web run), not during background work (imports, backfills)
+    pollFast() { const st = this.status || {}; return !!(this.awaitingId || st.pending_chat > 0 || st.pending_web > 0 || (st.working && ['chat', 'web'].includes(st.trigger))); },
     busy() { return !!(this.status.working || this.status.pending_chat > 0 || this.status.pending_web > 0 || this.awaitingId); },
     // a web search (/s) is running or waiting to start
     searching() { return this.status.pending_web > 0 || (this.status.working && this.status.trigger === 'web'); },
@@ -992,7 +994,7 @@ function app() {
     async pollLoop() {
       const tick = async () => {
         try { if (!document.hidden) await this.pollNow(); } catch (e) { /* offline */ }
-        setTimeout(tick, this.busy() ? 2000 : 8000); // every request through the workers.dev mirror counts against its daily limit: quiet when nothing happens
+        setTimeout(tick, this.pollFast() ? 2000 : 8000); // every request through the workers.dev mirror counts against its daily limit: quiet when nothing happens
       };
       tick();
     },
