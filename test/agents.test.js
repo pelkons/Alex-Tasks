@@ -68,7 +68,10 @@ test('the provider is chosen by the database setting first, then the environment
 test('license hygiene: the adapters only invoke the official CLI; no credentials, tokens, API keys or vendor endpoints in our code', () => {
   const dir = path.join(__dirname, '..', 'lib', 'agents');
   for (const f of fs.readdirSync(dir)) {
-    const src = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\/.*$/gm, '');
+    let src = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\/.*$/gm, '');
+    // the ONE exception: the owner's own long-lived token, made by him with the official `claude setup-token` (the vendor's way for unattended jobs), is handed to the
+    // official CLI in its documented variable CLAUDE_CODE_OAUTH_TOKEN. Only util.js may name it; nothing else about credentials is allowed anywhere.
+    if (f === 'util.js') src = src.replace(/CLAUDE_CODE_OAUTH_TOKEN/g, '');
     assert.ok(!/API_KEY|ANTHROPIC_|OPENAI_|api\.anthropic|api\.openai|googleapis|oauth|\.credentials|\.claude\/|\.codex\/|\.gemini\/oauth/i.test(src), `${f} touches credentials or vendor endpoints`);
   }
 });
@@ -95,4 +98,24 @@ test('the adapters pass effort and fallback model to their CLIs', () => {
   assert.ok(cc.join(' ').includes('--model haiku --effort low --fallback-model sonnet'));
   const cx = require('../lib/agents/codex').buildArgs({ prompt: 'x', workdir: '/w', model: 'gpt-5', effort: 'low' }, '/tmp/l');
   assert.ok(cx.join(' ').includes('model_reasoning_effort="low"'));
+});
+
+test('the long-lived Claude token: read from its file (mode 600 file, sk-ant- format), an explicit CLAUDE_CODE_OAUTH_TOKEN wins, garbage is ignored', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const util = require('../lib/agents/util');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-tok-')); const f = path.join(d, 'claude-token');
+  const saved = { file: process.env.MESIMOT_CLAUDE_TOKEN_FILE, tok: process.env.CLAUDE_CODE_OAUTH_TOKEN };
+  try {
+    process.env.MESIMOT_CLAUDE_TOKEN_FILE = f; delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    assert.deepEqual(util.claudeTokenEnv(), {}, 'no file: nothing');
+    fs.writeFileSync(f, 'sk-ant-oat01-' + 'x'.repeat(80) + '\n', { mode: 0o600 });
+    assert.equal(util.claudeTokenEnv().CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-' + 'x'.repeat(80));
+    assert.deepEqual(util.claudeTokenEnv({ CLAUDE_CODE_OAUTH_TOKEN: 'already' }), {}, 'an explicit token wins');
+    fs.writeFileSync(f, 'not a token');
+    assert.deepEqual(util.claudeTokenEnv(), {}, 'garbage is ignored');
+  } finally {
+    if (saved.file === undefined) delete process.env.MESIMOT_CLAUDE_TOKEN_FILE; else process.env.MESIMOT_CLAUDE_TOKEN_FILE = saved.file;
+    if (saved.tok !== undefined) process.env.CLAUDE_CODE_OAUTH_TOKEN = saved.tok;
+    fs.rmSync(d, { recursive: true, force: true });
+  }
 });

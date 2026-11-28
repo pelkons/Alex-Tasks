@@ -9,6 +9,8 @@ case "$a" in
   gemini)      bin=gemini; cmd=(gemini -p "Reply with the single word OK");;
   *) echo "usage: $0 claude-code|codex|gemini"; exit 2;;
 esac
+# the long-lived Claude token (claude setup-token) is what the assistant uses when it exists: check that one
+tf="${MESIMOT_CLAUDE_TOKEN_FILE:-$HOME/.config/mesimot/claude-token}"; [ "$a" = claude-code ] && [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -s "$tf" ] && export CLAUDE_CODE_OAUTH_TOKEN="$(tr -d '[:space:]' < "$tf")" && echo "$a: using the long-lived token in $tf"
 command -v "$bin" >/dev/null || { echo "$a: '$bin' is not installed. Install it from the vendor's official instructions, then run it once to log in."; exit 1; }
 echo "$a: running one tiny headless call with your own login..."
 out="$(timeout 120 "${cmd[@]}" 2>&1)" && echo "$out" | grep -qi "ok" && { echo "$a: installed and logged in"; exit 0; }

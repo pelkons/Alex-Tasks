@@ -135,6 +135,16 @@ deploy/check-agent.sh claude-code     # or codex, gemini
 
 It makes one tiny call with your own login and prints `installed and logged in`, or the reason it failed.
 
+**Claude Code: a login that lasts a year (recommended).** The interactive login of Claude Code expires after about a month, and then the assistant stops. Claude Code has an official long-lived token for unattended jobs, which uses your subscription the same way:
+
+```bash
+claude setup-token        # opens a sign-in link; paste the code back; it prints a token that starts with sk-ant-
+install -m 600 /dev/null ~/.config/mesimot/claude-token && nano ~/.config/mesimot/claude-token   # paste the token, save
+deploy/check-agent.sh claude-code     # says "using the long-lived token" and "installed and logged in"
+```
+
+When the file exists, every assistant run passes the token to Claude Code (`CLAUDE_CODE_OAUTH_TOKEN`). Settings, "מצב המערכת", shows how long it stays valid and turns yellow in its last month. Make a new one the same way.
+
 **Where the program must be.** The services find the agent in `/usr/local/bin`, `/usr/bin`, or `~/.npm-global/bin`. If you installed Node with a version manager (nvm and similar), the services may not see the agent. Either install with `npm config set prefix ~/.npm-global` first, or put the full path in `~/.config/mesimot/env`:
 
 ```
