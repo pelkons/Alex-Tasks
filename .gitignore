@@ -24,7 +24,7 @@ cert.pem
 config/*.json
 !config/*.example.json
 # local-only tooling and your own list of private values for the publish check (never committed)
-.local/
+.local
 config/release-patterns.txt
 config/cloudflared.yml
 agent/memory/*.md
