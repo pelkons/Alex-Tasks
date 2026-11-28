@@ -619,7 +619,8 @@ function app() {
       });
     },
     // ENTITY-SCOPED chat (project / person / protocol / calendar day): the same thread component as the task chat; the ref is e.g. 'project:5'
-    scMsgs(ref) { return (this.chatMsgs || []).filter((m) => m && m.scope === 'entity' && m.scope_ref === ref); },
+    // a project's chat also shows the conversations inside its tasks (each with its task); other entities show only their own thread
+    scMsgs(ref) { const pm = /^project:(\d+)$/.exec(String(ref || '')); return (this.chatMsgs || []).filter((m) => m && ((m.scope === 'entity' && m.scope_ref === ref) || (pm && m.scope === 'task' && m.task_project_id === +pm[1]))); },
     scScroll() { this.$nextTick(() => document.querySelectorAll('.sc-feed').forEach((f) => { f.scrollTop = f.scrollHeight; })); },
     async scLoad(ref) {
       if (!ref || /(null|undefined|NaN)$/.test(String(ref))) return;

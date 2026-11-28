@@ -992,6 +992,7 @@
     <template x-for="{m, day, key} in convItems(scMsgs('project:'+pp.project.id), 'project:'+pp.project.id)" :key="key">
       <div class="tc-item" :class="m.author"><div class="day-sep" x-show="day"><span x-text="day"></span></div>
       <div class="bubble tc-b" :class="m.author">
+        <a class="tchip-top" x-show="m.scope==='task' && m.task_title" href="#" @click.prevent="openTask(m.task_id)" x-text="'📌 #'+m.task_id+' '+(m.task_title||'')" title="השיחה הזאת נכתבה בתוך המשימה"></a>
         <div class="b-head"><span class="actor" :class="{claude: m.author==='claude'}" x-text="m.author==='claude' ? assistantName() : ownerName()"></span><span class="b-time" x-text="hm(m.created_at)" :title="fmtDateTime(m.created_at)"></span></div>
         <div class="b-text" x-show="!m.confirm" x-html="chatHtml(m.text, m.refs)"></div>
         <div class="cf-card" x-show="m.confirm" x-cloak>

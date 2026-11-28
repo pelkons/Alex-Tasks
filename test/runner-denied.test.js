@@ -111,3 +111,20 @@ test('one final answer: during a run the owner does not see the assistant\'s tex
   assert.ok(!db.prepare('SELECT edited_at FROM chat_messages WHERE id=?').get(fin.id).edited_at, 'no "edited" mark: the owner never saw the first wording');
   assert.ok(chat.chatChanges({ since }).changed.some((m) => m.id === fin.id), 'an open page learns about the released answer');
 });
+
+test('a project\'s chat includes the conversations inside its tasks; another project\'s chat and the person chats do not', () => {
+  process.env.MESIMOT_SEMANTIC = '0';
+  const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createChat } = require('../lib/chat');
+  const db = open(':memory:'); const store = createStore(db); const chat = createChat(db, store, createKnowledge(db, store));
+  const owner = store.ownerId();
+  const p1 = store.createProject(owner, { name: 'פרויקט אחד' }), p2 = store.createProject(owner, { name: 'פרויקט שניים' });
+  const t1 = store.createTask(owner, { title: 'משימה בפרויקט אחד', project: p1.id }), t2 = store.createTask(owner, { title: 'משימה בפרויקט שניים', project: p2.id });
+  chat.sendChat(owner, { text: 'על הפרויקט', entity_scope: `project:${p1.id}` });
+  const inTask = chat.sendChat(owner, { text: 'בתוך המשימה', task_scope: t1.id });
+  chat.sendChat(owner, { text: 'משימה אחרת', task_scope: t2.id });
+  const th = chat.scopeThread(`project:${p1.id}`);
+  assert.deepEqual(th.map((m) => m.text), ['על הפרויקט', 'בתוך המשימה']);
+  assert.equal(th[1].task_project_id, p1.id); assert.equal(th[1].task_title, 'משימה בפרויקט אחד');
+  assert.equal(chat.taskThread(t1.id).length, 1, 'the task chat itself keeps only its own messages');
+  assert.ok(!chat.listChat({ limit: 20, main: 1 }).some((m) => m.id === inTask.id), 'the main chat stays general');
+});
