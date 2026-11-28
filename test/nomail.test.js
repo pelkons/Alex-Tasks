@@ -37,3 +37,15 @@ test('a watchdog alert that Telegram cannot carry goes to the owner chat on the 
   await wd.tell('⚠️ בדיקה');
   assert.match(db.prepare("SELECT text FROM chat_messages ORDER BY id DESC LIMIT 1").get().text, /בדיקה/);
 });
+
+test('rows of the retired mailbox checks are removed from the health card and the watchdog state', async () => {
+  const db = open(':memory:'); const store = createStore(db);
+  for (const id of ['mail:login', 'mail:poll', 'svc:proton-bridge']) db.prepare("INSERT INTO health (check_id, label, status, message, at, since, critical) VALUES (?, 'x', 'red', 'old', ?, ?, 0)").run(id, new Date().toISOString(), new Date().toISOString());
+  db.prepare("INSERT INTO watchdog_state (service, failing_since, restarts, detail) VALUES ('proton-bridge', ?, 1, 'x')").run(new Date().toISOString());
+  const h = require('../lib/health').createHealth(db, store, { localUrl: 'http://x', password: 'pw', apiToken: 't', chrome: 'x', fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }), tell: async () => {}, smoke: async () => ({ ok: true, problems: [], facts: {} }), systemctl: () => ({ code: 0, stdout: 'active' }) });
+  await h.run();
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM health WHERE check_id LIKE 'mail:%' OR check_id='svc:proton-bridge'").get().c, 0);
+  const wd = createWatchdog(db, store, { systemctl: () => ({ code: 0, stdout: 'active' }), fetch: async () => ({ status: 200 }), localUrl: 'http://x', publicUrl: '', token: '', push: null });
+  await wd.run();
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM watchdog_state WHERE service='proton-bridge'").get().c, 0);
+});
