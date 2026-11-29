@@ -844,7 +844,8 @@
                         <template x-if="s.value">
                           <span class="kv-meta">
                             <span x-text="fmtDate(s.as_of)"></span>
-                            <a class="src" :class="'s-'+(s.by_owner ? 'owner' : s.source.type)" :href="s.by_owner ? null : (s.source.link || null)" :title="s.by_owner ? 'עודכן על ידי '+ownerName() : s.source.label" :aria-label="s.by_owner ? 'עודכן על ידי '+ownerName() : 'מקור: '+s.source.label" @click="srcClick($event, s.by_owner ? null : s.source)" x-html="srcIcon(s.by_owner ? 'owner' : s.source.type)"></a>
+                            <a class="src-link" x-show="!s.by_owner && s.source.link" :href="s.source.link || null" @click="srcClick($event, s.source)" :title="s.source.label" data-test="status-src" x-text="'מקור: '+s.source.label"></a>
+                            <a class="src" x-show="s.by_owner || !s.source.link" :class="'s-'+(s.by_owner ? 'owner' : s.source.type)" :href="s.by_owner ? null : (s.source.link || null)" :title="s.by_owner ? 'עודכן על ידי '+ownerName() : s.source.label" :aria-label="s.by_owner ? 'עודכן על ידי '+ownerName() : 'מקור: '+s.source.label" @click="srcClick($event, s.by_owner ? null : s.source)" x-html="srcIcon(s.by_owner ? 'owner' : s.source.type)"></a>
                           </span>
                         </template>
                       </div>

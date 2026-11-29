@@ -1838,3 +1838,8 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
 
 /* the recording language next to the mic (only when Russian or English is turned on in Settings) */
 .mic-lang { flex: none; min-width: 34px; height: 30px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: .78rem; font-weight: 700; cursor: pointer; }
+
+/* where a project status comes from: a readable link (the mail's sender and subject, the file, the protocol) instead of a tiny icon */
+.src-link { color: var(--primary); text-decoration: none; font-size: .8rem; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+.src-link:hover { text-decoration: underline; }
+.kv-meta { min-width: 0; max-width: 100%; }
