@@ -107,6 +107,7 @@ const USAGE = `mesimot <command>
   confirm task-delete <id> | project-delete <project> --tasks move:<project>|unassign|delete | person-delete <id> | protocol-delete <id>   (asks the owner with two buttons; his "yes" moves it to the recycle bin)
   trash list [--kind task|project|person|protocol|calendar|chat|filter] | restore <trash id> | delete <trash id> | empty   (recycle bin; delete and empty are PERMANENT: they ask the owner like confirm)
   filter list|add|preview|delete|enable|disable   (owner mail filters: --sender/--domain/--text/--regex --action skip|fyi|relevant [--project P])
+  priority-rule list|add|preview|update|delete   (the owner's rules for how important a task made from a mail is: --action set_high|set_medium|set_low|raise|lower plus conditions --sender bosses|team|external|ADDR|DOMAIN|PERSON --place to|cc|only|none --addressed name|question --contains "w1,w2" --project P --thread unanswered|answered --attachment yes|no; only when the owner asks; he locks a level by setting it himself, never change a locked one)
   ask "<question>" [--project P]   (Q&A retrieval: synonyms + keyword + semantic, with file/page)
   search "<query>" [--archive 1 (closed tasks too)] [--mail_archive 0|only (old Outlook mail: excluded / only; default included)] [--project --person --kind --from --to --limit --mode keyword|semantic|hybrid]
   archive status | failed | retry | estimate   (the Outlook mail archive: queue, text-only counts, disk, speed)
@@ -421,6 +422,24 @@ async function main() {
       if (sub === 'delete') { if (!arg) fail('missing filter id'); return out(await api('DELETE', `/api/filters/${arg}`)); }
       if (sub === 'disable' || sub === 'enable') { if (!arg) fail('missing filter id'); return out(await api('PATCH', `/api/filters/${arg}`, { enabled: sub === 'enable' })); }
       break;
+    case 'priority-rule': { // the owner's rules for the importance of a task made from a mail (add or change one ONLY when he asked; the owner sees it in Settings)
+      const flat = pick(opt, ['name', 'action', 'sender', 'place', 'addressed', 'contains', 'field', 'project', 'thread', 'attachment']);
+      if (opt.conditions) { try { flat.conditions = JSON.parse(opt.conditions); } catch { fail('--conditions must be a JSON array'); } }
+      if (sub === 'list') return out(await api('GET', '/api/priority-rules'));
+      if (sub === 'preview') return out(await api('POST', '/api/priority-rules/preview', flat));
+      if (sub === 'add') {
+        if (!flat.action) fail('usage: priority-rule add --action set_high|set_medium|set_low|raise|lower [--name "..."] and at least one condition: --sender bosses|team|external|<address>|<domain>|<person> --place to|cc|only|none --addressed name|question --contains "word,phrase" [--field subject|body] --project P --thread unanswered|answered --attachment yes|no   (or --conditions JSON). Prints the rule and how many open tasks and mails of the last 30 days it matches.');
+        return out(await api('POST', '/api/priority-rules', flat));
+      }
+      if (sub === 'update') {
+        if (!arg) fail('usage: priority-rule update <id> [--enabled true|false] [--move up|down | --position N] [--name ..] [--action ..] [conditions as in add: they REPLACE the old ones]');
+        const b = { ...flat, ...(opt.move ? { move: opt.move } : {}), ...(opt.position ? { position: +opt.position } : {}) };
+        if (opt.enabled !== undefined) b.enabled = !['false', '0', 'no', 'off'].includes(String(opt.enabled));
+        return out(await api('PATCH', `/api/priority-rules/${arg}`, b));
+      }
+      if (sub === 'delete') { if (!arg) fail('missing rule id'); return out(await api('DELETE', `/api/priority-rules/${arg}`)); }
+      break;
+    }
     case 'person':
       if (sub === 'list') return out(await api('GET', '/api/people'));
       if (sub === 'find') { const needle = pos.slice(2).join(' ').toLowerCase(); if (!needle) fail('usage: person find "<name, email or company>"'); const all = await api('GET', '/api/people'); return out(all.filter((x) => [x.name_he, x.name_en, x.company, x.role_text, ...(x.emails || [])].filter(Boolean).join(' ').toLowerCase().includes(needle)).slice(0, 15).map((x) => ({ id: x.id, name_he: x.name_he, name_en: x.name_en, role: x.role, company: x.company, role_text: x.role_text, emails: x.emails, status: x.status }))); }

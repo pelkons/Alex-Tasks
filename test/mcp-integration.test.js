@@ -173,6 +173,13 @@ test('the real MCP server against the real API: every tool is called for real', 
     await ok('filter_preview', { domain: 'spam.example' });
     await ok('filter_update', { id: rule.rule.id, enabled: false });
     await ok('filter_delete', { id: rule.rule.id });
+    const prule = (await ok('priority_rule_add', { sender: 'bosses', place: 'to', action: 'raise' })).json;
+    assert.ok(prule.id && prule.preview.open_tasks && prule.preview.mails, 'adding a rule says what it matches');
+    assert.equal((await ok('priority_rule_list', {})).json.rules.length, 1);
+    await ok('priority_rule_preview', { contains: 'חשבון', action: 'lower' });
+    await ok('priority_rule_update', { id: prule.id, enabled: false });
+    await refused('priority_rule_add', { action: 'raise', sender: 'No Such Person' }, /The server refused \(HTTP 400\)/);
+    await ok('priority_rule_delete', { id: prule.id });
     await ok('mail_archive', { action: 'status' });
     await ok('mail_archive', { action: 'estimate', emails: 100 });
     await ok('telegram_status', {});

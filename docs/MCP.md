@@ -141,6 +141,11 @@ Names are `mcp__mesimot__<name>`. The CLI column is the parity table: the test `
 | `filter_preview` | How many mails of the last 30 days a filter would match, without adding it. | full | `filter preview` |
 | `filter_delete` | Delete a mail filter (goes to the recycle bin). | full | `filter delete` |
 | `filter_update` | Switch a mail filter on or off. | full | `filter enable`, `filter disable` |
+| `priority_rule_list` | The owner's priority rules (ordered), the starter suggestions and the level names. | full | `priority-rule list` |
+| `priority_rule_add` | Add a priority rule ONLY when the owner asked for one (action plus at least one condition; all conditions must match). Returns the rule and how many open tasks and last-30-day mails it matches: tell him. | full | `priority-rule add` |
+| `priority_rule_update` | Change a priority rule on the owner's request: enable or disable it, rename it, change its action, REPLACE its conditions, or move it in the order. | full | `priority-rule update` |
+| `priority_rule_delete` | Delete a priority rule on the owner's request (goes to the recycle bin). | full | `priority-rule delete` |
+| `priority_rule_preview` | How many open tasks and mails of the last 30 days a priority rule would match, without adding it. | full | `priority-rule preview` |
 | `mail_archive` | The old Outlook mail archive: status, failed items, retry, or an estimate (emails, full_share). | full | `archive status`, `archive failed`, `archive retry`, `archive estimate` |
 | `bulk` | Request MASS work (style analysis, passports, facts, old files) or read its estimate. Above the owner's threshold he gets a card with the cost of each choice; the assistant never starts mass work any other way. | full | `bulk request`, `bulk estimate` |
 | `telegram_status` | Whether Telegram is configured and bound to the owner. | full | `telegram status` |

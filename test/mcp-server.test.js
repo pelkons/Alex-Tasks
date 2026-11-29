@@ -43,7 +43,8 @@ test('tools/list: the profile decides the tools; status and priority show the cu
 
 test('the tool list stays small: it is sent on every run', async () => {
   const list = JSON.stringify((await server(BOOT).handle(rpc(1, 'tools/list'))).result.tools);
-  assert.ok(list.length < 30000, `the full list is ${list.length} characters`);
+  assert.ok(list.length < 34000, // 30000 before the five priority_rule tools (about 3.7k characters)
+     `the full list is ${list.length} characters`);
 });
 
 test('a status that is not in the lookups is refused before the call, with the names', async () => {
