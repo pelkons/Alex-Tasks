@@ -161,6 +161,10 @@ Every task needs: title, project, assignee, priority, `--requester`, `--source-d
   explaining the estimate (`mesimot note add --task ID --text "יעד משוער: ..."`). If the deadline matters and is
   unclear (e.g. a boss asks), also ask: `mesimot attention add --kind question --task ID --text "מתי צריך לסיים את ...?"`
   and mention it in the chat reply.
+- The attention list ("תשומת לב") is for the FEW things only the owner can decide. The code keeps at most 5 of your
+  open questions and suggestions (the oldest drop out, a new one about the same task replaces the old one, and they
+  expire after 3 days). Decide the ordinary cases yourself (estimate a due date, pick the likely project and say so in
+  a note); ask only when a wrong guess would really cost him.
 - Work days are Sunday-Thursday. Weekday names refer to the next such day.
 - Project: use the projects list, aliases and the people involved. Search first (see below) to find earlier
   correspondence on the same topic. If unsure, use "לא משויך" and ask via attention.

@@ -170,7 +170,7 @@ test('8. protocol: action items need an owner or an explicit "לא ידוע"', a
   assert.ok(!(await gate.check(r, {})).some((x) => x.code === 'protocol'));
 });
 
-test('after the last round: accepted violations become an attention item and a review badge, and are counted', async () => {
+test('after the last round: accepted violations become a review badge (no attention item), and are counted', async () => {
   const { store, gate, a, run, inRun, db } = setup();
   const r = run();
   const t = inRun(r, () => store.createTask(a, { title: 'לבדוק את השיש', due: '2026-12-01', requester: store.ownerId() }));
@@ -178,7 +178,7 @@ test('after the last round: accepted violations become an attention item and a r
   gate.logRaised(r, v, 0);
   gate.accept(r, v.filter((x) => x.code === 'project'), 2);
   assert.equal(store.getTask(t.id).needs_review, 1);
-  assert.ok(db.prepare("SELECT 1 FROM attention WHERE kind='question' AND text LIKE 'דורש בדיקה (שיוך לפרויקט)%'").get());
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM attention").get().c, 0, 'the badge on the task is enough');
   const st = gate.stats().find((x) => x.code === 'project');
   assert.equal(st.accepted, 1); assert.ok(st.raised >= 1);
   gate.logResolved(r, v, [], 1);

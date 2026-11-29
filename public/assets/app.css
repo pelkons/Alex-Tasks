@@ -1865,3 +1865,4 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .ptag { display: inline-block; vertical-align: 2px; font-size: .7rem; font-weight: 700; line-height: 1.5; padding: 0 7px; border-radius: 6px; margin-inline-end: 6px; white-space: nowrap; }
 .ptag.hi { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .ptag.lo { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); font-weight: 600; }
+.attn-btns { display: inline-flex; gap: 6px; flex: none; }

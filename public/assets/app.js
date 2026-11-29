@@ -306,7 +306,7 @@ function app() {
       return dt.toISOString().slice(0, 10);
     },
     isLate(t) { return !!(t && t.due_date && !t.status_closed && t.due_date < todayISO()); },
-    kindLabel(k) { return { reminder: 'תזכורת', question: 'שאלה', suggestion: 'הצעה' }[k] || ''; },
+    kindLabel(k) { return { reminder: 'תזכורת', question: 'שאלה של אלכס', suggestion: 'הצעה של אלכס' }[k] || ''; },
     roleLabel(r) { return { owner: 'בעלים', pm: 'מנהל פרויקט', assistant: 'עוזר', contact: 'איש קשר' }[r] || ''; },
     personLabel(p) { return p.role === 'assistant' ? 'אלכס · עוזר' : p.name_he; },
     partName(x) { const p = x.person_id && this.boot.people.find((q) => q.id === x.person_id); return p ? p.name_he : (x.name || x.email); },
@@ -668,6 +668,12 @@ function app() {
         this.toast('ההערה נוספה');
         await this.loadDetail(true);
       } catch (e) { this.fail(e); }
+    },
+    // a question is answered in the chat: the assistant is told that the next chat message is the answer
+    async answerAttention(a) {
+      await this.setAttention(a, 'accepted');
+      this.chatText = 'לגבי "' + String(a.text || '').replace(/\s+/g, ' ').slice(0, 90) + '": ';
+      this.openChat(true);
     },
     async setAttention(a, status) {
       try { await this.api('PATCH', '/api/attention/' + a.id, { status }); await this.loadAttention(); } catch (e) { this.fail(e); }
