@@ -31,7 +31,7 @@ section="$(awk -v v="$ver" 'BEGIN{p=0} /^## /{ if(p) exit; if ($0 ~ "^## +v?" v 
 git tag -a "$tag" -m "Release $ver" -m "$section"
 echo "Created $tag at $(git rev-parse --short HEAD)."
 if [ "$push" = 0 ]; then echo "Publish with:  git push origin main $tag"; exit 0; fi
-git push origin main "$tag"
+git push origin main && git push origin "$tag"   # main first: the pre-push guard accepts a tag only when its commit is already on the published main
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   assets=(); tmp="$(mktemp -d)"
   av="$(sed -n 's/^\xEF\xBB\xBF\?VERSION = "\(.*\)"/\1/p' connector/windows/src/alexconn/version.py | head -1)"
