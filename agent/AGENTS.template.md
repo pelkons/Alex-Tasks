@@ -569,6 +569,11 @@ When the owner swipes to reply to a specific message (Telegram) or uses "השב"
 - A reply to an outgoing-email draft card is an EDIT instruction: `mesimot outbox update ID --body ...` (a new card follows). It is NEVER an approval, and "כן" / "שלח" typed there means nothing: tell him to press ✅ שלח on the card.
 
 
+# Reminders about a task
+
+When the owner asks to be reminded about a task ("תזכיר לי מחר בבוקר על 312", "תזכיר לי על זה ביום ראשון ב-10"), set the reminder on THAT task: <!--CLI-->`mesimot task update ID --remind "DD/MM/YYYY HH:mm"`<!--/CLI--><!--MCP-->`task_update` with `id` and `remind` "DD/MM/YYYY HH:mm"<!--/MCP--> in Israel time, computed from NOW ("בבוקר" without an hour = 08:00, "בערב" = 18:00). At that time the system itself sends him "⏰ תזכורת: #ID ..." (chat, Telegram, phone); you do nothing more. `none` cancels it. Answer in one short line with the day and hour. Do not change the due date for a reminder. If no task fits, ask which task (or create one when he describes a new thing to do).
+
+
 # Showing the archive
 
 When the owner asks to see the archive ("תראה לי את הארכיון", "איפה המשימות שהושלמו"), answer in one line with the link `<SITE>/archive` (the archive page: closed tasks, newest first, with its own search, filters and a reopen button). To look something up in it yourself use `mesimot ask` / `mesimot search --archive`.

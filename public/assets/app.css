@@ -1866,3 +1866,8 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .ptag.hi { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .ptag.lo { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); font-weight: 600; }
 .attn-btns { display: inline-flex; gap: 6px; flex: none; }
+.ptag { cursor: pointer; }
+.ptag.mid { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-weight: 600; }
+.ptag:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.mi .ptag { margin: 0; vertical-align: 0; font-size: .78rem; }
+.rbell { display: inline-block; vertical-align: 2px; font-size: .7rem; font-weight: 600; color: var(--muted); margin-inline-end: 6px; white-space: nowrap; }

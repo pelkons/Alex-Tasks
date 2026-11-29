@@ -163,7 +163,7 @@
           <button class="check" @click="toggleDone(t, $event)" aria-label="סימון כהושלמה"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.8" pathLength="1"/></svg></i></button>
           <button class="body" @click="!t._bad && openTask(t.id)">
             <span class="plabel" :class="{unassigned: t.project_default}" :style="'--pcol:'+pc(t)"><i></i><span x-text="t.pending_project ? 'ממתין לאישור פרויקט' : t.project" :title="t.pending_project ? 'פרויקט מוצע: '+t.pending_project : ''"></span></span>
-            <span class="title"><span class="ptag hi" x-show="t.priority_sort===1" data-test="row-prio">דחוף</span><span class="ptag lo" x-show="t.priority_sort===3" data-test="row-prio">נמוך</span><span class="plock" x-show="t.priority_locked" title="החשיבות נקבעה על ידך" aria-label="החשיבות נקבעה על ידך" data-test="row-lock"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span x-text="t.title"></span></span>
+            <span class="title"><span class="ptag" :class="{hi: t.priority_sort===1, mid: t.priority_sort===2, lo: t.priority_sort>=3}" role="button" tabindex="0" @click.stop="openRowPrio(t, $event)" @keydown.enter.stop.prevent="openRowPrio(t, $event)" :title="'חשיבות: '+t.priority+' (לחיצה לשינוי)'" data-test="row-prio" x-text="t.priority"></span><span class="rbell" x-show="t.remind_at" :title="'תזכורת: '+remindLabel(t.remind_at)" data-test="row-bell" x-text="'⏰ '+remindLabel(t.remind_at)"></span><span class="plock" x-show="t.priority_locked" title="החשיבות נקבעה על ידך" aria-label="החשיבות נקבעה על ידך" data-test="row-lock"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span x-text="t.title"></span></span>
             <span class="from" x-show="t.requester" x-text="'מאת '+t.requester"></span><span class="review-badge" x-show="t.needs_review" title="הבקרה האוטומטית מצאה פרט שדורש בדיקה">דורש בדיקה</span>
             <span class="dates">
               <span class="dt dt-recv"><span class="k">התקבל</span> <b x-text="fmtReceived(t)"></b></span>
@@ -225,7 +225,9 @@
           <span class="sep">·</span>
           <button class="mi" @click="openPicker('status', $event)" title="סטטוס"><span class="sdot" :style="'--c:'+detail.status_color"><i></i><span x-text="detail.status"></span></span></button>
           <span class="sep">·</span>
-          <button class="mi" @click="openPicker('priority', $event)" title="דחיפות"><span :class="{late: detail.priority_sort===1}" x-text="detail.priority"></span></button>
+          <button class="mi" @click="openPicker('priority', $event)" title="חשיבות (לחיצה לשינוי)" data-test="card-prio"><span class="ptag" :class="{hi: detail.priority_sort===1, mid: detail.priority_sort===2, lo: detail.priority_sort>=3}" x-text="'חשיבות: '+detail.priority"></span></button>
+          <span class="sep">·</span>
+          <button class="mi" @click="openPicker('remind', $event)" title="תזכורת על המשימה" data-test="card-remind"><span :class="{dim: !detail.remind_at}" x-text="detail.remind_at ? '⏰ תזכורת '+remindLabel(detail.remind_at) : '⏰ תזכורת'"></span></button>
         </div>
         <div class="prio-why" x-show="detail.priority_info && detail.priority_info.line" data-test="prio-why" x-data="{open: false}">
           <div class="pw-top">
@@ -2146,6 +2148,18 @@
 <div class="picker-bg" x-show="picker" x-transition.opacity @click.self="closePicker()" @keydown.escape.window="closePicker()">
   <div class="picker" role="dialog" aria-modal="true" :style="pickerStyle()">
     <div class="pk-head"><b x-text="picker ? picker.title : ''"></b><button class="icon-btn" @click="closePicker()" aria-label="סגירה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <template x-if="picker && picker.type==='remind'">
+      <div class="pk-date" data-test="remind-picker">
+        <div class="pk-chips">
+          <template x-for="o in remindPresets()" :key="o.label"><button class="chip" @click="pickRemind(o.at)" x-text="o.label"></button></template>
+          <button class="chip" x-show="detail && detail.remind_at" @click="pickRemind(null)">ביטול התזכורת</button>
+        </div>
+        <input type="date" class="pk-input" x-model="picker.date" aria-label="תאריך">
+        <input type="time" class="pk-input" x-model="picker.time" aria-label="שעה">
+        <button class="btn primary" @click="pickRemind(picker.date+' '+(picker.time||'08:00'))" :disabled="!picker.date">אישור</button>
+        <p class="muted sm" style="margin:6px 0 0">בזמן הזה תגיע הודעה בצ׳אט, בטלגרם ובטלפון.</p>
+      </div>
+    </template>
     <template x-if="picker && (picker.type==='due' || picker.type==='received')">
       <div class="pk-date">
         <div class="pk-chips" x-show="picker.type==='due'">

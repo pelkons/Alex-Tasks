@@ -258,7 +258,7 @@ async function main() {
       if (sub === 'add') return out(await api('POST', '/api/tasks', pick(opt, ['title', 'project', 'assignee', 'requester', 'status', 'priority', 'due', 'source-date', 'due-source', 'email', 'desc', 'parent', 'unassigned-reason'])));
       if (sub === 'update') {
         if (!arg) fail('missing task id');
-        const body = pick(opt, ['title', 'project', 'assignee', 'requester', 'status', 'priority', 'due', 'source-date', 'due-source', 'desc', 'parent', 'email', 'relation']);
+        const body = pick(opt, ['title', 'project', 'assignee', 'requester', 'status', 'priority', 'due', 'source-date', 'due-source', 'desc', 'parent', 'email', 'relation', 'remind']);
         for (const k of ['assignee', 'requester', 'due', 'source-date', 'parent']) if (k in body) body[k] = nullable(body[k]);
         return out(await api('PATCH', `/api/tasks/${arg}`, body));
       }

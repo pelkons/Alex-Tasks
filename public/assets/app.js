@@ -1441,10 +1441,11 @@ function app() {
       await this.save(field, val, null);
     },
     openPicker(type, ev) {
-      const titles = { status: 'סטטוס', priority: 'דחיפות', project: 'פרויקט', assignee: 'אחראי', requester: 'מאת', due: 'תאריך יעד', received: 'תאריך קבלה' };
+      const titles = { status: 'סטטוס', priority: 'חשיבות', project: 'פרויקט', assignee: 'אחראי', requester: 'מאת', due: 'תאריך יעד', received: 'תאריך קבלה', remind: 'תזכורת על המשימה' };
       const r = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
       const p = { type, title: titles[type], rect: r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null, date: '', time: '' };
       if (type === 'due') p.date = this.detail.due_date || '';
+      if (type === 'remind' && this.detail.remind_at) { const q = jerusalemParts(new Date(this.detail.remind_at)); p.date = `${q.year}-${q.month}-${q.day}`; p.time = `${q.hour}:${q.minute}`; }
       if (type === 'received') {
         const iso = this.detail.source_date || this.detail.created_at;
         if (iso && iso.length === 10) p.date = iso; else if (iso) { const q = jerusalemParts(new Date(iso)); p.date = `${q.year}-${q.month}-${q.day}`; p.time = `${q.hour}:${q.minute}`; }
@@ -1463,16 +1464,46 @@ function app() {
     pickerOptions() {
       const t = this.picker && this.picker.type, d = this.detail;
       if (t === 'status') return this.boot.statuses.map((s) => ({ key: s.id, value: s.id, label: s.name_he, color: s.color, on: s.id === d.status_id }));
-      if (t === 'priority') return this.boot.priorities.map((s) => ({ key: s.id, value: s.id, label: s.name_he, color: s.color, on: s.id === d.priority_id }));
+      if (t === 'priority') return this.boot.priorities.map((s) => ({ key: s.id, value: s.id, label: s.name_he, color: s.color, on: s.id === (this.picker.task || d).priority_id }));
       if (t === 'project') return this.boot.projects.map((s) => ({ key: s.id, value: s.id, label: s.name_he, color: s.is_default ? '#9aa5b8' : s.color, on: s.id === d.project_id }));
       if (t === 'assignee') return [{ key: 'none', value: '', label: 'ללא אחראי', on: !d.assignee_id }, ...this.assignees().map((s) => ({ key: s.id, value: s.id, label: this.personLabel(s), on: s.id === d.assignee_id }))];
       if (t === 'requester') return [{ key: 'none', value: '', label: 'ללא שולח', on: !d.requester_id }, ...this.boot.people.filter((s) => s.role !== 'assistant').map((s) => ({ key: s.id, value: s.id, label: s.name_he, sub: s.emails[0] || '', on: s.id === d.requester_id }))];
       return [];
     },
     async pickValue(v) {
-      const t = this.picker.type;
+      const t = this.picker.type, row = this.picker.task;
       this.picker = null;
+      if (row) { // changed from the task list: no need to open the task
+        try { await this.api('PATCH', '/api/tasks/' + row.id, { [t]: +v }); this.toast('נשמר'); await this.loadLists(); if (this.detail && this.detail.id === row.id) await this.loadDetail(true); } catch (e) { this.fail(e); }
+        return;
+      }
       await this.save(t, String(v), null);
+    },
+    // the importance tag on a row opens the same picker for that row's task
+    openRowPrio(t, ev) { this.openPicker('priority', ev); this.picker.task = t; },
+    // ---- task reminders (lib/reminders.js sends them)
+    remindLabel(iso) {
+      if (!iso) return '';
+      const q = jerusalemParts(new Date(iso)), day = `${q.year}-${q.month}-${q.day}`, hm = `${q.hour}:${q.minute}`;
+      if (day === this.offsetDate(0)) return 'היום ' + hm;
+      if (day === this.offsetDate(1)) return 'מחר ' + hm;
+      return `${q.day}/${q.month} ${hm}`;
+    },
+    remindPresets() {
+      const q = jerusalemParts(new Date()), h = +q.hour, out = [];
+      const plus = (ms) => { const x = jerusalemParts(new Date(Date.now() + ms)); return `${x.year}-${x.month}-${x.day} ${x.hour}:${x.minute}`; };
+      out.push({ label: 'בעוד שעה', at: plus(3600000) });
+      if (h < 17) out.push({ label: 'היום ב-18:00', at: this.offsetDate(0) + ' 18:00' });
+      out.push({ label: 'מחר בבוקר (8:00)', at: this.offsetDate(1) + ' 08:00' });
+      const dow = new Date(this.offsetDate(0) + 'T12:00:00Z').getUTCDay(); // 0 = Sunday
+      const toSun = (7 - dow) % 7 || 7;
+      if (toSun > 1) out.push({ label: 'ביום ראשון בבוקר', at: this.offsetDate(toSun) + ' 08:00' });
+      out.push({ label: 'בעוד שבוע', at: this.offsetDate(7) + ' 08:00' });
+      return out;
+    },
+    async pickRemind(at) {
+      this.picker = null;
+      try { const r = await this.api('PATCH', '/api/tasks/' + this.detail.id, { remind_at: at }); this.toast(r.remind_at ? 'אזכיר לך ' + this.remindLabel(r.remind_at) : 'התזכורת בוטלה'); await Promise.all([this.loadDetail(true), this.loadLists()]); } catch (e) { this.fail(e); }
     },
     async pickDate(v) {
       const t = this.picker.type;
