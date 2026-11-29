@@ -1829,3 +1829,9 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
   body.chat-nolist .split.has-task .pane-card { flex: 1 1 auto; width: auto; }
 }
 .cp-composer .comp-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* task chips under a message never stick out of the bubble: the wrapper may shrink, a long title ends with "…" (full title on hover) */
+.b-tasks { min-width: 0; max-width: 100%; }
+.tchip-w { max-width: 100%; min-width: 0; }
+.tchip { display: inline-block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.bubble { min-width: 0; overflow-wrap: anywhere; }
