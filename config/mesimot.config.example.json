@@ -9,7 +9,8 @@
     "emails": [
       "israel@example.com"
     ],
-    "work_email": "israel@example.com"
+    "work_email": "israel@example.com",
+    "aliases": []
   },
   "assistant": {
     "name_he": "אלכס",
