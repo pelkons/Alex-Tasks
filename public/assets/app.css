@@ -1768,3 +1768,55 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
   .split:has(.proj-list):not(.has-task) .prow .pr-stage { display: block; min-width: 0; font-size: .88rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .split:has(.proj-list):not(.has-task) .prow .pr-stage b { color: var(--text); font-weight: 600; }
 }
+
+/* ===== priority rules (Settings, "כללי חשיבות") and the lock mark ===== */
+.plock { display: inline-flex; align-items: center; vertical-align: -2px; margin-inline-end: 5px; color: var(--muted); }
+.row .title .plock { margin-inline-end: 4px; }
+.prio-intro { margin: 0 4px 6px; }
+.prule { flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 12px 0; }
+.prule .pr-n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-size: .78rem; font-weight: 600; display: grid; place-items: center; margin-top: 2px; }
+.prule .pr-l { flex: 1 1 0; min-width: 0; }
+.prule .pr-l small { line-height: 1.4; }
+.prule .pr-act { color: var(--primary); }
+.prule .tgl { margin-top: 1px; }
+.prule.off .pr-l, .prule.off .pr-n { opacity: .5; }
+.pr-btns { flex: 1 1 100%; display: flex; justify-content: flex-end; gap: 2px; margin-inline-start: 0 !important; }
+.pr-btns .icon-btn { width: 40px; height: 40px; font-size: 1.05rem; }
+.pr-btns .icon-btn:disabled { opacity: .3; }
+.prio-actions { margin-top: 12px; justify-content: flex-start; }
+.prio-editor, .prio-re { margin-top: 14px; }
+.prio-editor .field { display: grid; gap: 4px; }
+.prio-editor .field > span { font-size: .82rem; color: var(--muted); }
+.prio-editor input[type=text], .prio-editor select { width: 100%; min-height: 42px; }
+.pc-head { font-size: .85rem; color: var(--muted); margin-top: 2px; }
+.pc-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 6px 8px; align-items: start; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.pc-row > select { grid-column: 1; }
+.pc-row .pc-val { grid-column: 1; display: grid; gap: 6px; min-width: 0; }
+.pc-row .pc-del { grid-column: 2; grid-row: 1; }
+.pc-row select, .pc-row input[type=text] { background: var(--surface); }
+.pc-add { align-self: flex-start; }
+.pr-live { color: var(--muted); line-height: 1.5; background: var(--primary-soft); border-radius: 10px; padding: 8px 10px; }
+.pr-changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 340px; overflow: auto; }
+.pr-changes li { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.pr-changes li a { color: var(--text); text-decoration: none; font-weight: 500; overflow-wrap: anywhere; }
+.pr-changes li small { grid-column: 2; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.pr-dir { font-size: .8rem; line-height: 1.7; }
+.pr-dir.up { color: #dc2626; } .pr-dir.down { color: var(--muted); }
+.prio-starters .set-row .btn { flex: none; }
+/* the reason line on a task card */
+.prio-why { margin: -4px 0 12px; padding: 8px 10px; border-radius: 10px; background: var(--primary-soft); font-size: .85rem; line-height: 1.5; }
+.pw-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pw-line { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.pw-more { border: 0; background: transparent; color: var(--primary); font: inherit; font-weight: 500; padding: 6px 4px; min-height: 36px; cursor: pointer; }
+.pw-back { min-height: 36px; }
+.pw-list { margin: 6px 0 2px; padding: 0; padding-inline-start: 18px; color: var(--muted); }
+.pw-list li { margin: 3px 0; }
+.pw-list li.over { opacity: .65; text-decoration: line-through; text-decoration-thickness: 1px; }
+@media (max-width: 520px) { .pc-row { padding: 8px; } }
+.pc-row > select { background: var(--primary-soft); color: var(--primary); font-weight: 500; border-color: transparent; }
+.pr-btns { justify-content: flex-start; }
+@media (min-width: 700px) {
+  .prule { flex-wrap: nowrap; align-items: center; }
+  .prule .pr-n { margin-top: 0; }
+  .pr-btns { flex: none; }
+}

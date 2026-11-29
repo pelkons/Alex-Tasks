@@ -58,6 +58,7 @@ Secrets live in `~/.config/mesimot/` (`env`, `db.key`, `outbox-sign.key`, `vapid
 | Writing styles and learning | `lib/writingstyle.js`, `lib/styleanalysis.js` | `docs/WRITING-STYLES.md` |
 | Telegram | `lib/telegram.js` | `docs/TELEGRAM.md` |
 | Push notifications, reminders | `lib/push.js`, `lib/notify.js`, `lib/pulse.js` | `docs/PUSH.md` |
+| Priority rules (the owner's rules for the importance of a task made from a mail) | `lib/priorityrules.js` (engine and service), hooks in `lib/store.js` (`createTask`, `linkTaskEmail`, `updateTask` locks), Settings "כללי חשיבות" | `docs/PRIORITY-RULES.md` |
 | Recycle bin, undo, confirmations | `lib/trash.js`, `lib/undo.js`, `lib/confirm.js`, `lib/taskdel.js`, `lib/purge.js` | `docs/TRASH.md` |
 | Health, watchdog, housekeeping | `lib/health.js`, `lib/watchdog.js`, `lib/housekeeping.js`, `lib/uismoke.js` | `docs/HOW-IT-WORKS.md` |
 | Encryption and backups | `lib/dbkey.js`, `lib/dbtools.js`, `lib/vault.js`, `lib/offsite.js`, `deploy/backup.sh` | `docs/ENCRYPTION.md`, `docs/BACKUP.md` |

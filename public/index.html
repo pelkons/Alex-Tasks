@@ -134,6 +134,11 @@
           <template x-for="p in boot.people" :key="p.id"><option :value="p.id" :selected="filters.requester===p.id" x-text="personLabel(p)"></option></template>
           <option value="none" :selected="filters.requester==='none'">ללא שולח</option>
         </select></label>
+      <label class="field"><span>חשיבות</span>
+        <select @change="setFilter('priority', $event.target.value ? +$event.target.value : null)" data-test="filter-priority">
+          <option value="">הכל</option>
+          <template x-for="s in boot.priorities" :key="s.id"><option :value="s.id" :selected="filters.priority===s.id" x-text="s.name_he"></option></template>
+        </select></label>
       <label class="switch-row"><input type="checkbox" :checked="filters.group" @change="toggleGroup($event.target.checked)"><span>קבץ לפי פרויקט</span></label>
       <div class="btnrow fp-actions"><a class="btn small ghost" href="/archive" @click.prevent="go('/archive')">ארכיון</a><button class="btn small" @click="clearFilters()" :disabled="!activeChips().length">ניקוי הכל</button><button class="btn small ghost" @click="showFilters=false">סגירה</button></div>
     </div>
@@ -157,7 +162,7 @@
           <button class="check" @click="toggleDone(t, $event)" aria-label="סימון כהושלמה"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.8" pathLength="1"/></svg></i></button>
           <button class="body" @click="!t._bad && openTask(t.id)">
             <span class="plabel" :class="{unassigned: t.project_default}" :style="'--pcol:'+pc(t)"><i></i><span x-text="t.pending_project ? 'ממתין לאישור פרויקט' : t.project" :title="t.pending_project ? 'פרויקט מוצע: '+t.pending_project : ''"></span></span>
-            <span class="title" x-text="t.title"></span>
+            <span class="title"><span class="plock" x-show="t.priority_locked" title="החשיבות נקבעה על ידך" aria-label="החשיבות נקבעה על ידך" data-test="row-lock"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span x-text="t.title"></span></span>
             <span class="from" x-show="t.requester" x-text="'מאת '+t.requester"></span><span class="review-badge" x-show="t.needs_review" title="הבקרה האוטומטית מצאה פרט שדורש בדיקה">דורש בדיקה</span>
             <span class="dates">
               <span class="dt dt-recv"><span class="k">התקבל</span> <b x-text="fmtReceived(t)"></b></span>
@@ -220,6 +225,19 @@
           <button class="mi" @click="openPicker('status', $event)" title="סטטוס"><span class="sdot" :style="'--c:'+detail.status_color"><i></i><span x-text="detail.status"></span></span></button>
           <span class="sep">·</span>
           <button class="mi" @click="openPicker('priority', $event)" title="דחיפות"><span :class="{late: detail.priority_sort===1}" x-text="detail.priority"></span></button>
+        </div>
+        <div class="prio-why" x-show="detail.priority_info && detail.priority_info.line" data-test="prio-why" x-data="{open: false}">
+          <div class="pw-top">
+            <span class="plock" x-show="detail.priority_locked" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+            <span class="pw-line" dir="auto" x-text="detail.priority_info ? detail.priority_info.line : ''"></span>
+            <button type="button" class="pw-more" @click="open=!open" :aria-expanded="open" x-show="detail.priority_info && detail.priority_info.items.length">פירוט</button>
+            <button type="button" class="btn small ghost pw-back" x-show="detail.priority_locked" @click="prioUnlock()" data-test="prio-unlock">חזרה לכללים</button>
+          </div>
+          <ul class="pw-list" x-show="open" x-cloak>
+            <li x-text="'הרמה של אלכס: '+(detail.priority_info ? detail.priority_info.model : '')"></li>
+            <template x-for="m in (detail.priority_info ? detail.priority_info.items : [])" :key="m.n"><li :class="{over: m.effect==='overridden'}" x-text="'כלל '+m.n+' ('+m.name+'): '+m.why.join(', ')+' ← '+m.action_he+(m.effect==='overridden' ? ' (לא נבחר: כלל „לקבוע” גבוה יותר ברשימה)' : '')"></li></template>
+            <li x-text="'הרמה הסופית: '+(detail.priority_info ? detail.priority_info.final : '')"></li>
+          </ul>
         </div>
         <div class="tc-actions">
           <button type="button" class="btn small tc-done" :class="detail.status_done ? 'ghost' : 'primary'" @click="toggleDone(detail, $event)" data-test="card-done"
@@ -1352,6 +1370,96 @@
               <p><b>Outlook החדש:</b> ייצאו כקבצי eml וגררו לצ׳אט, או העבירו את המיילים כקבצים מצורפים לכתובת התיבה של העוזר.</p>
               <p class="muted">מעל שלושה קבצי מייל בצ׳אט, או הודעה שכוללת "ייבוא יומי", מופיע כרטיס אחד עם התקדמות במקום הודעה לכל קובץ.</p>
             </details>
+          </div>
+        </div>
+      </template>
+
+      <!-- כללי חשיבות -->
+      <template x-if="setCat()==='priority'">
+        <div class="set-body prio" data-test="prio-panel">
+          <p class="set-hint prio-intro">אלכס קובע לכל משימה ממייל רמה לפי התוכן. הכללים שלך מתקנים אותה אחר כך: "להעלות" ו"להוריד" מצטברים, "לקבוע" מנצח הכל (הכלל העליון ברשימה). רמה שקבעת בעצמך לא משתנה יותר.</p>
+          <h3 class="set-h">הכללים שלי</h3>
+          <div class="set-group prio-rules">
+            <template x-for="(r, i) in pr.rules" :key="r.id">
+              <div class="set-row prule" :class="{off: !r.enabled}" :data-rule="r.id">
+                <span class="pr-n" x-text="r.n" aria-hidden="true"></span>
+                <span class="set-l pr-l"><b dir="auto" x-text="r.name"></b><small x-text="prioCondText(r)"></small><small class="pr-act" x-text="'← '+prioActionText(r.action)+(r.hits ? ' · '+r.hits+' פגיעות' : '')"></small></span>
+                <input type="checkbox" class="tgl" :checked="r.enabled" @change="prioToggle(r)" :aria-label="r.enabled ? 'השבתת הכלל' : 'הפעלת הכלל'">
+                <span class="pr-btns">
+                  <button class="icon-btn" @click="prioMove(r, 'up')" :disabled="i===0" aria-label="העלאה ברשימה" title="למעלה">↑</button>
+                  <button class="icon-btn" @click="prioMove(r, 'down')" :disabled="i===pr.rules.length-1" aria-label="הורדה ברשימה" title="למטה">↓</button>
+                  <button class="icon-btn" @click="prioEdit(r)" aria-label="עריכת כלל" title="עריכה">✎</button>
+                  <button class="icon-btn" @click="prioDelete(r)" aria-label="מחיקת כלל" title="מחיקה">✕</button>
+                </span>
+              </div>
+            </template>
+            <div class="set-row" x-show="pr.loaded && pr.rules.length===0"><span class="set-l"><small>אין כללים עדיין. כרגע רק אלכס קובע את החשיבות.</small></span></div>
+          </div>
+          <div class="btnrow prio-actions">
+            <button class="btn small primary" @click="prioNew()" data-test="prio-new">כלל חדש</button>
+            <button class="btn small" @click="prioReevalPreview()" :disabled="!pr.rules.some(r => r.enabled)" data-test="prio-reeval">החל על המשימות הפתוחות</button>
+          </div>
+
+          <!-- the editor of one rule -->
+          <div class="set-group prio-editor" data-test="prio-editor" x-show="pr.ed" x-cloak>
+            <template x-if="pr.ed">
+              <form class="set-row set-col" @submit.prevent="prioSave()" @input="prioLive()" @change="prioLive()">
+                <b x-text="pr.ed.id ? 'עריכת כלל' : 'כלל חדש'"></b>
+                <label class="field"><span>שם (לא חובה)</span><input type="text" x-model="pr.ed.name" maxlength="80" dir="auto" placeholder="למשל: מיילים מהממונה"></label>
+                <div class="pc-head">כשכל התנאים האלה נכונים:</div>
+                <template x-for="(c, ci) in pr.ed.conditions" :key="ci">
+                  <div class="pc-row" data-test="prio-cond">
+                    <select :value="c.type" @change="prioSetType(c, $event.target.value)" aria-label="סוג תנאי">
+                      <option value="sender">השולח</option><option value="place">המקום שלי במייל</option><option value="addressed">המייל פונה אליי</option><option value="contains">המייל מכיל</option><option value="project">הפרויקט</option><option value="thread">השרשור</option><option value="attachment">קובץ מצורף</option>
+                    </select>
+                    <template x-if="c.type==='sender'"><span class="pc-val">
+                      <select x-model="c.kind" aria-label="השולח הוא"><option value="bosses">הממונים שלי</option><option value="team">הצוות שלי</option><option value="external">גורם חיצוני</option><option value="person">אדם מהרשימה</option><option value="address">כתובת מסוימת</option><option value="domain">דומיין</option></select>
+                      <select x-show="c.kind==='person'" x-model.number="c.value" aria-label="אדם"><option value="">בחירה…</option><template x-for="p in boot.people.filter(p=>p.role!=='assistant' && p.role!=='owner')" :key="p.id"><option :value="p.id" x-text="p.name_he"></option></template></select>
+                      <input x-show="c.kind==='address' || c.kind==='domain'" type="text" x-model="c.value" dir="ltr" :placeholder="c.kind==='domain' ? 'example.com' : 'name@example.com'" aria-label="ערך">
+                    </span></template>
+                    <template x-if="c.type==='place'"><span class="pc-val"><select x-model="c.value" aria-label="המקום שלי"><template x-for="o in prioPlaces()" :key="o[0]"><option :value="o[0]" x-text="o[1]"></option></template></select></span></template>
+                    <template x-if="c.type==='addressed'"><span class="pc-val"><select x-model="c.value" aria-label="סוג הפנייה"><option value="name">הברכה או השורות הראשונות קוראות לי בשם</option><option value="question">שאלה שפונה אליי בשם</option></select></span></template>
+                    <template x-if="c.type==='contains'"><span class="pc-val"><input type="text" x-model="c.text" dir="auto" placeholder="מילים או ביטויים, מופרדים בפסיק" aria-label="מילים"><select x-model="c.field" aria-label="איפה"><option value="any">בנושא או בגוף</option><option value="subject">רק בנושא</option><option value="body">רק בגוף</option></select></span></template>
+                    <template x-if="c.type==='project'"><span class="pc-val"><select x-model.number="c.value" aria-label="פרויקט"><option value="">בחירת פרויקט…</option><template x-for="p in boot.projects.filter(p=>!p.is_default)" :key="p.id"><option :value="p.id" x-text="p.name_he"></option></template></select></span></template>
+                    <template x-if="c.type==='thread'"><span class="pc-val"><select x-model="c.value" aria-label="שרשור"><option value="unanswered">עוד לא עניתי בשרשור</option><option value="answered">כבר עניתי בשרשור</option></select></span></template>
+                    <template x-if="c.type==='attachment'"><span class="pc-val"><select x-model="c.value" aria-label="קובץ מצורף"><option value="yes">יש קובץ מצורף</option><option value="no">אין קובץ מצורף</option></select></span></template>
+                    <button type="button" class="icon-btn pc-del" @click="pr.ed.conditions.splice(ci, 1); prioLive()" :disabled="pr.ed.conditions.length<2" aria-label="הסרת תנאי" title="הסרת תנאי">✕</button>
+                  </div>
+                </template>
+                <button type="button" class="btn small ghost pc-add" @click="pr.ed.conditions.push(prioBlank('sender')); prioLive()" :disabled="pr.ed.conditions.length>=8">+ תנאי</button>
+                <label class="field"><span>אז</span><select x-model="pr.ed.action" aria-label="פעולה"><template x-for="o in prioActions()" :key="o[0]"><option :value="o[0]" x-text="o[1]"></option></template></select></label>
+                <small class="pr-live" data-test="prio-live" x-text="pr.prev ? 'הכלל פוגע ב-'+pr.prev.open_tasks.matches+' מתוך '+pr.prev.open_tasks.total+' המשימות הפתוחות, וב-'+pr.prev.mails.matches+' מיילים מתוך '+pr.prev.mails.total+' ב-'+pr.prev.mails.days+' הימים האחרונים' : (pr.prevErr || 'ממלאים את התנאים ורואים כאן כמה מיילים הכלל תופס')"></small>
+                <div class="set-foot"><button type="button" class="btn small" @click="pr.ed=null">ביטול</button><button type="submit" class="btn small primary" :disabled="pr.busy">שמירת הכלל</button></div>
+              </form>
+            </template>
+          </div>
+
+          <!-- the preview of the re-evaluation of the open tasks -->
+          <div class="set-group prio-re" data-test="prio-re" x-show="pr.re" x-cloak>
+            <template x-if="pr.re">
+              <div class="set-row set-col">
+                <b x-text="pr.re.changes.length ? 'המשימות הפתוחות שישתנו: '+pr.re.changes.length+' (מתוך '+pr.re.evaluated+' שנבדקו): '+pr.re.up+' למעלה, '+pr.re.down+' למטה' : 'אף משימה פתוחה לא תשתנה ('+pr.re.evaluated+' נבדקו)'"></b>
+                <ul class="pr-changes" x-show="pr.re.changes.length">
+                  <template x-for="c in pr.re.changes" :key="c.id">
+                    <li><span class="pr-dir" :class="c.dir" x-text="c.dir==='up' ? '▲' : '▼'" aria-hidden="true"></span><a :href="'/task/'+c.id" @click.prevent="go('/task/'+c.id)" dir="auto" x-text="'#'+c.id+' '+c.title"></a><small x-text="c.from+' ← '+c.to+' · '+c.why"></small></li>
+                  </template>
+                </ul>
+                <small class="muted">משימות שקבעת להן רמה בעצמך, משימות סגורות ומשימות בלי מייל מקור לא משתנות.</small>
+                <div class="set-foot"><button class="btn small" @click="pr.re=null">ביטול</button><button class="btn small primary" @click="prioReevalApply()" :disabled="pr.busy || !pr.re.changes.length" data-test="prio-apply">אישור והחלה</button></div>
+              </div>
+            </template>
+          </div>
+
+          <h3 class="set-h">כללים מוצעים</h3>
+          <div class="set-group prio-starters">
+            <template x-for="s in pr.starters" :key="s.key">
+              <div class="set-row">
+                <span class="set-l"><b dir="auto" x-text="s.name"></b><small x-text="s.about"></small></span>
+                <button class="btn small" @click="prioAddStarter(s)" :disabled="s.added" x-text="s.added ? 'נוסף' : 'הוספה'"></button>
+              </div>
+            </template>
+            <details class="set-row set-col set-more"><summary>איך זה עובד</summary>
+              <p>המשימה מתחילה ברמה שאלכס קבע. כל כלל "להעלות רמה" או "להוריד רמה" שמתאים מזיז אותה צעד, והצעדים מצטברים בלי לצאת מהטווח. אם יש כלל "לקבוע" שמתאים, הכלל העליון ביניהם קובע את הרמה הסופית. מייל חדש בשרשור של משימה פתוחה יכול רק להעלות את הרמה, לא להוריד. כלל חדש משפיע על משימות קיימות רק כשלוחצים "החל על המשימות הפתוחות". אפשר גם בצ׳אט: "תמיד תעדיף מיילים מ-X".</p></details>
           </div>
         </div>
       </template>
