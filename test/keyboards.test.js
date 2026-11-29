@@ -24,11 +24,11 @@ test('re-flow: more than 3 buttons or too wide a row is split, order kept, a sin
   assert.equal(fitKeyboard([[b('x'.repeat(60))]]).length, 1);
 });
 
-test('task buttons: one task = three short rows (2 + 2 + 1); several = one short row each (at most 3) and "עוד באתר" for the rest', () => {
+test('task buttons, the minimum: one task = done and tomorrow in one row; several tasks = no buttons', () => {
   const site = 'https://s.example'; const t = (id, title) => ({ id, title });
-  const one = taskKeyboard([t(1, 'משימה עם כותרת ארוכה מאוד מאוד')], site); inBudget(one); assert.deepEqual(one.map((r) => r.map((b) => b.text)), [['✔ הושלם', '⏰ למחר'], ['🔗 באתר', '👍'], ['👎']]);
-  const three = taskKeyboard([t(1, 'להכין דוח התקדמות חודשי'), t(2, 'לתאם סיור מדידות באתר'), t(3, 'לשלוח הצעת מחיר ליועץ')], site); inBudget(three); assert.equal(three.length, 3); assert.ok(three.every((r) => r.length === 2 && r[0].text.startsWith('✔ ') && r[0].text.length <= 10));
-  const six = taskKeyboard([1, 2, 3, 4, 5, 6].map((i) => t(i, 'משימה ' + i)), site); inBudget(six); assert.equal(six.length, 4); assert.match(six[3][0].text, /עוד 3 באתר/); assert.ok(six.flat().filter((b) => b.callback_data).length <= 6 && !six.flat().some((b) => /^fb/.test(b.callback_data || '')), 'no feedback buttons multiplied');
+  const one = taskKeyboard([t(1, 'משימה עם כותרת ארוכה מאוד מאוד')], site); inBudget(one); assert.deepEqual(one.map((r) => r.map((b) => b.text)), [['✔ הושלם', '⏰ למחר']]);
+  assert.deepEqual(taskKeyboard([t(1, 'א'), t(2, 'ב'), t(3, 'ג')], site), []);
+  assert.deepEqual(taskKeyboard([], site), []);
 });
 
 test('EVERY keyboard the bot sends fits the width budget: task replies, outbox cards, question cards, confirmations', async () => {
@@ -41,7 +41,7 @@ test('EVERY keyboard the bot sends fits the width budget: task replies, outbox c
   const eid = db.prepare("INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES ('k1','R <r@v.example>','נושא',?, 'גוף המייל')").run(new Date().toISOString()).lastInsertRowid;
   proposals.createBatch('bench', 'ש', [{ kind: 'bench_question', target_id: eid, text: 'x', payload: JSON.stringify({ email_id: eid, ask: 'שאלה?', left: 'א', right: 'ב', approve_label: 'כן, צריך משימה', reject_label: 'לא, רק מידע (אין משימה)' }) }]);
   for (let i = 0; i < 4; i++) await tg.deliverPending();
-  const kbs = calls.filter((c) => c.method === 'sendMessage' && c.body.reply_markup).map((c) => c.body.reply_markup.inline_keyboard); assert.ok(kbs.length >= 5, 'the keyboards were sent: ' + kbs.length);
+  const kbs = calls.filter((c) => c.method === 'sendMessage' && c.body.reply_markup).map((c) => c.body.reply_markup.inline_keyboard); assert.ok(kbs.length >= 3, 'the keyboards were sent: ' + kbs.length); // one task, the mail card, the question card (several tasks carry no buttons any more)
   for (const kb of kbs) inBudget(kb);
   assert.ok(kbs.some((kb) => kb.flat().some((b) => b.text === '✅ שלח')) && kbs.some((kb) => kb.flat().some((b) => b.text === 'כן, צריך משימה')));
 });

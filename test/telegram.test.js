@@ -87,7 +87,7 @@ test('commands are answered by code, without the assistant', async () => {
   assert.equal(db.prepare('SELECT COUNT(*) c FROM chat_messages').get().c, 0);
 });
 
-test('assistant messages are delivered with quick buttons; the buttons act like web edits by the owner', async () => {
+test('a reminder about one task has only done and tomorrow; an answer to the owner has no buttons; the buttons act like web edits by the owner', async () => {
   const { db, store, chat, tg, bind, calls, sent } = setup();
   const before = chat.sendChat(store.assistantId(), { text: 'הודעה ישנה' });
   await bind();
@@ -96,11 +96,16 @@ test('assistant messages are delivered with quick buttons; the buttons act like 
   chat.sendChat(store.assistantId(), { text: 'פתחתי משימה', task: String(t.id) });
   assert.equal(await tg.deliverPending(), 1);
   const msg = sent().pop();
-  const rows = msg.reply_markup.inline_keyboard; const kb = [...rows[0], ...rows[1]];
-  assert.deepEqual(rows.map((r) => r.map((b) => b.text)), [['✔ הושלם', '⏰ למחר'], ['🔗 באתר', '👍'], ['👎']], 'at most two short buttons per row, primary action first');
+  const rows = msg.reply_markup.inline_keyboard; const kb = rows[0];
+  assert.deepEqual(rows.map((r) => r.map((b) => b.text)), [['✔ הושלם', '⏰ למחר']], 'the minimum: one row, done and tomorrow');
   assert.equal(kb[1].callback_data, `snooze:${t.id}`);
-  assert.match(kb[2].url, new RegExp(`/task/${t.id}$`));
   assert.equal(await tg.deliverPending(), 0, 'delivered once');
+  // an answer to the owner (a message of a chat run): no buttons at all, the task number in the text is the link
+  const ask = chat.sendChat(store.ownerId(), { text: 'מה עם החוזה?' }); void ask;
+  const runId = chat.startRun('chat', 1); chat.sendChat(store.assistantId(), { text: 'עדיין פתוח (#' + t.id + ')', task: String(t.id) }); chat.finishRun(runId, {});
+  await tg.deliverPending();
+  const ans = sent().filter((x) => /עדיין פתוח/.test(x.text || '')).pop();
+  assert.ok(ans && !(ans.reply_markup && ans.reply_markup.inline_keyboard && ans.reply_markup.inline_keyboard.length), 'an answer carries no buttons');
   // snooze
   await tg.handleUpdate({ update_id: 20, callback_query: { id: 'cb1', data: `snooze:${t.id}`, message: { chat: { id: OWNER_CHAT }, message_id: 55 } } });
   const afterSnooze = store.getTask(t.id);
