@@ -139,7 +139,7 @@ test('the model answer is validated in code', () => {
   assert.deepEqual(r[0], { role: 'Site Manager', company: 'Green Roofs' });
   assert.deepEqual(S.parseAnswer('[{"n":1,"role":"Noa Bar","company":"noa@x.example"}]', 1, names)[0], { role: null, company: null });
   assert.equal(S.parseAnswer('not json', 2, [[], []])[1], null);
-  assert.deepEqual(S.parseAnswer('[{"n":1,"role":"X","company":"x"}]', 1, [[]])[0], { role: 'X', company: null }); // role and company are never the same
+  assert.deepEqual(S.parseAnswer('[{"n":1,"role":"Planner","company":"planner"}]', 1, [[]])[0], { role: 'Planner', company: null }); // role and company are never the same
 });
 
 // ---- the service on a database
@@ -331,4 +331,31 @@ test('a comma inside a title stays in the title; a title and a company on one li
   assert.equal(a.role, 'Vice President, Operations'); assert.equal(a.company, 'Hill & Partners Consulting'); assert.equal(a.needsModel, false);
   const b = S.extract({ text: 'ok\n\nתודה\nרון בר\nמהנדס ביצוע, חברת דוגמה לבנייה בע"מ\nשד\' הרצל 12, תל אביב\n050-1112222' }, { names: ['רון בר'] });
   assert.equal(b.role, 'מהנדס ביצוע'); assert.equal(b.company, 'חברת דוגמה לבנייה בע"מ'); assert.equal(b.needsModel, false);
+});
+
+test('checks in code: a department is not a company, a name is not a title, a domain is not a company, honorifics alone are nothing', () => {
+  const c = (role, company, names = []) => S.sanitize({ role, company }, names);
+  assert.deepEqual(c('מנהלת מותג', 'שיווק ומכירות'), { role: 'מנהלת מותג', company: null });
+  assert.equal(c(null, 'הנדסה ובנייה').company, null); assert.equal(c(null, 'כספים והנה"ח').company, null); assert.equal(c(null, 'אגף תכנון ומקרקעין').company, null);
+  assert.equal(c(null, 'Marketing and Sales').company, null); assert.equal(c(null, 'examplecorp').company, null);
+  assert.equal(c(null, 'כל שירותי הסביבה בבית ירוק אחד').company, null); // a slogan
+  assert.equal(c(null, 'חברת הנדסה לדוגמה בע"מ').company, 'חברת הנדסה לדוגמה בע"מ'); assert.equal(c(null, 'Example Engineering Ltd').company, 'Example Engineering Ltd');
+  assert.equal(c(null, '"נובה" מהנדסים ויועצים בע"מ').company, 'נובה מהנדסים ויועצים בע"מ'); assert.equal(c(null, '"נובה מהנדסים בע"מ"').company, 'נובה מהנדסים בע"מ');
+  assert.equal(c('מחלקת רכש').role, null); assert.equal(c('אינג\'').role, null); assert.equal(c('אדר\'').role, null);
+  assert.equal(c('מהנדס עמיר גלוטר', null, ['עמיר גלוטר']).role, 'מהנדס'); assert.equal(c('אלי רכס, אדריכל', null, ['אלי רכס']).role, 'אדריכל');
+  assert.equal(c('Associate Director', null, ['Dana Director']).role, 'Associate Director'); // one word of the name is not a name
+});
+test('phones: the fax behind a tel: link, a colleague\'s labelled number and 972 without the plus', () => {
+  const blk = S.extract({ text: 'ok\n\nBest regards,\nSivan Atias\nPartner\nT  972-3-7540804 <tel:+972-3-7540804>   F  972-77-2205804 <tel:+972-77-2205804>\n <https://safelinks.example/?url=x>' }, { names: ['Sivan Atias'] });
+  assert.deepEqual(blk.phones, ['+972-3-7540804']); assert.doesNotMatch(blk.block, /tel:|safelinks/);
+  const two = S.extract({ text: 'x\n\nבברכה,\nמירון\nדוגמה אדריכלים בע"מ\nטל: 02-1234567, פקס: 02-1234568\nדודי: 054-1112222 מירון: 054-3334444' }, { names: ['מירון כהן'] });
+  assert.deepEqual(two.phones, ['02-1234567', '054-3334444']);
+  assert.equal(S.normalizePhone('972-3-1234567'), '+972-3-1234567');
+});
+test('a changed rules version takes a cached model answer and a person\'s "same signature" again', async () => {
+  const w = world(); w.store.createPerson(w.owner, { name: 'Pat One', emails: ['p1@c.example'] }); w.addMail('p1@c.example', 'x\n\nThanks,\nPat One\nSite Manager\nGreen Roofs\n054-5550100', '2026-03-01T10:00:00Z');
+  let calls = 0; const svc = S.createSignatures({ db: w.db, store: w.store, ask: async () => { calls++; return '[{"n":1,"role":"Site Manager","company":"Green Roofs"}]'; } });
+  await svc.backfill(); assert.equal(calls, 1);
+  w.db.prepare("UPDATE signature_cache SET result=json_remove(result, '$.v')").run(); w.db.prepare("UPDATE people SET sig_hash=substr(sig_hash,1,20)").run(); // as the data of an older version
+  await svc.backfill(); assert.equal(calls, 2);
 });
