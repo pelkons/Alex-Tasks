@@ -128,3 +128,27 @@ test('a project\'s chat includes the conversations inside its tasks; another pro
   assert.equal(chat.taskThread(t1.id).length, 1, 'the task chat itself keeps only its own messages');
   assert.ok(!chat.listChat({ limit: 20, main: 1 }).some((m) => m.id === inTask.id), 'the main chat stays general');
 });
+
+test('every owner message gets an answer where it was asked: unanswered -> asked again once, then an honest line in its place; answered ones are left alone', () => {
+  process.env.MESIMOT_SEMANTIC = '0';
+  const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createChat } = require('../lib/chat');
+  const { ensureAnswered } = require('../lib/runner');
+  const db = open(':memory:'); const store = createStore(db); const chat = createChat(db, store, createKnowledge(db, store));
+  const owner = store.ownerId(), a = store.assistantId();
+  const p1 = store.createProject(owner, { name: 'פרויקט א' }), p2 = store.createProject(owner, { name: 'פרויקט ב' });
+  const m1 = chat.sendChat(owner, { text: 'לא פרויקט שלי', entity_scope: `project:${p1.id}` });
+  const m2 = chat.sendChat(owner, { text: 'לא פרויקט שלי', entity_scope: `project:${p2.id}` });
+  const runId = chat.startRun('chat', 2);
+  for (const m of [m1, m2]) db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(runId, m.id);
+  db.prepare("UPDATE claude_runs SET pinned_ref=? WHERE id=?").run(`project:${p2.id}`, runId);
+  chat.sendChat(a, { text: 'הבנתי, לא שיניתי כלום', entity_scope: `project:${p2.id}` }, { agent: true });
+  db.prepare("UPDATE events SET processed_at=? WHERE entity='chat'").run(new Date().toISOString());
+  assert.deepEqual(ensureAnswered(db, chat, store, runId), [{ msg: m1.id, action: 'reask' }], 'only the page without an answer');
+  assert.equal(db.prepare("SELECT processed_at FROM events WHERE entity='chat' AND entity_id=?").get(m1.id).processed_at, null, 'back in the queue');
+  chat.finishRun(runId, {});
+  const run2 = chat.startRun('chat', 1); db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(run2, m1.id);
+  db.prepare("UPDATE claude_runs SET pinned_ref=? WHERE id=?").run(`project:${p1.id}`, run2);
+  assert.deepEqual(ensureAnswered(db, chat, store, run2), [{ msg: m1.id, action: 'honest_line' }]);
+  assert.ok(chat.scopeThread(`project:${p1.id}`).some((m) => m.author === 'claude' && /לא הצלחתי לענות/.test(m.text)), 'the honest line is on the page where he asked');
+  assert.deepEqual(ensureAnswered(db, chat, store, run2), [], 'and then it is answered');
+});
