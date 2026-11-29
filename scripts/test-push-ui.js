@@ -29,7 +29,7 @@ const stub = (mode) => {
   fs.mkdirSync(OUT, { recursive: true });
   const { open } = require('../lib/db'); const { createStore } = require('../lib/store');
 // a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
-{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(__dirname, '..', 'data', 'mesimot.db')) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
   const db = open(process.env.MESIMOT_DB); const store = createStore(db);
   const devices = () => db.prepare('SELECT COUNT(*) n FROM push_subscriptions').get().n;
   let fails = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fails++; };

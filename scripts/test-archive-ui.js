@@ -11,7 +11,7 @@ const BASE = process.env.BASE_URL || 'http://127.0.0.1:8111';
   const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createArchive } = require('../lib/archive');
   const { buildMsg } = require('../test/helpers/msg-builder');
 // a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
-{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(__dirname, '..', 'data', 'mesimot.db')) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
   const db = open(process.env.MESIMOT_DB); const store = createStore(db); const knowledge = createKnowledge(db, store); const archive = createArchive({ db, store, knowledge });
   const mk = (n, subject, body, date, atts) => buildMsg({ from_name: `ספק ${n}`, from_addr: `vendor${n}@supplier.example`, to: [{ name: 'דנה', addr: 'dana@exconstruct.example' }], subject, body, date: Date.parse(date), attachments: atts });
   const csv = Buffer.from('סעיף,תיאור,כמות\n1,איטום יסודות בציפוי צמנטי,420\n2,בידוד תרמי לגג,310\n');

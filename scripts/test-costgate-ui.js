@@ -11,7 +11,7 @@ const BASE = process.env.BASE_URL || 'http://127.0.0.1:8115'; const shots = proc
 
 // ---- seed: a held import (the real gate decides what to offer), a mail pile, and sent mail so the style panel has something to estimate
 // a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
-{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(__dirname, '..', 'data', 'mesimot.db')) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
 const db = open(process.env.MESIMOT_DB); const store = createStore(db); const knowledge = createKnowledge(db, store); const chat = createChat(db, store, knowledge);
 const importer = createImporter({ db, store, knowledge, chat }); const confirm = createConfirm({ db, store, chat, taskdel: null }); store.hooks.confirmView = confirm.get;
 const cg = createCostGate({ db, store, chat, confirm, importer });

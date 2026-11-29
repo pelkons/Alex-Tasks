@@ -22,7 +22,7 @@ const BASE = 'http://127.0.0.1:8111';
 (async () => {
   sh(path.join(root, 'scripts', 'testenv.sh'), ['start', '--runner'], { MESIMOT_QUIET_S: '2' });
 // a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
-{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(__dirname, '..', 'data', 'mesimot.db')) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
   const db = open(process.env.MESIMOT_DB), store = createStore(db);
   const owner = store.ownerId(), assistant = store.assistantId();
   const mode = process.env.MESIMOT_MCP || db.prepare("SELECT value FROM settings WHERE key='agent_mcp'").get()?.value;

@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 (async () => {
   const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge');
 // a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
-{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(__dirname, '..', 'data', 'mesimot.db')) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
   const db = open(process.env.MESIMOT_DB); const store = createStore(db); const knowledge = createKnowledge(db, store); const a = store.assistantId();
   const mk = async (n) => { const eml = `From: ר <r@x.example>\r\nTo: a@x.example\r\nSubject: נושא ${n}\r\nDate: Thu, 0${n} Nov 2026 10:00:00 +0200\r\nMessage-ID: <o${n}@x.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nגוף ${n}\r\n`; const f = await knowledge.saveUpload(store.ownerId(), { name: `o${n}.eml`, mime: 'message/rfc822', buffer: Buffer.from(eml), source: 'email', quiet: true, stage: true }); return f.email_id || db.prepare('SELECT email_id FROM files WHERE id=?').get(f.id).email_id; };
   const e1 = await mk(1), e2 = await mk(2); const proj = db.prepare('SELECT id FROM projects WHERE is_default=0').get() || db.prepare('SELECT id FROM projects').get();
