@@ -84,8 +84,9 @@
               <span class="t" x-text="a.text"></span>
               <span class="s" x-text="kindLabel(a.kind)"></span>
             </div>
-            <button class="btn small primary" @click="setAttention(a,'accepted')">אישור</button>
-            <button class="btn small" @click="setAttention(a,'dismissed')">דחייה</button>
+            <template x-if="a.kind==='question'"><span class="attn-btns"><button class="btn small primary" @click="answerAttention(a)">לענות</button><button class="btn small" @click="setAttention(a,'dismissed')">לא רלוונטי</button></span></template>
+            <template x-if="a.kind==='suggestion'"><span class="attn-btns"><button class="btn small primary" @click="setAttention(a,'accepted')">לבצע</button><button class="btn small" @click="setAttention(a,'dismissed')">לא</button></span></template>
+            <template x-if="a.kind==='reminder'"><span class="attn-btns"><button class="btn small" @click="setAttention(a,'dismissed')">הבנתי</button></span></template>
           </div>
         </template>
       </div>
@@ -105,9 +106,9 @@
         סינון<span class="badge sm" x-show="activeChips().length" x-text="activeChips().length"></span>
       </button>
       <div class="density" role="group" aria-label="גודל השורות">
-        <button type="button" :class="{on: density==='compact'}" @click="setDensity('compact')" aria-label="קטן" title="שורות קטנות" :aria-pressed="density==='compact'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-        <button type="button" :class="{on: density==='regular'}" @click="setDensity('regular')" aria-label="רגיל" title="שורות רגילות" :aria-pressed="density==='regular'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-        <button type="button" :class="{on: density==='large'}" @click="setDensity('large')" aria-label="גדול" title="שורות גדולות" :aria-pressed="density==='large'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
+        <button type="button" :class="{on: density==='compact'}" @click="setDensity('compact')" aria-label="קטן" title="שורות קטנות" :aria-pressed="density==='compact'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button>
+        <button type="button" :class="{on: density==='regular'}" @click="setDensity('regular')" aria-label="רגיל" title="שורות רגילות" :aria-pressed="density==='regular'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button>
+        <button type="button" :class="{on: density==='large'}" @click="setDensity('large')" aria-label="גדול" title="שורות גדולות" :aria-pressed="density==='large'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
       </div>
     </div>
 
@@ -162,7 +163,7 @@
           <button class="check" @click="toggleDone(t, $event)" aria-label="סימון כהושלמה"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.8" pathLength="1"/></svg></i></button>
           <button class="body" @click="!t._bad && openTask(t.id)">
             <span class="plabel" :class="{unassigned: t.project_default}" :style="'--pcol:'+pc(t)"><i></i><span x-text="t.pending_project ? 'ממתין לאישור פרויקט' : t.project" :title="t.pending_project ? 'פרויקט מוצע: '+t.pending_project : ''"></span></span>
-            <span class="title"><span class="plock" x-show="t.priority_locked" title="החשיבות נקבעה על ידך" aria-label="החשיבות נקבעה על ידך" data-test="row-lock"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span x-text="t.title"></span></span>
+            <span class="title"><span class="ptag" :class="{hi: t.priority_sort===1, mid: t.priority_sort===2, lo: t.priority_sort>=3}" role="button" tabindex="0" @click.stop="openRowPrio(t, $event)" @keydown.enter.stop.prevent="openRowPrio(t, $event)" :title="'חשיבות: '+t.priority+' (לחיצה לשינוי)'" data-test="row-prio" x-text="t.priority"></span><span class="rbell" x-show="t.remind_at" :title="'תזכורת: '+remindLabel(t.remind_at)" data-test="row-bell" x-text="'⏰ '+remindLabel(t.remind_at)"></span><span class="plock" x-show="t.priority_locked" title="החשיבות נקבעה על ידך" aria-label="החשיבות נקבעה על ידך" data-test="row-lock"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span x-text="t.title"></span></span>
             <span class="from" x-show="t.requester" x-text="'מאת '+t.requester"></span><span class="review-badge" x-show="t.needs_review" title="הבקרה האוטומטית מצאה פרט שדורש בדיקה">דורש בדיקה</span>
             <span class="dates">
               <span class="dt dt-recv"><span class="k">התקבל</span> <b x-text="fmtReceived(t)"></b></span>
@@ -210,7 +211,7 @@
           <button class="ed-btn" x-show="ed!=='title'" @click="ed='title'" aria-label="עריכת כותרת" title="עריכת כותרת">✎</button>
         </div>
 
-        <div class="review-bar" x-show="detail.needs_review"><span class="review-badge">דורש בדיקה</span> <span class="muted">יש פרט שהבקרה האוטומטית לא הצליחה להשלים (ראו תשומת לב).</span> <button class="btn small" @click="markReviewed(detail.id)">בדקתי</button></div>
+        <div class="review-bar" x-show="detail.needs_review"><span class="review-badge">דורש בדיקה</span> <span class="muted">יש פרט שהבקרה האוטומטית לא הצליחה להשלים. אם הכל נכון, לחצו "בדקתי".</span> <button class="btn small" @click="markReviewed(detail.id)">בדקתי</button></div>
         <div class="metaline">
           <button class="mi" @click="openPicker('requester', $event)" title="מאת"><span x-text="detail.requester ? 'מאת '+detail.requester : 'ללא שולח'" :class="{dim: !detail.requester}"></span></button>
           <span class="who-info" x-show="detail.requester_company || detail.requester_role || detail.requester_status==='partial'" :title="[detail.requester_role, detail.requester_company].filter(Boolean).join(' · ')" tabindex="0">
@@ -224,7 +225,9 @@
           <span class="sep">·</span>
           <button class="mi" @click="openPicker('status', $event)" title="סטטוס"><span class="sdot" :style="'--c:'+detail.status_color"><i></i><span x-text="detail.status"></span></span></button>
           <span class="sep">·</span>
-          <button class="mi" @click="openPicker('priority', $event)" title="דחיפות"><span :class="{late: detail.priority_sort===1}" x-text="detail.priority"></span></button>
+          <button class="mi" @click="openPicker('priority', $event)" title="חשיבות (לחיצה לשינוי)" data-test="card-prio"><span class="ptag" :class="{hi: detail.priority_sort===1, mid: detail.priority_sort===2, lo: detail.priority_sort>=3}" x-text="'חשיבות: '+detail.priority"></span></button>
+          <span class="sep">·</span>
+          <button class="mi" @click="openPicker('remind', $event)" title="תזכורת על המשימה" data-test="card-remind"><span :class="{dim: !detail.remind_at}" x-text="detail.remind_at ? '⏰ תזכורת '+remindLabel(detail.remind_at) : '⏰ תזכורת'"></span></button>
         </div>
         <div class="prio-why" x-show="detail.priority_info && detail.priority_info.line" data-test="prio-why" x-data="{open: false}">
           <div class="pw-top">
@@ -266,13 +269,14 @@
         <section class="cs corr" data-sec="mail" x-show="mailCards().length">
           <h3 class="cs-h"><span>התכתבות</span><span class="cs-n" x-text="mailCards().length"></span></h3>
           <template x-for="c in mailCards()" :key="c.id">
-            <article class="mail-card" :class="{'is-src': c.src}">
+            <article class="mail-card" :class="{'is-src': c.src}" x-data="{att: false}">
               <button type="button" class="corr-row" @click="go('/email/'+c.id)" :title="'פתיחת המייל: '+c.subject">
                 <span class="mc-top"><b class="mc-from" x-text="c.from"></b><span class="rel" :class="c.relation" x-show="c.relation" x-text="relHe(c.relation)"></span><span class="mc-date" x-text="dayTime(c.date)" :title="fmtDateTime(c.date)"></span></span>
                 <span class="mc-subj" dir="auto" x-text="c.subject"></span>
                 <span class="c-sum" dir="auto" x-show="c.summary" x-text="c.summary"></span>
               </button>
-              <div class="att-list" x-show="c.files.length">
+              <button type="button" class="att-tog" x-show="c.files.length" :class="{open: att}" @click="att = !att" :aria-expanded="att" data-test="att-tog" x-text="'📎 '+(c.files.length===1 ? 'קובץ מצורף אחד' : c.files.length+' קבצים מצורפים')"></button>
+              <div class="att-list" x-show="att && c.files.length">
                 <template x-for="f in c.files" :key="f.id">
                   <div class="att-row" :title="f.summary ? '' : (f.chunks ? 'אלכס עדיין לא סיכם את הקובץ' : 'אין טקסט לקריאה בקובץ')"><span class="att-ic" x-text="fileIcon(f)"></span>
                     <span class="att-main"><b dir="auto" x-text="f.name"></b>
@@ -844,7 +848,8 @@
                         <template x-if="s.value">
                           <span class="kv-meta">
                             <span x-text="fmtDate(s.as_of)"></span>
-                            <a class="src" :class="'s-'+(s.by_owner ? 'owner' : s.source.type)" :href="s.by_owner ? null : (s.source.link || null)" :title="s.by_owner ? 'עודכן על ידי '+ownerName() : s.source.label" :aria-label="s.by_owner ? 'עודכן על ידי '+ownerName() : 'מקור: '+s.source.label" @click="srcClick($event, s.by_owner ? null : s.source)" x-html="srcIcon(s.by_owner ? 'owner' : s.source.type)"></a>
+                            <a class="src-link" x-show="!s.by_owner && s.source.link" :href="s.source.link || null" @click="srcClick($event, s.source)" :title="s.source.label" data-test="status-src" x-text="'מקור: '+s.source.label"></a>
+                            <a class="src" x-show="s.by_owner || !s.source.link" :class="'s-'+(s.by_owner ? 'owner' : s.source.type)" :href="s.by_owner ? null : (s.source.link || null)" :title="s.by_owner ? 'עודכן על ידי '+ownerName() : s.source.label" :aria-label="s.by_owner ? 'עודכן על ידי '+ownerName() : 'מקור: '+s.source.label" @click="srcClick($event, s.by_owner ? null : s.source)" x-html="srcIcon(s.by_owner ? 'owner' : s.source.type)"></a>
                           </span>
                         </template>
                       </div>
@@ -946,7 +951,7 @@
               <template x-if="!(pp.people||[]).length"><p class="muted pj-empty">עוד לא ידוע מי מעורב</p></template>
               <ul class="sl">
                 <template x-for="pe in (pp.people || [])" :key="pe.id">
-                  <li><button type="button" class="sl-row pe" @click="go('/people')"><span class="av" x-text="(pe.name_he||'?').trim().charAt(0)"></span><span class="sl-t" x-text="pe.name_he"></span><span class="sl-m" x-text="[pe.role_text, pe.company].filter(Boolean).join(' · ') || ' '"></span></button></li>
+                  <li><button type="button" class="sl-row pe" @click="go('/people/'+pe.id)" :title="'כרטיס של '+pe.name_he"><span class="av" x-text="(pe.name_he||'?').trim().charAt(0)"></span><span class="sl-t" x-text="pe.name_he"></span><span class="sl-m" x-text="[pe.role_text, pe.company].filter(Boolean).join(' · ') || ' '"></span></button></li>
                 </template>
               </ul>
             </section>
@@ -1793,18 +1798,36 @@
       <h2 class="sec-h" x-text="grp.title"></h2>
       <div class="grid-list">
         <template x-for="p in grp.items" :key="p.id">
-          <div class="card item">
+          <div class="card item" :data-person="p.id">
             <div class="item-h">
               <div class="name"><span x-text="personLabel(p)"></span>
                 <span class="sub" x-text="roleLabel(p.role)+' · '+openCountFor(p)+' משימות פתוחות'"></span></div>
               <button class="btn small" @click="filterByAssignee(p.id)" x-show="p.role!=='contact'">משימות</button>
               <button class="btn small" @click="toggleEdit('u'+p.id, p)" x-text="editing==='u'+p.id ? 'סגירה' : 'עריכה'"></button>
             </div>
+            <div class="item-edit pe-top" x-show="editing==='u'+p.id" :data-test="'person-edit-'+p.id">
+              <label class="field"><span>שם בעברית</span><input type="text" x-model="form.name"></label>
+              <label class="field"><span>שם לועזי (לזיהוי במיילים)</span><input type="text" x-model="form.name_en" style="direction:ltr;text-align:right"></label>
+              <label class="field" x-show="p.role==='pm'||p.role==='contact'"><span>סוג</span>
+                <select x-model="form.role"><option value="pm">מנהל פרויקט</option><option value="contact">איש קשר</option></select></label>
+              <label class="field"><span>תפקיד בחברה</span><input type="text" x-model="form.role_text" data-test="f-role-text"></label>
+              <label class="field"><span>חברה</span><input type="text" x-model="form.company" data-test="f-company"></label>
+              <label class="field"><span>טלפונים (מופרדים בפסיק)</span><input type="text" inputmode="tel" x-model="form.phones" data-test="f-phones" style="direction:ltr;text-align:right"></label>
+              <label class="field"><span>כתובות דוא״ל (מופרדות בפסיק)</span><input type="text" x-model="form.emails" style="direction:ltr;text-align:right"></label>
+              <label class="field"><span>הערות</span><textarea x-model="form.notes" style="min-height:72px"></textarea></label>
+              <p class="muted sm" x-show="p.owner_fields && p.owner_fields.length">שדות שהזנת בעצמך (תפקיד, חברה, טלפונים) לא יידרסו אוטומטית מחתימות מייל.</p>
+              <div class="btnrow"><button class="btn primary" @click="savePerson(p)">שמירה</button><button class="btn" @click="editing=null">ביטול</button></div>
+            </div>
             <div class="partial-line" x-show="p.status==='partial'"><span class="pbadge">חלקי</span> <span class="muted" x-text="p.missing.length ? 'חסר: '+p.missing.join(', ') : 'פרטים חלקיים'"></span></div>
-            <div class="muted" style="font-size:.88rem;margin-top:2px" x-show="p.company || p.role_text" x-text="[p.role_text, p.company].filter(Boolean).join(' · ')"></div>
+            <div class="pinfo" x-show="p.role_text || p.company || (p.phones && p.phones.length) || p.emails.length || (peopleProj[p.id] && peopleProj[p.id].length)" :data-test="'person-info-'+p.id">
+              <div class="pi-role" x-show="p.role_text || p.company" x-text="[p.role_text, p.company].filter(Boolean).join(' · ')"></div>
+              <div class="pi-row" x-show="p.phones && p.phones.length"><template x-for="ph in (p.phones||[])" :key="ph"><a class="pi-link" dir="ltr" :href="telHref(ph)" x-text="ph"></a></template></div>
+              <div class="pi-row" x-show="p.emails.length"><template x-for="em in p.emails" :key="em"><a class="pi-link" dir="ltr" :href="'mailto:'+em" x-text="em"></a></template></div>
+              <div class="pi-row pi-projects" x-show="peopleProj[p.id] && peopleProj[p.id].length"><template x-for="pj in (peopleProj[p.id]||[])" :key="pj.id"><button type="button" class="pi-chip" @click="openProject(pj.id)" x-text="pj.name_he"></button></template></div>
+            </div>
             <div class="muted" style="font-size:.88rem;margin-top:4px" x-show="p.notes" x-text="p.notes"></div>
-            <button class="btn small" style="margin-top:6px" @click="togglePersonCard(p)" x-text="personCard && personCard.id===p.id ? 'הסתר פירוט' : 'אזכורים ומשימות'"></button>
-            <template x-if="personCard && personCard.id===p.id">
+            <button class="btn small" style="margin-top:6px" x-show="editing!=='u'+p.id" @click="togglePersonCard(p)" x-text="personCard && personCard.id===p.id ? 'הסתר פירוט' : 'אזכורים ומשימות'"></button>
+            <template x-if="personCard && personCard.id===p.id && editing!=='u'+p.id">
               <div class="pcard">
 <div class="sect sc-chat" x-data x-init="scLoad('person:'+p.id)">
   <h3>שיחה עם <span x-text="assistantName()"></span> על איש הקשר</h3>
@@ -1842,16 +1865,6 @@
                 <p class="stamps muted" x-show="personCard.stamps && personCard.stamps.created_at"><span x-text="'נוצר: '+fmtDateTime(personCard.stamps && personCard.stamps.created_at)"></span><br><span x-text="'עדכון אחרון: '+fmtDateTime(personCard.stamps.updated_at)"></span></p>
               </div>
             </template>
-            <div class="muted" style="direction:ltr;text-align:right;font-size:.85rem;margin-top:2px;overflow-wrap:anywhere" x-show="p.emails.length" x-text="p.emails.join(', ')"></div>
-            <div class="item-edit" x-show="editing==='u'+p.id">
-              <label class="field"><span>שם בעברית</span><input type="text" x-model="form.name"></label>
-              <label class="field"><span>שם לועזי (לזיהוי במיילים)</span><input type="text" x-model="form.name_en" style="direction:ltr;text-align:right"></label>
-              <label class="field" x-show="p.role==='pm'||p.role==='contact'"><span>תפקיד</span>
-                <select x-model="form.role"><option value="pm">מנהל פרויקט</option><option value="contact">איש קשר</option></select></label>
-              <label class="field"><span>כתובות דוא״ל (מופרדות בפסיק)</span><input type="text" x-model="form.emails" style="direction:ltr;text-align:right"></label>
-              <label class="field"><span>הערות</span><textarea x-model="form.notes" style="min-height:72px"></textarea></label>
-              <div class="btnrow"><button class="btn primary" @click="savePerson(p)">שמירה</button></div>
-            </div>
           </div>
         </template>
       </div>
@@ -1968,12 +1981,15 @@
                   <label>אל <input x-model="obEdit.to" dir="ltr"></label><label>עותק <input x-model="obEdit.cc" dir="ltr"></label><label>עותק מוסתר <input x-model="obEdit.bcc" dir="ltr"></label>
                   <label>נושא <input x-model="obEdit.subject" dir="auto"></label>
                   <label>הנוסח <textarea x-model="obEdit.body" rows="9" dir="auto"></textarea></label>
+                  <label>זמן שליחה <input type="datetime-local" x-model="obEdit.send_at" data-test="ob-send-at"><small class="muted">ריק = מיד אחרי האישור</small></label>
                   <div class="btnrow"><button class="btn primary" @click="obSaveEdit(m.outbox)">שמור וצור כרטיס חדש</button><button class="btn" @click="obEdit=null">ביטול</button></div>
                   <p class="muted sm">אחרי השמירה נוצר כרטיס חדש עם קוד נוסח חדש, ורק עליו אפשר לאשר.</p>
                 </div>
               </template>
               <p class="sm ob-state" x-show="m.outbox.stale && m.outbox.status!=='cancelled'" x-text="'הטיוטה השתנתה. הכרטיס העדכני נמצא למטה (קוד '+m.outbox.hash_short+').'"></p>
-              <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='approved'">✅ אושר ב<span x-text="m.outbox.approved_via==='telegram' ? 'טלגרם' : 'אתר'"></span>. ממתין לשליחה מ-Outlook (תוקף 24 שעות).</p>
+              <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='approved' && !m.outbox.scheduled">✅ אושר ב<span x-text="m.outbox.approved_via==='telegram' ? 'טלגרם' : 'אתר'"></span>. ממתין לשליחה מ-Outlook (תוקף 24 שעות).</p>
+              <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.scheduled" data-test="ob-scheduled">⏰ אושר. יישלח מ-Outlook ב-<b x-text="m.outbox.send_at_he"></b>. אם המחשב כבוי באותה שעה, יישלח כשיידלק (עד 24 שעות).</p>
+              <div class="btnrow" x-show="!m.outbox.stale && m.outbox.scheduled"><button class="btn danger" @click="obCancel(m.outbox)">❌ בטל את השליחה</button></div>
               <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='sending'">⏳ בשליחה מ-Outlook… אם אין אישור שליחה בתוך דקות, בדקו בפריטים שנשלחו ב-Outlook לפני שמבקשים שוב.</p>
               <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='sent'">📤 נשלח.</p>
               <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='failed'" x-text="'⚠️ השליחה נכשלה, המייל לא נשלח: '+(m.outbox.error||'')"></p>
@@ -2144,6 +2160,18 @@
 <div class="picker-bg" x-show="picker" x-transition.opacity @click.self="closePicker()" @keydown.escape.window="closePicker()">
   <div class="picker" role="dialog" aria-modal="true" :style="pickerStyle()">
     <div class="pk-head"><b x-text="picker ? picker.title : ''"></b><button class="icon-btn" @click="closePicker()" aria-label="סגירה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <template x-if="picker && picker.type==='remind'">
+      <div class="pk-date" data-test="remind-picker">
+        <div class="pk-chips">
+          <template x-for="o in remindPresets()" :key="o.label"><button class="chip" @click="pickRemind(o.at)" x-text="o.label"></button></template>
+          <button class="chip" x-show="detail && detail.remind_at" @click="pickRemind(null)">ביטול התזכורת</button>
+        </div>
+        <input type="date" class="pk-input" x-model="picker.date" aria-label="תאריך">
+        <input type="time" class="pk-input" x-model="picker.time" aria-label="שעה">
+        <button class="btn primary" @click="pickRemind(picker.date+' '+(picker.time||'08:00'))" :disabled="!picker.date">אישור</button>
+        <p class="muted sm" style="margin:6px 0 0">בזמן הזה תגיע הודעה בצ׳אט, בטלגרם ובטלפון.</p>
+      </div>
+    </template>
     <template x-if="picker && (picker.type==='due' || picker.type==='received')">
       <div class="pk-date">
         <div class="pk-chips" x-show="picker.type==='due'">

@@ -34,7 +34,7 @@ test('quiet hours (22:00-07:00) and Shabbat (Fri 16:00 - Sat 20:00), Jerusalem t
   assert.equal(notify.isQuiet(iso('2026-11-28T12:00:00+02:00')), false);
 });
 
-test('daily reminders: overdue, stale in-progress, due soon; digest queued once; closed tasks drop their reminders', async () => {
+test('daily job: overdue, stale in-progress, due soon go to the digest (queued once), not to the attention list', async () => {
   const { db, store, notify, sent } = setup();
   const a = store.assistantId();
   const old = store.createTask(a, { title: 'באיחור', due: '2026-11-20' });
@@ -44,11 +44,8 @@ test('daily reminders: overdue, stale in-progress, due soon; digest queued once;
   store.createTask(a, { title: 'רגילה', due: '2026-12-30' });
   const r = notify.runDaily('2026-11-25');
   assert.deepEqual(r, { overdue: 1, stale: 1, soon: 1 });
-  const att = db.prepare("SELECT text FROM attention WHERE kind='reminder'").all().map((x) => x.text);
-  assert.equal(att.length, 3);
-  assert.ok(att.some((t) => /^באיחור: באיחור/.test(t)) && att.some((t) => /^מחר יעד/.test(t)) && att.some((t) => /ללא התקדמות 3 ימים/.test(t)));
-  notify.runDaily('2026-11-25'); // a second run does not duplicate
-  assert.equal(db.prepare("SELECT COUNT(*) c FROM attention WHERE kind='reminder'").get().c, 3);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM attention").get().c, 0, 'no attention items for task dates');
+  notify.runDaily('2026-11-25');
   assert.equal(db.prepare('SELECT COUNT(*) c FROM notifications').get().c, 1, 'one digest per day');
   // quiet time: nothing is sent; morning: one short Hebrew digest
   assert.equal(await notify.flush(iso('2026-11-25T23:00:00+02:00')), 0);
@@ -58,9 +55,39 @@ test('daily reminders: overdue, stale in-progress, due soon; digest queued once;
   assert.match(sent[0].text, /באיחור \(1\)/); assert.match(sent[0].text, /בטיפול בלי התקדמות/);
   assert.equal(await notify.flush(iso('2026-11-26T09:00:00+02:00')), 0, 'sent once');
   store.updateTask(a, old.id, { status: 'הושלם' });
-  notify.runDaily('2026-11-26');
-  assert.equal(db.prepare("SELECT COUNT(*) c FROM attention WHERE status='open' AND task_id=?").get(old.id).c, 0);
   void soon;
+});
+
+test('the attention list stays short: old task reminders and review items are cleared, questions expire after 3 days', () => {
+  const { db, store, notify } = setup();
+  const a = store.assistantId();
+  const t = store.createTask(a, { title: 'משימה', due: '2026-11-20' });
+  const ins = db.prepare('INSERT INTO attention (kind, text, task_id, created_at) VALUES (?,?,?,?)');
+  ins.run('reminder', 'מחר יעד: משימה', t.id, '2026-11-24T06:00:00Z');
+  ins.run('question', 'דורש בדיקה (שיוך לפרויקט): ...', t.id, new Date().toISOString());
+  ins.run('question', 'שאלה ישנה', null, new Date(Date.now() - 4 * 86400000).toISOString());
+  ins.run('question', 'שאלה חדשה', null, new Date().toISOString());
+  ins.run('reminder', 'זיכרון הסוכן ארוך', null, new Date().toISOString());
+  assert.deepEqual(notify.tidyAttention(), { reminders: 1, checks: 1, expired: 1 });
+  assert.deepEqual(db.prepare("SELECT text FROM attention WHERE status='open' ORDER BY id").all().map((x) => x.text), ['שאלה חדשה', 'זיכרון הסוכן ארוך']);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM events WHERE entity='attention' AND action='update'").get().c, 0, 'silent: the assistant is not told the owner dismissed them');
+});
+
+test('the assistant keeps at most 5 open questions: same task replaces, near-duplicates are skipped, the oldest drop out', () => {
+  const { db, store } = setup();
+  const a = store.assistantId();
+  const t = store.createTask(a, { title: 'משימה' });
+  const open = () => db.prepare("SELECT text FROM attention WHERE status='open' ORDER BY id").all().map((x) => x.text);
+  store.addAttention(a, { kind: 'question', text: 'לאיזה פרויקט שייכת משימה 1?', task: t.id });
+  store.addAttention(a, { kind: 'question', text: 'מתי היעד של משימה 1?', task: t.id });
+  assert.deepEqual(open(), ['מתי היעד של משימה 1?']);
+  store.addAttention(a, { kind: 'question', text: 'מתי היעד של משימה 1?' });
+  assert.equal(open().length, 1, 'a near-duplicate is not added again');
+  for (let i = 0; i < 6; i++) store.addAttention(a, { kind: 'suggestion', text: `הצעה מספר ${i}` });
+  assert.equal(open().length, 5);
+  assert.deepEqual(open().slice(-2), ['הצעה מספר 4', 'הצעה מספר 5']);
+  store.addAttention(store.ownerId(), { kind: 'question', text: 'של הבעלים' });
+  assert.equal(open().length, 6, 'the cap is only for the assistant');
 });
 
 test('a question about a boss request is posted to the chat at once, but only outside quiet hours', async () => {

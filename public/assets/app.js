@@ -61,7 +61,7 @@ function app() {
     toastMsg: '', toastErr: false, _toastT: null, dlg: null,
     // stage 2
     chatMsgs: [], cpSel: 'ctx', lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
-    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any' }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
+    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any' }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
     sq: { q: '', kind: '', project: '', person: '', from: '', to: '', archive: false, mailArchive: true }, arc: { q: '', project: '', person: '', from: '', to: '', items: [], total: 0, loading: false },  sres: null, sErr: '',
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
@@ -156,6 +156,7 @@ function app() {
       if ((m = /^\/email\/(\d+)$/.exec(path))) return { name: 'email', id: +m[1] };
       if (path === '/projects') return { name: 'projects', id: null };
       if (path === '/people') return { name: 'people', id: null };
+      { const pm = /^\/people\/(\d+)$/.exec(path); if (pm) return { name: 'people', id: +pm[1] }; } // one person's card, opened and scrolled to
       if (path === '/protocols') return { name: 'protocols', id: null };
       if (path === '/calendar') return { name: 'calendar', id: null };
       if (path === '/setup') { const st = new URLSearchParams(location.search).get('s'); return { name: 'setup', id: null, step: WZ_STEPS.some((x) => x.id === st) ? st : null }; }
@@ -200,6 +201,13 @@ function app() {
         else if (r.name === 'mail') await this.mailEnter(prev);
         else if (r.name === 'email') { this.mailThreadOpen = null; await this.loadEmail(r.id); }
         else if (r.name === 'calendar') { await this.loadBoot(); await this.loadCalendar(); }
+        else if (r.name === 'people' && !r.id) { await this.loadBoot(); await this.loadPeopleProjects(); }
+        else if (r.name === 'people' && r.id) { // a name clicked elsewhere (a project's contacts): open that person's card and bring it into view
+          await this.loadBoot(); await this.loadPeopleProjects();
+          try { this.personCard = await this.api('GET', '/api/people/' + r.id); } catch (e) { this.fail(e); }
+          const bring = (flash) => { const el = document.querySelector(`[data-person="${r.id}"]`); if (!el) return; el.scrollIntoView({ block: 'start', behavior: 'auto' }); window.scrollBy(0, -80); if (flash) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } };
+          this.$nextTick(() => { setTimeout(() => bring(true), 150); setTimeout(() => bring(false), 700); }); // again after the card's details have expanded
+        }
         else if (r.name === 'setup') { await this.loadBoot(); await this.setupEnter(r); }
         else if (r.name === 'settings') {
           // wide screens always show a category (the last one used); on phones /settings is the list of categories
@@ -298,7 +306,7 @@ function app() {
       return dt.toISOString().slice(0, 10);
     },
     isLate(t) { return !!(t && t.due_date && !t.status_closed && t.due_date < todayISO()); },
-    kindLabel(k) { return { reminder: 'תזכורת', question: 'שאלה', suggestion: 'הצעה' }[k] || ''; },
+    kindLabel(k) { return { reminder: 'תזכורת', question: 'שאלה של אלכס', suggestion: 'הצעה של אלכס' }[k] || ''; },
     roleLabel(r) { return { owner: 'בעלים', pm: 'מנהל פרויקט', assistant: 'עוזר', contact: 'איש קשר' }[r] || ''; },
     personLabel(p) { return p.role === 'assistant' ? 'אלכס · עוזר' : p.name_he; },
     partName(x) { const p = x.person_id && this.boot.people.find((q) => q.id === x.person_id); return p ? p.name_he : (x.name || x.email); },
@@ -661,6 +669,12 @@ function app() {
         await this.loadDetail(true);
       } catch (e) { this.fail(e); }
     },
+    // a question is answered in the chat: the assistant is told that the next chat message is the answer
+    async answerAttention(a) {
+      await this.setAttention(a, 'accepted');
+      this.chatText = 'לגבי "' + String(a.text || '').replace(/\s+/g, ' ').slice(0, 90) + '": ';
+      this.openChat(true);
+    },
     async setAttention(a, status) {
       try { await this.api('PATCH', '/api/attention/' + a.id, { status }); await this.loadAttention(); } catch (e) { this.fail(e); }
     },
@@ -670,7 +684,7 @@ function app() {
       if (this.editing === key) { this.editing = null; return; }
       this.editing = key; this.mergeInto = '';
       if (key[0] === 'p') this.form = { name: obj.name_he, aliases: obj.aliases.join(', '), description: obj.description, status: obj.status, color: obj.color };
-      else this.form = { name: obj.name_he, name_en: obj.name_en || '', role: obj.role, emails: obj.emails.join(', '), notes: obj.notes };
+      else this.form = { name: obj.name_he, name_en: obj.name_en || '', role: obj.role, emails: obj.emails.join(', '), phones: (obj.phones || []).join(', '), company: obj.company || '', role_text: obj.role_text || '', notes: obj.notes };
     },
     async addProject() {
       const name = this.newProject.trim();
@@ -962,11 +976,14 @@ function app() {
     assistantName() { return (this.boot?.people || []).find((p) => p.role === 'assistant')?.name_he || 'אלכס'; },
     gateHe(g) { const L = { project: 'שיוך לפרויקט', requester: 'מאת', dates: 'תאריכים', people: 'אנשים שנזכרו', language: 'שפה', duplicate: 'כפילות', email_report: 'דיווח על מייל', attachments: 'קבצים מצורפים', facts: 'כרטיס הפרויקט', protocol: 'פרוטוקול', message: 'הודעה', summary: 'תקציר', memory: 'זיכרון' }; const O = { raised: 'נשאלה שאלה', resolved: 'תוקן', accepted: 'נשאר לבדיקה', autofixed: 'הושלם בקוד' }; return (L[g.code] || g.code) + ' · ' + O[g.outcome] + (g.round ? ' (סבב ' + g.round + ')' : '') + ':'; },
     async markReviewed(id) { try { await this.api('POST', `/api/tasks/${id}/reviewed`, {}); this.toast('סומן כנבדק'); await Promise.all([this.loadBoot(), this.openTask(id)]); } catch (e) { this.fail(e); } },
+    async loadPeopleProjects() { try { this.peopleProj = await this.api('GET', '/api/people/projects'); } catch (e) { /* the chips are a nicety */ } },
+    // a phone as the number to dial: digits and a leading +
+    telHref(ph) { return 'tel:' + String(ph || '').replace(/[^\d+]/g, ''); },
     async togglePersonCard(p) { if (this.personCard && this.personCard.id === p.id) { this.personCard = null; return; } try { this.personCard = await this.api('GET', '/api/people/' + p.id); } catch (e) { this.fail(e); } },
     async savePerson(p) {
-      const body = { name: this.form.name, name_en: this.form.name_en, emails: this.form.emails, notes: this.form.notes };
+      const body = { name: this.form.name, name_en: this.form.name_en, emails: this.form.emails, phones: this.form.phones, company: this.form.company, role_text: this.form.role_text, notes: this.form.notes };
       if (p.role === 'pm' || p.role === 'contact') body.role = this.form.role;
-      try { await this.api('PATCH', '/api/people/' + p.id, body); this.toast('נשמר'); this.editing = null; await this.loadBoot(); } catch (e) { this.fail(e); }
+      try { await this.api('PATCH', '/api/people/' + p.id, body); this.toast('נשמר'); this.editing = null; await this.loadBoot(); await this.loadPeopleProjects(); } catch (e) { this.fail(e); }
     },
 
     // ---------- chat, status, search (stage 2)
@@ -1425,10 +1442,11 @@ function app() {
       await this.save(field, val, null);
     },
     openPicker(type, ev) {
-      const titles = { status: 'סטטוס', priority: 'דחיפות', project: 'פרויקט', assignee: 'אחראי', requester: 'מאת', due: 'תאריך יעד', received: 'תאריך קבלה' };
+      const titles = { status: 'סטטוס', priority: 'חשיבות', project: 'פרויקט', assignee: 'אחראי', requester: 'מאת', due: 'תאריך יעד', received: 'תאריך קבלה', remind: 'תזכורת על המשימה' };
       const r = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
       const p = { type, title: titles[type], rect: r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null, date: '', time: '' };
       if (type === 'due') p.date = this.detail.due_date || '';
+      if (type === 'remind' && this.detail.remind_at) { const q = jerusalemParts(new Date(this.detail.remind_at)); p.date = `${q.year}-${q.month}-${q.day}`; p.time = `${q.hour}:${q.minute}`; }
       if (type === 'received') {
         const iso = this.detail.source_date || this.detail.created_at;
         if (iso && iso.length === 10) p.date = iso; else if (iso) { const q = jerusalemParts(new Date(iso)); p.date = `${q.year}-${q.month}-${q.day}`; p.time = `${q.hour}:${q.minute}`; }
@@ -1447,16 +1465,46 @@ function app() {
     pickerOptions() {
       const t = this.picker && this.picker.type, d = this.detail;
       if (t === 'status') return this.boot.statuses.map((s) => ({ key: s.id, value: s.id, label: s.name_he, color: s.color, on: s.id === d.status_id }));
-      if (t === 'priority') return this.boot.priorities.map((s) => ({ key: s.id, value: s.id, label: s.name_he, color: s.color, on: s.id === d.priority_id }));
+      if (t === 'priority') return this.boot.priorities.map((s) => ({ key: s.id, value: s.id, label: s.name_he, color: s.color, on: s.id === (this.picker.task || d).priority_id }));
       if (t === 'project') return this.boot.projects.map((s) => ({ key: s.id, value: s.id, label: s.name_he, color: s.is_default ? '#9aa5b8' : s.color, on: s.id === d.project_id }));
       if (t === 'assignee') return [{ key: 'none', value: '', label: 'ללא אחראי', on: !d.assignee_id }, ...this.assignees().map((s) => ({ key: s.id, value: s.id, label: this.personLabel(s), on: s.id === d.assignee_id }))];
       if (t === 'requester') return [{ key: 'none', value: '', label: 'ללא שולח', on: !d.requester_id }, ...this.boot.people.filter((s) => s.role !== 'assistant').map((s) => ({ key: s.id, value: s.id, label: s.name_he, sub: s.emails[0] || '', on: s.id === d.requester_id }))];
       return [];
     },
     async pickValue(v) {
-      const t = this.picker.type;
+      const t = this.picker.type, row = this.picker.task;
       this.picker = null;
+      if (row) { // changed from the task list: no need to open the task
+        try { await this.api('PATCH', '/api/tasks/' + row.id, { [t]: +v }); this.toast('נשמר'); await this.loadLists(); if (this.detail && this.detail.id === row.id) await this.loadDetail(true); } catch (e) { this.fail(e); }
+        return;
+      }
       await this.save(t, String(v), null);
+    },
+    // the importance tag on a row opens the same picker for that row's task
+    openRowPrio(t, ev) { this.openPicker('priority', ev); this.picker.task = t; },
+    // ---- task reminders (lib/reminders.js sends them)
+    remindLabel(iso) {
+      if (!iso) return '';
+      const q = jerusalemParts(new Date(iso)), day = `${q.year}-${q.month}-${q.day}`, hm = `${q.hour}:${q.minute}`;
+      if (day === this.offsetDate(0)) return 'היום ' + hm;
+      if (day === this.offsetDate(1)) return 'מחר ' + hm;
+      return `${q.day}/${q.month} ${hm}`;
+    },
+    remindPresets() {
+      const q = jerusalemParts(new Date()), h = +q.hour, out = [];
+      const plus = (ms) => { const x = jerusalemParts(new Date(Date.now() + ms)); return `${x.year}-${x.month}-${x.day} ${x.hour}:${x.minute}`; };
+      out.push({ label: 'בעוד שעה', at: plus(3600000) });
+      if (h < 17) out.push({ label: 'היום ב-18:00', at: this.offsetDate(0) + ' 18:00' });
+      out.push({ label: 'מחר בבוקר (8:00)', at: this.offsetDate(1) + ' 08:00' });
+      const dow = new Date(this.offsetDate(0) + 'T12:00:00Z').getUTCDay(); // 0 = Sunday
+      const toSun = (7 - dow) % 7 || 7;
+      if (toSun > 1) out.push({ label: 'ביום ראשון בבוקר', at: this.offsetDate(toSun) + ' 08:00' });
+      out.push({ label: 'בעוד שבוע', at: this.offsetDate(7) + ' 08:00' });
+      return out;
+    },
+    async pickRemind(at) {
+      this.picker = null;
+      try { const r = await this.api('PATCH', '/api/tasks/' + this.detail.id, { remind_at: at }); this.toast(r.remind_at ? 'אזכיר לך ' + this.remindLabel(r.remind_at) : 'התזכורת בוטלה'); await Promise.all([this.loadDetail(true), this.loadLists()]); } catch (e) { this.fail(e); }
     },
     async pickDate(v) {
       const t = this.picker.type;
@@ -1561,11 +1609,13 @@ function app() {
     async obToggle() { try { this.obSet = await this.api('POST', '/api/outbox/settings', { enabled: !this.obSet.enabled }); this.toast(this.obSet.enabled ? 'שליחת מיילים הופעלה' : 'שליחת מיילים הושבתה'); } catch (e) { this.fail(e); } },
     async obSetCap() { try { this.obSet = await this.api('POST', '/api/outbox/settings', { daily_cap: this.obSet.daily_cap }); this.toast('נשמר'); } catch (e) { this.fail(e); await this.loadOutbox(); } },
     async obRefresh() { try { this.pollNow(); const cur = await this.api('GET', '/api/chat?limit=60'); for (const x of cur) { const mm = this.chatMsgs.find((y) => y.id === x.id); if (mm && x.outbox) mm.outbox = x.outbox; } } catch (e) { /* ignore */ } },
-    async obApprove(m) { try { await this.api('POST', `/api/outbox/${m.outbox.id}/approve`, { hash: m.outbox.shown_hash }); this.toast('אושר. המייל יישלח מה-Outlook'); } catch (e) { this.fail(e); } await this.obRefresh(m); },
+    async obApprove(m) { try { await this.api('POST', `/api/outbox/${m.outbox.id}/approve`, { hash: m.outbox.shown_hash }); this.toast(m.outbox.send_at ? 'אושר. המייל יישלח ב-' + m.outbox.send_at_he : 'אושר. המייל יישלח מה-Outlook'); } catch (e) { this.fail(e); } await this.obRefresh(m); },
     async obResend(o) { try { const d = await this.api('POST', `/api/outbox/${o.id}/resend`, {}); this.toast(`נוצרה טיוטה חדשה #${d.id}: צריך לאשר אותה בכרטיס`); } catch (e) { this.fail(e); } await this.obRefresh(); },
     async obCancel(o) { try { await this.api('POST', `/api/outbox/${o.id}/cancel`, {}); } catch (e) { this.fail(e); } await this.obRefresh(); },
-    obStartEdit(o) { const j = (l) => (l || []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', '); this.obEdit = { id: o.id, to: j(o.to), cc: j(o.cc), bcc: j(o.bcc), subject: o.subject, body: o.body_text }; },
-    async obSaveEdit(o) { try { await this.api('PATCH', `/api/outbox/${o.id}`, { to: this.obEdit.to, cc: this.obEdit.cc, bcc: this.obEdit.bcc, subject: this.obEdit.subject, body: this.obEdit.body }); this.obEdit = null; this.toast('נוצר כרטיס חדש לאישור'); } catch (e) { this.fail(e); } await this.obRefresh(); },
+    // the send time in the edit form: datetime-local in Israel time ("YYYY-MM-DDTHH:mm"); empty = right after the approval
+    ilLocalInput(iso) { if (!iso) return ''; const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).reduce((a, x) => ({ ...a, [x.type]: x.value }), {}); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; },
+    obStartEdit(o) { const j = (l) => (l || []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', '); this.obEdit = { id: o.id, to: j(o.to), cc: j(o.cc), bcc: j(o.bcc), subject: o.subject, body: o.body_text, send_at: this.ilLocalInput(o.send_at), send_at0: this.ilLocalInput(o.send_at) }; },
+    async obSaveEdit(o) { try { const b = { to: this.obEdit.to, cc: this.obEdit.cc, bcc: this.obEdit.bcc, subject: this.obEdit.subject, body: this.obEdit.body }; if (this.obEdit.send_at !== this.obEdit.send_at0) b.send_at = this.obEdit.send_at ? this.obEdit.send_at.replace('T', ' ') : null; await this.api('PATCH', `/api/outbox/${o.id}`, b); this.obEdit = null; this.toast('נוצר כרטיס חדש לאישור'); } catch (e) { this.fail(e); } await this.obRefresh(); },
     async loadSysHealth() { try { this.sysHealth = await this.api('GET', '/api/system-health'); } catch (e) { /* optional */ } },
     async loadConnector() { try { this.cn.devices = await this.api('GET', '/api/connector/devices'); this.cn.latest = await this.api('GET', '/api/connector/latest'); } catch (e) { /* optional */ } },
     // ---- updates (lib/updater.js, /api/update/*)

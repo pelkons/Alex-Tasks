@@ -219,3 +219,41 @@ test('voice languages: Hebrew only by default; Russian and English only when tur
   db.prepare("INSERT INTO settings (key,value) VALUES ('voice_langs','ru')").run(); assert.deepEqual(voiceLangs(db), ['he', 'ru']);
   db.prepare("UPDATE settings SET value='en,ru,fr,he' WHERE key='voice_langs'").run(); assert.deepEqual(voiceLangs(db), ['he', 'en', 'ru'], 'unknown languages and a repeated Hebrew are ignored');
 });
+
+test('"👎 לא משימה" under a task made from a mail: one tap moves it to the bin, records "not a task" for learning, and offers a restore', async () => {
+  const { db, store, chat, tg, bind, calls, sent } = setup();
+  await bind();
+  const a = store.assistantId();
+  const em = db.prepare("INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES ('nt1','רון <ron@vendor.example>','עדכון שבועי',?, 'לידיעה בלבד')").run(new Date().toISOString()).lastInsertRowid;
+  const t = store.createTask(a, { title: 'לקרוא עדכון שבועי', source_email_id: em });
+  const mine = store.createTask(store.ownerId(), { title: 'משימה שהבעלים פתח' });
+  chat.sendChat(a, { text: 'נפתחו משימות', task: `${t.id},${mine.id}` });
+  await tg.deliverPending();
+  const kb = sent().pop().reply_markup.inline_keyboard.flat();
+  assert.ok(kb.some((b) => b.callback_data === `nt:${t.id}` && /לא משימה/.test(b.text)), 'the mail task has the button');
+  assert.ok(!kb.some((b) => b.callback_data === `nt:${mine.id}`), 'a task the owner made himself does not');
+  await tg.handleUpdate({ update_id: 30, callback_query: { id: 'cbn', data: `nt:${t.id}`, message: { chat: { id: OWNER_CHAT }, message_id: 77 } } });
+  assert.throws(() => store.getTask(t.id), 'the task is in the bin');
+  assert.ok(db.prepare("SELECT 1 FROM feedback WHERE item_type='task' AND item_id=? AND verdict='down' AND reason='לא משימה'").get(t.id), 'recorded for learning');
+  const edit = calls.filter((c) => c.method === 'editMessageReplyMarkup').pop(); const restore = edit.body.reply_markup.inline_keyboard[0][0];
+  assert.match(restore.callback_data, /^cfu:\d+$/);
+  await tg.handleUpdate({ update_id: 31, callback_query: { id: 'cbr', data: restore.callback_data, message: { chat: { id: OWNER_CHAT }, message_id: 77 } } });
+  assert.equal(store.getTask(t.id).title, 'לקרוא עדכון שבועי', 'restored');
+});
+
+test('learning from the owner\'s own actions on a mail task: delete = not a task, moved project = wrong project, given away = someone else\'s; once each', () => {
+  const { db, store } = setup();
+  const a = store.assistantId(), owner = store.ownerId();
+  const em = db.prepare("INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES ('lf1','x <x@v.example>','s',?, 'b')").run(new Date().toISOString()).lastInsertRowid;
+  const p1 = store.createProject(owner, { name: 'פרויקט אחד' }), p2 = store.createProject(owner, { name: 'פרויקט שניים' });
+  const t = store.createTask(a, { title: 'משימה ממייל', project: p1.id, source_email_id: em });
+  store.updateTask(owner, t.id, { project: p2.id }); store.updateTask(owner, t.id, { project: p1.id });
+  const reasons = () => db.prepare('SELECT reason FROM feedback WHERE item_id=? ORDER BY id').all(t.id).map((r) => r.reason);
+  assert.deepEqual(reasons(), ['פרויקט שגוי'], 'once, not per edit');
+  store.updateTask(a, t.id, { project: p2.id }); assert.deepEqual(reasons(), ['פרויקט שגוי'], 'the assistant\'s own edits teach nothing');
+  require('../lib/taskdel').createTaskDelete({ db, store }).purge(owner, t.id);
+  assert.deepEqual(reasons(), ['פרויקט שגוי', 'לא משימה']);
+  const before = db.prepare('SELECT COUNT(*) c FROM feedback').get().c;
+  const own = store.createTask(owner, { title: 'משימה של הבעלים' }); require('../lib/taskdel').createTaskDelete({ db, store }).purge(owner, own.id);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM feedback').get().c, before, 'deleting his own task is not a lesson');
+});

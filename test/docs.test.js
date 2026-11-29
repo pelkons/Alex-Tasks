@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..');
 const docs = ['README.md', 'README.he.md', 'AGENTS.md', ...fs.readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 // commands in code blocks are checked too. Only the plan documents are exempt from the command and path checks (they describe the future).
-const PLANS = new Set(['docs/ONBOARDING-PLAN.md', 'docs/COST-GATE-PLAN.md', 'docs/MCP-PLAN.md']);
+const PLANS = new Set(fs.readdirSync(path.join(root, 'docs')).filter((f) => /-PLAN\.md$/.test(f)).map((f) => `docs/${f}`)); // plans name files that do not exist yet
 
 test('every relative link points to an existing file', () => {
   const bad = [];
