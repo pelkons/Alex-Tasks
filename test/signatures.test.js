@@ -224,7 +224,7 @@ test('the model: one call for 10 blocks, answered blocks cached, never asked twi
   const w = world();
   for (let i = 1; i <= 12; i++) {
     w.store.createPerson(w.owner, { name: `Pat Number${i}`, emails: [`pat${i}@co${i}.example`] });
-    w.addMail(`pat${i}@co${i}.example`, `x\n\nThanks,\nPat Number${i}\nSite Manager\nGreen Roofs ${i}\n054-55501${String(i).padStart(2, '0')}`, `2026-03-${String(i).padStart(2, '0')}T10:00:00Z`);
+    w.addMail(`pat${i}@co${i}.example`, `x\n\nThanks,\nPat Number${i}\nSite Manager\nGreen Roofs ${String.fromCharCode(64 + i)}\n054-55501${String(i).padStart(2, '0')}`, `2026-03-${String(i).padStart(2, '0')}T10:00:00Z`);
   }
   const prompts = [];
   const ask = async (prompt) => { prompts.push(prompt); const names = [...prompt.matchAll(/\[block \d+\] name: Pat Number(\d+)/g)].map((m) => m[1]); return JSON.stringify(names.map((n, k) => ({ n: k + 1, role: 'Site Manager', company: `Roofs ${n}` }))); };
@@ -236,7 +236,7 @@ test('the model: one call for 10 blocks, answered blocks cached, never asked twi
   assert.equal(find(w, 'Pat Number3').company, 'Roofs 3');
   assert.equal(find(w, 'Pat Number3').role_text, 'Site Manager');
   // cached by hash: a second backfill and the live queue make no call
-  await svc.backfill(); const m = w.addMail('pat3@co3.example', `x\n\nThanks,\nPat Number3\nSite Manager\nGreen Roofs 3\n054-5550103`, '2026-05-01T10:00:00Z'); svc.enqueue(m); await svc.tick();
+  await svc.backfill(); const m = w.addMail('pat3@co3.example', `x\n\nThanks,\nPat Number3\nSite Manager\nGreen Roofs C\n054-5550103`, '2026-05-01T10:00:00Z'); svc.enqueue(m); await svc.tick();
   assert.equal(prompts.length, 2);
   // a failing model leaves the person's signature unresolved (retried later) but the regex part is not lost
   const w2 = world(); w2.store.createPerson(w2.owner, { name: 'Pat One', emails: ['p1@c.example'] }); w2.addMail('p1@c.example', 'x\n\nThanks,\nPat One\nSite Manager\nGreen Roofs\n054-5550100', '2026-03-01T10:00:00Z');
@@ -324,4 +324,11 @@ test('the runner: the live queue is read on a tick, the model call is job "signa
   const calls = () => w.db.prepare("SELECT COUNT(*) c FROM run_usage WHERE job='signature'").get().c;
   const m2 = w.addMail('tali.roe@nova.example', 'again\n\nBest,\nTali Roe\nSite Manager\nGreen Roofs\n054-5550101', '2026-03-05T10:00:00Z'); require('../lib/signatures').enqueueMail(w.db, m2);
   await runner.signatureTickOnce(); assert.equal(calls(), 2, 'the same signature (same hash) is never parsed twice');
+});
+
+test('a comma inside a title stays in the title; a title and a company on one line are split; address lines are not role or company', () => {
+  const a = S.extract({ text: 'ok\n\nSincerely\nMark Hill\nVice President, Operations\nHill & Partners Consulting\n03-1234567' }, { names: ['Mark Hill'] });
+  assert.equal(a.role, 'Vice President, Operations'); assert.equal(a.company, 'Hill & Partners Consulting'); assert.equal(a.needsModel, false);
+  const b = S.extract({ text: 'ok\n\nתודה\nרון בר\nמהנדס ביצוע, חברת דוגמה לבנייה בע"מ\nשד\' הרצל 12, תל אביב\n050-1112222' }, { names: ['רון בר'] });
+  assert.equal(b.role, 'מהנדס ביצוע'); assert.equal(b.company, 'חברת דוגמה לבנייה בע"מ'); assert.equal(b.needsModel, false);
 });
