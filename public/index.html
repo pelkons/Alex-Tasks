@@ -947,7 +947,7 @@
               <template x-if="!(pp.people||[]).length"><p class="muted pj-empty">עוד לא ידוע מי מעורב</p></template>
               <ul class="sl">
                 <template x-for="pe in (pp.people || [])" :key="pe.id">
-                  <li><button type="button" class="sl-row pe" @click="go('/people')"><span class="av" x-text="(pe.name_he||'?').trim().charAt(0)"></span><span class="sl-t" x-text="pe.name_he"></span><span class="sl-m" x-text="[pe.role_text, pe.company].filter(Boolean).join(' · ') || ' '"></span></button></li>
+                  <li><button type="button" class="sl-row pe" @click="go('/people/'+pe.id)" :title="'כרטיס של '+pe.name_he"><span class="av" x-text="(pe.name_he||'?').trim().charAt(0)"></span><span class="sl-t" x-text="pe.name_he"></span><span class="sl-m" x-text="[pe.role_text, pe.company].filter(Boolean).join(' · ') || ' '"></span></button></li>
                 </template>
               </ul>
             </section>
@@ -1783,7 +1783,7 @@
       <h2 class="sec-h" x-text="grp.title"></h2>
       <div class="grid-list">
         <template x-for="p in grp.items" :key="p.id">
-          <div class="card item">
+          <div class="card item" :data-person="p.id">
             <div class="item-h">
               <div class="name"><span x-text="personLabel(p)"></span>
                 <span class="sub" x-text="roleLabel(p.role)+' · '+openCountFor(p)+' משימות פתוחות'"></span></div>

@@ -156,6 +156,7 @@ function app() {
       if ((m = /^\/email\/(\d+)$/.exec(path))) return { name: 'email', id: +m[1] };
       if (path === '/projects') return { name: 'projects', id: null };
       if (path === '/people') return { name: 'people', id: null };
+      { const pm = /^\/people\/(\d+)$/.exec(path); if (pm) return { name: 'people', id: +pm[1] }; } // one person's card, opened and scrolled to
       if (path === '/protocols') return { name: 'protocols', id: null };
       if (path === '/calendar') return { name: 'calendar', id: null };
       if (path === '/setup') { const st = new URLSearchParams(location.search).get('s'); return { name: 'setup', id: null, step: WZ_STEPS.some((x) => x.id === st) ? st : null }; }
@@ -200,6 +201,11 @@ function app() {
         else if (r.name === 'mail') await this.mailEnter(prev);
         else if (r.name === 'email') { this.mailThreadOpen = null; await this.loadEmail(r.id); }
         else if (r.name === 'calendar') { await this.loadBoot(); await this.loadCalendar(); }
+        else if (r.name === 'people' && r.id) { // a name clicked elsewhere (a project's contacts): open that person's card and bring it into view
+          await this.loadBoot();
+          try { this.personCard = await this.api('GET', '/api/people/' + r.id); } catch (e) { this.fail(e); }
+          this.$nextTick(() => setTimeout(() => { const el = document.querySelector(`[data-person="${r.id}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }, 80));
+        }
         else if (r.name === 'setup') { await this.loadBoot(); await this.setupEnter(r); }
         else if (r.name === 'settings') {
           // wide screens always show a category (the last one used); on phones /settings is the list of categories
