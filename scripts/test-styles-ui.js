@@ -12,6 +12,8 @@ const OUT = process.env.SHOTS || '/tmp/ui-shots';
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createStyles } = require('../lib/writingstyle'); const { createOutbox } = require('../lib/outbox');
+// a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
   const db = open(process.env.MESIMOT_DB); const store = createStore(db); const S = createStyles({ db, store }); S.ensureSeed();
   const owner = store.ownerId(), a = store.assistantId();
   const person = (name, email) => store.listPeople().find((p) => p.name_he === name) || store.createPerson(owner, { name, emails: email });

@@ -10,6 +10,8 @@ const BASE = process.env.BASE_URL || 'http://127.0.0.1:8111', PW = process.env.M
   let fails = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) fails++; };
   // the owner's last visit to the tab is 3 hours ago: the mail that arrived since then is highlighted (test instance only: it writes the marker directly)
   const local = /127\.0\.0\.1|localhost/.test(BASE) && process.env.MESIMOT_DB;
+// a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
   if (local) { const { open } = require('../lib/db'); const db = open(process.env.MESIMOT_DB); const t = new Date(Date.now() - 3 * 3600e3).toISOString(); db.prepare("DELETE FROM settings WHERE key IN ('mail_visit_last','mail_visit_prev')").run(); db.prepare("INSERT INTO settings (key, value) VALUES ('mail_visit_last', ?)").run(t); db.close && db.close(); }
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   for (const [w, h, tag] of [[1280, 900, 'desktop'], [412, 860, 'phone']]) for (const theme of ['light', 'dark']) {

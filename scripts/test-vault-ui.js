@@ -6,6 +6,8 @@ const fs = require('fs');
 (async () => {
   const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createProtocols } = require('../lib/protocols');
   const vault = require('../lib/vault');
+// a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
   const db = open(process.env.MESIMOT_DB); const store = createStore(db); const knowledge = createKnowledge(db, store); const protocols = createProtocols(db, store, knowledge);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64').toString('base64');
   const SECRET = 'ערבות-בנקאית-סודית-לבדיקה';

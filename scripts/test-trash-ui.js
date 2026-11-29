@@ -14,6 +14,8 @@ const LONG = 'לבדוק עם הקבלן את לוח הזמנים המעודכן
   fs.mkdirSync(OUT, { recursive: true });
   const { open } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createTrash } = require('../lib/trash');
   const { createKnowledge } = require('../lib/knowledge'); const { createChat } = require('../lib/chat'); const { createCalendar } = require('../lib/calendar'); const { createFilters } = require('../lib/filters');
+// a UI check seeds its own data: it may only ever open a TEST database, never the live one (a run without MESIMOT_DB once wrote test mail and cost cards into the owner's data)
+{ const _p = require('path'); const _db = process.env.MESIMOT_DB; if (!_db || _p.resolve(_db) === _p.resolve(require('../lib/db').DEFAULT_DB)) { console.error('refusing to run: set MESIMOT_DB to a TEST database (scripts/testenv.sh env)'); process.exit(2); } }
   const db = open(process.env.MESIMOT_DB); const store = createStore(db); const trash = createTrash({ db, store }); const knowledge = createKnowledge(db, store); const chat = createChat(db, store, knowledge);
   const owner = store.ownerId(), a = store.assistantId();
   const seed = () => {
