@@ -202,3 +202,14 @@ test('health: one update line, yellow only when the last update failed', async (
   put({ state: 'development', current: '0.1.0' }); assert.equal((await line()).status, 'ok'); assert.match((await line()).message, /גרסת פיתוח/);
   put({ state: 'available', latest: '0.2.0', last: { ok: false, version: '0.2.0' } }); assert.equal((await line()).status, 'warn');
 });
+
+test('a fresh installation gets the Alex Link installer of its own release (not only after an update); nothing when the release has none', async () => {
+  const a = assetWorld(); const { upd } = mk(a.u, { fetch: a.fetch, connector: conn() });
+  const cur = JSON.parse(fs.readFileSync(path.join(a.u, 'package.json'), 'utf8')).version;
+  const r = await upd.ensureAlexLink();
+  assert.equal(r.status, 'published'); assert.ok(a.seen[0].includes(`/releases/download/v${cur}/`), 'the release of the installed version first');
+  assert.ok(fs.existsSync(path.join(a.dir, 'AlexLink-Setup-2.0.0.exe')));
+  assert.equal(upd.state().alexlink.status, 'published', 'recorded for the daily check');
+  const b = assetWorld({ none: true }); const u2 = mk(b.u, { fetch: b.fetch, connector: conn() }).upd;
+  assert.equal((await u2.ensureAlexLink()).status, 'none');
+});

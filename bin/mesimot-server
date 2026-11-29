@@ -14,4 +14,6 @@ function startIngest() {
   if (!host) { console.warn('ingest listener not started: no Tailscale address'); return; }
   createIngestApp({ ingest: app.ingest, outbox: app.outbox, connector: app.connector, presence: app.presence }).listen({ host, port: iport }).then(() => console.log(`ingest listening on ${host}:${iport} (Tailscale only)`)).catch((e) => console.error('ingest listener failed:', e.message));
 }
-app.listen({ host: '127.0.0.1', port }).then(() => { console.log(`mesimot listening on 127.0.0.1:${port}`); app.semantic.startIndexer(); startIngest(); }).catch((e) => { console.error(e); process.exit(1); });
+app.listen({ host: '127.0.0.1', port }).then(() => { console.log(`mesimot listening on 127.0.0.1:${port}`); app.semantic.startIndexer(); startIngest();
+  // a fresh installation has no Alex Link installer yet: fetch the signed one of its release from GitHub (once a day at most; never blocks the site)
+  setTimeout(() => { try { const c = require('../lib/connector'); const last = app.updater.state().alexlink; if (c.publishedVersion() && last && Date.now() - Date.parse(last.checked_at || 0) < 86400000) return; app.updater.ensureAlexLink().then((r) => console.log('alexlink installer:', r.status, r.version || r.error || '')).catch(() => {}); } catch { /* never fatal */ } }, 15000); }).catch((e) => { console.error(e); process.exit(1); });
