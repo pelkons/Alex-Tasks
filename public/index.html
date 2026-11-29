@@ -1483,6 +1483,17 @@
                 <template x-for="j in (cg ? cg.jobs : [])" :key="j.job"><div class="u-r cg-r"><span x-text="j.label"></span><span x-text="usd(j.per_run_usd)"></span><span x-text="j.runs_per_unit + ' ריצות ל' + j.unit"></span><span x-text="j.basis === 'history' ? 'היסטוריה' : 'הערכה גסה'"></span></div></template></div>
             </details>
           </div>
+          <h3 class="set-h" data-test="cq-h">איכות סגירת משימות</h3>
+          <div class="set-group" data-test="cq" x-init="loadClosureQuality()">
+            <div class="set-row set-col"><small>כשאתה סוגר משימה ביד, אלכס מחפש את המייל שסגר אותה בפועל ורושם אם המערכת הייתה צריכה לתפוס אותה לבד, ולמה לא. כך רואים אם הזיהוי משתפר. אין כאן פעולה: רק מידע.</small></div>
+            <div class="set-row" x-show="cq"><span class="set-l"><b>30 הימים האחרונים</b><small x-text="cq ? (cq.closings + ' סגירות ידניות · ' + cq.with_evidence + ' עם מייל שהוכיח את זה · ' + cq.missed + ' פספוסים' + (cq.pending ? ' · ' + cq.pending + ' בבדיקה' : '')) : ''"></small></span>
+              <span class="set-v" data-test="cq-recall" x-text="cq && cq.recall !== null ? Math.round(cq.recall * 100) + '% נתפסו' : 'אין עדיין נתונים'"></span></div>
+            <template x-for="r in (cq ? cq.by_reason : [])" :key="r.reason"><div class="set-row"><span class="set-l"><b x-text="r.label"></b></span><span class="set-v" x-text="r.n"></span></div></template>
+            <div class="set-row set-col" x-show="cq && (cq.recurring.people.length || cq.recurring.projects.length)"><small x-text="'חוזרים: ' + [...(cq ? cq.recurring.people : []), ...(cq ? cq.recurring.projects : [])].map((x) => x.name + ' (' + x.n + ')').join(', ')"></small></div>
+            <details class="set-row set-col set-more" x-show="cq && cq.misses.length"><summary>הפספוסים האחרונים</summary>
+              <template x-for="m in (cq ? cq.misses : [])" :key="m.task_id + '-' + m.email_id"><p class="sm"><b x-text="'#' + m.task_id + ' ' + (m.title || '')"></b><br><span x-text="m.label"></span><span x-show="m.quote" x-text="' · «' + m.quote + '»'"></span></p></template>
+            </details>
+          </div>
         </div>
       </template>
 
@@ -1989,13 +2000,13 @@
           <template x-if="m.proposal_batch && proposalCards[m.proposal_batch]">
             <div>
               <div class="imp-t"><b x-text="proposalCards[m.proposal_batch].title"></b><span class="muted" x-text="proposalCards[m.proposal_batch].open+' ממתינות · '+proposalCards[m.proposal_batch].applied+' אושרו · '+proposalCards[m.proposal_batch].rejected+' נדחו'"></span></div>
-              <div class="prop-actions" x-show="proposalCards[m.proposal_batch].open>0 && proposalCards[m.proposal_batch].kind!=='bench' && proposalCards[m.proposal_batch].kind!=='project'"><button class="btn small primary" @click="approveProposals(m.proposal_batch)">אשר הכל</button><button class="btn small" @click="approveProposals(m.proposal_batch, true)">אשר נבחרים</button><button class="btn small ghost" @click="selectProposals(m.proposal_batch, true)">סמן הכל</button><button class="btn small ghost" @click="selectProposals(m.proposal_batch, false)">נקה</button></div>
+              <div class="prop-actions" x-show="proposalCards[m.proposal_batch].open>0 && proposalCards[m.proposal_batch].kind!=='bench' && proposalCards[m.proposal_batch].kind!=='project'"><button class="btn small primary" @click="approveProposals(m.proposal_batch)" x-text="proposalCards[m.proposal_batch].kind==='closure' ? '✓ סגור הכל' : 'אשר הכל'">אשר הכל</button><button class="btn small" @click="approveProposals(m.proposal_batch, true)">אשר נבחרים</button><button class="btn small ghost" @click="selectProposals(m.proposal_batch, true)">סמן הכל</button><button class="btn small ghost" @click="selectProposals(m.proposal_batch, false)">נקה</button></div>
               <div class="prop-list">
                 <template x-for="it in proposalCards[m.proposal_batch].items" :key="it.id">
                   <div class="prop-row" :class="[it.status, it.email ? 'pq' : '']">
                     <template x-if="it.email">
                       <div class="pq-card">
-                        <div class="pq-seq" x-show="it.of > 1"><b x-text="'שאלה '+it.seq+'/'+it.of"></b></div>
+                        <div class="pq-seq" x-show="it.of > 1"><b x-text="(it.kind==='task_close' ? 'משימה ' : 'שאלה ')+it.seq+'/'+it.of"></b></div>
                         <div class="pq-meta"><b x-text="it.email.sender"></b> · <span x-text="it.email.when"></span><span x-show="it.email.project"> · <span x-text="it.email.project"></span></span></div>
                         <div class="pq-subj" x-text="it.email.subject"></div>
                         <div class="pq-sum sm" x-show="it.summary" x-text="'בקצרה: '+it.summary"></div>

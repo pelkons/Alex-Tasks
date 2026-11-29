@@ -123,7 +123,7 @@ async function haiku(db, prompt, job = 'closure_eval') {
   const agents = require('../lib/agents');
   const a = agents.createAgent('claude-code');
   fs.mkdirSync(path.join(os.tmpdir(), 'closure-eval-scratch'), { recursive: true });
-  const r = await a.run({ prompt, workdir: path.join(os.tmpdir(), 'closure-eval-scratch'), allowedCommands: [], readPaths: [], writePaths: [], model: 'haiku', effort: 'low', timeoutMs: 180000, maxTurns: 2 });
+  const r = await a.run({ prompt, workdir: path.join(os.tmpdir(), 'closure-eval-scratch'), allowedCommands: [], readPaths: [], writePaths: [], model: 'haiku', effort: String(arg('effort', 'low')), timeoutMs: 180000, maxTurns: 2 });
   const cost = r.usage?.cost_usd || 0; costTotal += cost; calls++;
   try { require('../lib/usage').createUsage(db).record({ job, adapter: 'claude-code', model: 'haiku', usage: r.usage, error: r.error, duration_ms: r.usage?.api_ms }); } catch { /* the copy only */ }
   const m = r.text && /[\[{][\s\S]*[\]}]/.exec(r.text);
@@ -362,6 +362,21 @@ async function checkStep(app, label) {
   console.log(JSON.stringify(rep, null, 1));
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------- the nightly sweep (section 4) on the copy, as of the time of the snapshot: what card would the owner have got?
+async function sweepStep(app, label) {
+  const { db, closure, store } = app;
+  const last = db.prepare(`SELECT MAX(${MAIL_DATE}) d FROM emails e`).get().d;
+  asOf(app, '9999'); // the state of the snapshot itself
+  const captured = []; const proposals = { createBatch: (kind, title, items) => { captured.push(...items); return 1; } };
+  const cost0 = costTotal;
+  const res = await closure.sweep({ ask: async (prompt) => (await haiku(db, prompt, 'closure')).text, proposals, force: true, nowDate: new Date(String(last)) });
+  const rows = captured.map((c) => { const pl = JSON.parse(c.payload); const mail = pl.email_id ? mailInfo(db, pl.email_id) : null; return { task: c.target_id, title: clip(store.getTask(c.target_id).title, 100), verdict: pl.verdict, quote: pl.quote, mail: pl.email_id, mail_subject: mail ? clip(mail.original_subject || mail.subject, 70) : null, mail_dir: mail ? mail.direction : 'chat', label: null }; });
+  const rep = { label, at: new Date().toISOString(), now: String(last), result: res, cost_usd: +(costTotal - cost0).toFixed(4), cards: rows.length };
+  writeJson(`sweep-${label}.json`, { ...rep, rows });
+  console.log(JSON.stringify(rep, null, 1)); for (const r of rows) console.log(`  #${r.task} [${r.verdict}] ${r.title}\n      «${r.quote}» — ${r.mail_dir} ${r.mail_subject || ''}`);
+}
+
 // ---------------------------------------------------------------------------------------------------------------- main
 (async () => {
   const cmd = process.argv[2];
@@ -372,6 +387,7 @@ async function checkStep(app, label) {
   if (cmd === 'cases') return cases(app);
   if (cmd === 'measure') return measure(app, String(arg('label', 'run')));
   if (cmd === 'features') return features(app, String(arg('label', 'run')));
+  if (cmd === 'sweep') return sweepStep(app, String(arg('label', 'run')));
   if (cmd === 'check') return checkStep(app, String(arg('label', 'run')));
   console.error('usage: closure-eval.js snapshot|prepare|cases|measure|check (see the header of this file)'); process.exit(2);
 })().catch((e) => { console.error(e.stack || e.message); process.exit(1); });

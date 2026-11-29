@@ -65,6 +65,7 @@ Secrets live in `~/.config/mesimot/` (`env`, `db.key`, `outbox-sign.key`, `vapid
 | Updates and releases | `lib/updater.js`, `bin/mesimot` (`update`), `scripts/release.sh`, `CHANGELOG.md` | `docs/UPDATES.md` |
 | First-run wizard | `lib/setup.js`, `public/partials/setup.html`, `lib/envfile.js` | `docs/SETUP.md` |
 | Site and API | `lib/server.js`, `lib/auth.js`, `lib/store.js`, `lib/db.js` (migrations are additive) | `docs/ARCHITECTURE.md` |
+| Task closure (every open task scored against every mail; closure check; nightly sweep card; the owner's manual closings) | `lib/closure.js` (score, check, sweep, learning), hooks in `lib/context.js` (`gather`) and `lib/runner.js` (`closureCheck`, `closureSweepOnce`, `closureLearnOnce`), evaluation `scripts/closure-eval.js` | `docs/CLOSURE-PLAN.md` |
 | Search and questions | `lib/search.js`, `lib/semantic.js`, `lib/ask.js` | `docs/ARCHITECTURE.md` |
 
 ## How the assistant is run

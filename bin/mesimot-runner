@@ -3,7 +3,8 @@
 const { createRunner, open } = require('../lib/runner');
 const runner = createRunner(open(process.env.MESIMOT_DB));
 const YES = process.argv.includes('--yes'); // the cost gate (docs/COST-GATE.md): bulk work above the threshold needs the owner's explicit --yes
-if (process.argv.includes('--reconcile')) runner.reconcileOnce().then((ok) => { console.log(ok ? 'reconciliation done' : 'another run is active, gave up'); process.exit(ok ? 0 : 1); });
+if (process.argv.includes('--reconcile')) runner.reconcileOnce().then(async (ok) => { console.log(ok ? 'reconciliation done' : 'another run is active, gave up'); try { console.log('closure sweep:', JSON.stringify(await runner.closureSweepOnce())); } catch (e) { console.error('closure sweep failed:', e.message); } process.exit(ok ? 0 : 1); }); // the nightly sweep rides on the reconciliation timer
+else if (process.argv.includes('--closure-sweep')) runner.closureSweepOnce({ force: process.argv.includes('--force') }).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }).catch((e) => { console.error(e); process.exit(1); });
 else if (process.argv.includes('--housekeeping')) runner.housekeepingOnce(process.argv.includes('--dry-run')).then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });
 else if (process.argv.includes('--mentions-backfill')) { console.log(JSON.stringify(runner.entities.backfill())); process.exit(0); }
 else if (process.argv.includes('--names')) runner.nameFixOnce().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });
