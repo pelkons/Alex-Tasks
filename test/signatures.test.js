@@ -346,7 +346,7 @@ test('checks in code: a department is not a company, a name is not a title, a do
   assert.equal(c('Associate Director', null, ['Dana Director']).role, 'Associate Director'); // one word of the name is not a name
 });
 test('phones: the fax behind a tel: link, a colleague\'s labelled number and 972 without the plus', () => {
-  const blk = S.extract({ text: 'ok\n\nBest regards,\nSivan Atias\nPartner\nT  972-3-7540804 <tel:+972-3-7540804>   F  972-77-2205804 <tel:+972-77-2205804>\n <https://safelinks.example/?url=x>' }, { names: ['Sivan Atias'] });
+  const blk = S.extract({ text: 'ok\n\nBest regards,\nSivan Alon\nPartner\nT  972-3-7540804 <tel:+972-3-7540804>   F  972-77-2205804 <tel:+972-77-2205804>\n <https://safelinks.example/?url=x>' }, { names: ['Sivan Atias'] });
   assert.deepEqual(blk.phones, ['+972-3-7540804']); assert.doesNotMatch(blk.block, /tel:|safelinks/);
   const two = S.extract({ text: 'x\n\nבברכה,\nמירון\nדוגמה אדריכלים בע"מ\nטל: 02-1234567, פקס: 02-1234568\nדודי: 054-1112222 מירון: 054-3334444' }, { names: ['מירון כהן'] });
   assert.deepEqual(two.phones, ['02-1234567', '054-3334444']);
@@ -404,4 +404,10 @@ test('a Hebrew "on <date> from <name> <address>:" line ends the newest message; 
   assert.deepEqual(x.phones, ['02-5400430']); assert.equal(x.company, 'קראוס חברה למדידות בע"מ'); assert.doesNotMatch(x.block, /04-8363860/);
   const en = S.extract({ text: 'x\n\nRegards,\nRomi Katz\nSecretary\nMYS Architects | Tel:+ 972 3 6158000 | Fax:+ 972 3 6158001\nromik@mys.example' }, { names: ['Romi Katz'], from: 'romik@mys.example' });
   assert.deepEqual(en.phones, ['+972 3 6158000']);
+});
+
+test('the sender check also takes a prefix of the address name ("sivana@" and "Sivan") and a Hebrew one-letter prefix', () => {
+  assert.ok(S.extract({ text: 'x\n\nBest regards,\nAnn and Sivan\n Sivan Alon\nPartner\nT  972-3-7540804' }, { names: ['Someone Else'], from: 'sivana@lawco.example' }));
+  assert.ok(S.mentionsSender('אילנה וסיוון\n03-1234567', ['סיוון אטיאס'], 'x@y.example'));
+  assert.equal(S.mentionsSender('Tom Stone\n03-1234567', ['Dana Reed'], 'dana@reed.example'), false);
 });
