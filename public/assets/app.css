@@ -998,6 +998,12 @@ body.chat-collapsed .chat-bar .bar-chev { display: block; }
 .mc-subj { font-size: .9rem; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mail-card .corr-row .c-sum { font-size: .85rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .att-list { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 10px; }
+/* attachments are folded by default, so every mail in the list takes the same small space */
+.mail-card .att-tog { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--primary); font: inherit; font-size: .88rem; cursor: pointer; text-align: start; }
+.mail-card .att-tog:hover { background: var(--surface-2); }
+.mail-card .att-tog::after { content: '▾'; font-size: .8rem; transition: transform .15s; }
+.mail-card .att-tog.open::after { transform: rotate(180deg); }
+.mail-card .att-tog.open + .att-list { padding-top: 2px; }
 .mail-card .att-row { margin: 0; padding: 6px 10px; border: 0; border-radius: 10px; background: var(--surface-2); align-items: center; }
 .mail-card .att-main { font-size: .84rem; gap: 1px; }
 .mail-card .att-main b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

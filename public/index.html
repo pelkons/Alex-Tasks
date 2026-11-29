@@ -269,13 +269,14 @@
         <section class="cs corr" data-sec="mail" x-show="mailCards().length">
           <h3 class="cs-h"><span>התכתבות</span><span class="cs-n" x-text="mailCards().length"></span></h3>
           <template x-for="c in mailCards()" :key="c.id">
-            <article class="mail-card" :class="{'is-src': c.src}">
+            <article class="mail-card" :class="{'is-src': c.src}" x-data="{att: false}">
               <button type="button" class="corr-row" @click="go('/email/'+c.id)" :title="'פתיחת המייל: '+c.subject">
                 <span class="mc-top"><b class="mc-from" x-text="c.from"></b><span class="rel" :class="c.relation" x-show="c.relation" x-text="relHe(c.relation)"></span><span class="mc-date" x-text="dayTime(c.date)" :title="fmtDateTime(c.date)"></span></span>
                 <span class="mc-subj" dir="auto" x-text="c.subject"></span>
                 <span class="c-sum" dir="auto" x-show="c.summary" x-text="c.summary"></span>
               </button>
-              <div class="att-list" x-show="c.files.length">
+              <button type="button" class="att-tog" x-show="c.files.length" :class="{open: att}" @click="att = !att" :aria-expanded="att" data-test="att-tog" x-text="'📎 '+(c.files.length===1 ? 'קובץ מצורף אחד' : c.files.length+' קבצים מצורפים')"></button>
+              <div class="att-list" x-show="att && c.files.length">
                 <template x-for="f in c.files" :key="f.id">
                   <div class="att-row" :title="f.summary ? '' : (f.chunks ? 'אלכס עדיין לא סיכם את הקובץ' : 'אין טקסט לקריאה בקובץ')"><span class="att-ic" x-text="fileIcon(f)"></span>
                     <span class="att-main"><b dir="auto" x-text="f.name"></b>
