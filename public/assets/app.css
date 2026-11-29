@@ -1847,3 +1847,7 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
 /* row size: three letters of growing size, not three look-alike line icons */
 .density .dz { display: inline-block; line-height: 1; font-weight: 700; }
 .density .dz-s { font-size: 12px; } .density .dz-m { font-size: 16px; } .density .dz-l { font-size: 21px; }
+
+/* the task number never touches the date next to it (the compact rows put the dates inline) */
+.dates .tno { padding-inline: 10px 2px; }
+body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
