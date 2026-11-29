@@ -92,7 +92,7 @@ test('a reminder about one task has only done and tomorrow; an answer to the own
   const before = chat.sendChat(store.assistantId(), { text: 'הודעה ישנה' });
   await bind();
   assert.equal(await tg.deliverPending(), 0, 'old history is not replayed');
-  const t = store.createTask(store.assistantId(), { title: 'לבדוק חוזה', due: '2026-12-01' });
+  const t = store.createTask(store.assistantId(), { title: 'לבדוק חוזה', due: '2030-03-15' }); // far from "tomorrow": the snooze must visibly move it on any run date
   chat.sendChat(store.assistantId(), { text: 'פתחתי משימה', task: String(t.id) });
   assert.equal(await tg.deliverPending(), 1);
   const msg = sent().pop();
@@ -109,7 +109,7 @@ test('a reminder about one task has only done and tomorrow; an answer to the own
   // snooze
   await tg.handleUpdate({ update_id: 20, callback_query: { id: 'cb1', data: `snooze:${t.id}`, message: { chat: { id: OWNER_CHAT }, message_id: 55 } } });
   const afterSnooze = store.getTask(t.id);
-  assert.notEqual(afterSnooze.due_date, '2026-12-01');
+  assert.notEqual(afterSnooze.due_date, '2030-03-15');
   assert.equal(afterSnooze.due_source, 'manual');
   assert.ok(db.prepare("SELECT 1 FROM events e JOIN people p ON p.id=e.actor_id WHERE e.entity='task' AND e.field='due_date' AND p.role='owner' AND e.processed_at IS NULL").get());
   // done

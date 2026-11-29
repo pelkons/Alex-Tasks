@@ -19,7 +19,7 @@ function setup(over = {}) {
     nowMs: () => state.now, localUrl: 'http://x', password: 'pw', apiToken: 't', backupDir: bdir, dbFile: path.join(TMP, 'none.db'),
     systemctl: (a) => { calls.push(a.join(' ')); const u = a[a.length - 1].replace(/\.(timer|service)$/, ''); if (a[0] === 'is-active') return { code: 0, stdout: state.down.has(u) ? 'inactive' : 'active' }; if (a[0] === 'show') return { code: 0, stdout: 'success' }; return { code: 0, stdout: '' }; },
     fetch: async (url) => { if (/getMe/.test(url)) return { ok: true, json: async () => ({ ok: state.tg }) }; return { ok: true, status: 200, json: async () => (/tasks/.test(url) ? [{ id: 1 }] : /chat/.test(url) ? [{}] : {}) }; },
-    smoke: async () => state.smoke, tgToken: 'T', tgBase: 'http://tg', chrome: 'x',
+    smoke: async () => state.smoke, tgToken: 'T', tgBase: 'http://tg', chrome: 'x', retryMs: 0,
     isQuiet: () => state.quiet, tell: async (t) => { told.push(t); return 'telegram' }, ...over });
   return { db, store, h, state, told, calls };
 }
@@ -90,11 +90,11 @@ test('data: an old backup, a failed integrity check and a jump of open attention
 });
 
 test('quick mode (the post-deploy gate): only UI and APIs; fails on a critical red, not on the mirror alone', async () => {
-  const s = setup(); let n = 0; s.h = createHealth(s.db, s.store, { nowMs: () => s.state.now, localUrl: 'http://x', password: 'pw', apiToken: 't', chrome: 'x', fetch: async (u) => ({ ok: true, status: 200, json: async () => (/tasks/.test(u) ? [{ id: 1 }] : []) }), tell: async () => {},
+  const s = setup(); let n = 0; s.h = createHealth(s.db, s.store, { retryMs: 0, nowMs: () => s.state.now, localUrl: 'http://x', password: 'pw', apiToken: 't', chrome: 'x', fetch: async (u) => ({ ok: true, status: 200, json: async () => (/tasks/.test(u) ? [{ id: 1 }] : []) }), tell: async () => {},
     smoke: async ({ url }) => (++n && /workers|mirror/.test(url) ? { ok: false, problems: ['x'], facts: {} } : { ok: true, problems: [], facts: { rows: 2, chat_bubbles: 1 } }) });
   require('../lib/config').get().public_url = 'https://tasks.example'; require('../lib/config').get().mirror_url = 'https://mirror.workers.example';
   const r = await s.h.run({ quick: true }); assert.deepEqual(r.results.map((x) => x.id).filter((x) => x.startsWith('svc') || x.startsWith('pipe')), []); assert.equal(by(r, 'ui:mirror').status, 'red'); assert.equal(r.ok, true, 'a red mirror does not fail the gate');
-  s.h = createHealth(s.db, s.store, { nowMs: () => s.state.now, localUrl: 'http://x', password: 'pw', apiToken: 't', chrome: 'x', fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }), tell: async () => {}, smoke: async () => ({ ok: false, problems: ['blank'], facts: {} }) });
+  s.h = createHealth(s.db, s.store, { retryMs: 0, nowMs: () => s.state.now, localUrl: 'http://x', password: 'pw', apiToken: 't', chrome: 'x', fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }), tell: async () => {}, smoke: async () => ({ ok: false, problems: ['blank'], facts: {} }) });
   assert.equal((await s.h.run({ quick: true })).ok, false);
 });
 
@@ -118,4 +118,12 @@ test('MCP line: shown (without an alert) when the tools are on or refusals exist
   r = await s.h.run(); const line = by(r, 'mcp:errors');
   assert.ok(line && line.status === 'ok' && line.alert === false && /1 סירובים/.test(line.message), JSON.stringify(line));
   assert.equal(r.ok, true); assert.equal(s.told.length, 0);
+});
+
+test('a one-off network blip is tried again: a smoke test or getMe that fails once and then passes is green and alerts nothing', async () => {
+  let n = 0, g = 0;
+  const s = setup({ smoke: async () => (n++ === 0 ? { ok: false, problems: ['בדיקת הדפדפן נכשלה: TypeError: Failed to fetch'], facts: {} } : { ok: true, facts: { rows: 3, chat_bubbles: 1 }, problems: [] }),
+    fetch: async (url) => { if (/getMe/.test(url)) { if (g++ === 0) throw new Error('fetch failed'); return { ok: true, json: async () => ({ ok: true }) }; } return { ok: true, status: 200, json: async () => (/tasks/.test(url) ? [{ id: 1 }] : /chat/.test(url) ? [{}] : {}) }; } });
+  const r = await s.h.run();
+  assert.equal(by(r, 'ui:local').status, 'ok'); assert.equal(by(r, 'tg').status, 'ok'); assert.equal(s.told.length, 0, s.told.join('|'));
 });
