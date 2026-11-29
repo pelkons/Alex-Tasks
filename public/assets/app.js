@@ -60,7 +60,7 @@ function app() {
     editing: null, form: {}, mergeInto: '', showAllOverdue: false,
     toastMsg: '', toastErr: false, _toastT: null, dlg: null,
     // stage 2
-    chatMsgs: [], lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
+    chatMsgs: [], cpSel: 'ctx', lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
     showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, usage: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any' }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
     sq: { q: '', kind: '', project: '', person: '', from: '', to: '', archive: false, mailArchive: true }, arc: { q: '', project: '', person: '', from: '', to: '', items: [], total: 0, loading: false },  sres: null, sErr: '',
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
@@ -77,7 +77,9 @@ function app() {
       this.density = MesimotLayout.density();
       // phone: while the chat sheet is open the page behind it must not scroll (a swipe on the sheet used to move the task list)
       this.$watch('chatOpen', (v) => document.documentElement.classList.toggle('chat-lock', !!v));
-      for (const k of ['chatText', 'tcText', 'sc.text']) this.$watch(k, () => this.resizeComposers());
+      // the chat panel of a project page shows the project's chat; the choice (project / main) holds while the owner stays on that page
+      this.$watch(() => { const c = this.cpCtx(); return c ? c.ref : ''; }, (ref) => { this.cpSel = 'ctx'; if (ref) { if (ref.startsWith('project:')) this.scLoad(ref); this.scScroll(); } });
+      for (const k of ['chatText', 'sc.text']) this.$watch(k, () => this.resizeComposers());
       // never let the browser open a dropped file (it would leave the app): dragging files over anything that is not a drop zone does nothing
       for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); if (t === 'drop') this.dropping = null; } });
       window.addEventListener('dragend', () => { this.dropping = null; });
@@ -613,19 +615,25 @@ function app() {
     // the MAIN chat: unscoped messages (plus answers to a conversation the owner started in Telegram); scoped conversations only when the toggle is on
     isMainMsg(m) { return !!m && (!m.scope || !!m.in_main); },
     chatView() { try { const all = Array.isArray(this.chatMsgs) ? this.chatMsgs : []; return all.filter((m) => m && (this.chatTaskMsgs || this.isMainMsg(m))); } catch (e) { return []; } },
-    // the task conversation grows with the card (no box of its own): when a message is added to the open task, the newest one is brought into view (opening a card never jumps)
-    scrollTaskFeed() {
-      this.$nextTick(() => {
-        const d = this.detail; if (!d) return; const n = (d.thread || []).length + (this.busy() ? 1 : 0); const prev = this._tcSeen; this._tcSeen = { id: d.id, n };
-        if (!prev || prev.id !== d.id || n <= prev.n) return;
-        const items = document.querySelectorAll('.tchat .tc-feed > .tc-item, .tchat .tc-feed > .thinking-b:not([style*="display: none"])'); const last = items[items.length - 1];
-        if (last) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      });
-    },
+    scrollTaskFeed() { this.scScroll(); },
     // ENTITY-SCOPED chat (project / person / protocol / calendar day): the same thread component as the task chat; the ref is e.g. 'project:5'
     // a project's chat also shows the conversations inside its tasks (each with its task); other entities show only their own thread
     scMsgs(ref) { const pm = /^project:(\d+)$/.exec(String(ref || '')); return (this.chatMsgs || []).filter((m) => m && ((m.scope === 'entity' && m.scope_ref === ref) || (pm && m.scope === 'task' && m.task_project_id === +pm[1]))); },
     scScroll() { this.$nextTick(() => document.querySelectorAll('.sc-feed').forEach((f) => { f.scrollTop = f.scrollHeight; })); },
+    // the chat panel's context: on a project page the project's chat (its own thread plus the conversations inside its tasks), on an open task card
+    // that task's chat; everywhere else the main chat. The choice (context / main) holds while the owner stays on that page.
+    cpCtx() {
+      const r = this.route; if (!r || !r.id) return null;
+      const pj = this.pp && this.pp.project;
+      if (r.name === 'projects' && pj && pj.id === r.id) return { kind: 'project', ref: 'project:' + pj.id, id: pj.id, name: pj.name_he, label: 'הפרויקט', noun: 'הפרויקט' };
+      if (r.name === 'task' && this.detail && this.detail.id === r.id) return { kind: 'task', ref: 'task:' + r.id, id: r.id, name: '#' + r.id + ' ' + this.clipText(this.detail.title || '', 30), label: 'המשימה', noun: 'המשימה' };
+      return null;
+    },
+    cpMode() { return !!this.cpCtx() && this.cpSel === 'ctx'; },
+    cpMsgs() { const c = this.cpCtx(); if (!c) return []; return c.kind === 'task' ? ((this.detail && this.detail.thread) || []) : this.scMsgs(c.ref); },
+    cpThinking() { const c = this.cpCtx(); return !!c && this.busy() && (c.kind === 'task' || this.sc.waiting === c.ref); },
+    cpTitle() { const c = this.cpMode() ? this.cpCtx() : null; return c ? 'צ׳אט עם אלכס · ' + c.name : 'צ׳אט עם אלכס'; },
+    cpSwitch(v) { this.cpSel = v; if (v === 'ctx') this.scScroll(); else this.scrollFeed(); },
     async scLoad(ref) {
       if (!ref || /(null|undefined|NaN)$/.test(String(ref))) return;
       try { const list = await this.api('GET', '/api/chat/scope/' + ref.replace(':', '/')); let add = 0; for (const m of list) { if (!this.chatMsgs.some((x) => x.id === m.id)) { this.normMsg(m); this.chatMsgs.push(m); add++; } } if (add) { this.chatMsgs.sort((a, b) => (a.pos || a.id) - (b.pos || b.id)); this.lastMsgId = Math.max(this.lastMsgId, ...this.chatMsgs.map((m) => m.id)); } } catch (e) { /* the thread is optional */ }
@@ -642,24 +650,7 @@ function app() {
       } catch (e) { this.fail(e); }
       this.sc.sending = false;
     },
-    async sendTaskChat() {
-      const text = this.tcText.trim();
-      if (this.uploading()) { this.toast('ממתינים לסיום העלאת הקבצים'); return; }
-      const files = this.chatFiles.filter((f) => f.done);
-      if (this.tcSending || (!text && !files.length) || !this.detail) return;
-      this.tcSending = true;
-      try {
-        const m = await this.api('POST', '/api/chat', { text, file_ids: files.map((f) => f.id), task_scope: this.detail.id });
-        this.tcText = ''; this.chatFiles = []; this.chatTask = null;
-        document.querySelectorAll('.tc-in').forEach((el) => { el.style.height = 'auto'; });
-        this.normMsg(m);
-        if (m.id > this.lastMsgId && !this.chatMsgs.some((x) => x.id === m.id)) { this.chatMsgs.push(m); this.lastMsgId = m.id; }
-        this.detail.thread = [...(this.detail.thread || []), m];
-        this.awaitingId = m.id; this._awaitSince = Date.now();
-        this.scrollTaskFeed(); this.pollNow();
-      } catch (e) { this.fail(e); }
-      this.tcSending = false;
-    },
+
     async addNote() {
       const text = this.noteText.trim();
       if (!text) return;
@@ -962,7 +953,7 @@ function app() {
     // the thin bar re-opens the chat; when the window cannot hold all panes, the open card pane closes to make room (nothing overlays)
     chatBarClick() {
       if (window.innerWidth < 1024) return this.toggleChat();
-      if (MesimotLayout.reopenNeedsRoom()) { if (this.route.name === 'task') this.closeTask(); else if (this.route.id && ['projects', 'protocols'].includes(this.route.name)) this.go('/' + this.route.name); }
+      if (MesimotLayout.reopenNeedsRoom()) { if (this.route.name === 'task') { MesimotLayout.forceChat(); return; } else if (this.route.id && ['projects', 'protocols'].includes(this.route.name)) this.go('/' + this.route.name); }
       MesimotLayout.setCollapsed(false);
     },
     setDensity(d) { this.density = d; MesimotLayout.setDensity(d); },
@@ -1106,12 +1097,14 @@ function app() {
       if (this.sending || (!text && !this.chatFiles.length)) return;
       this.sending = true;
       try {
-        const m = await this.api('POST', '/api/chat', { text, file_ids: this.chatFiles.map((f) => f.id), ...(this.chatTask ? { task: this.chatTask } : {}), ...(this.replyTo ? { reply_to: this.replyTo.id } : {}) });
+        const pj = this.cpMode() ? this.cpCtx() : null;
+        const m = await this.api('POST', '/api/chat', { text, file_ids: this.chatFiles.map((f) => f.id), ...(pj ? (pj.kind === 'task' ? { task_scope: pj.id } : { entity_scope: pj.ref }) : {}), ...(this.chatTask ? { task: this.chatTask } : {}), ...(this.replyTo ? { reply_to: this.replyTo.id } : {}) });
         this.chatText = ''; this.chatFiles = []; this.chatTask = null; this.replyTo = null;
+        if (pj) { this.normMsg(m); this.sc.waiting = pj.ref; if (pj.kind === 'task' && this.detail && this.detail.id === pj.id && !(this.detail.thread || []).some((x) => x.id === m.id)) this.detail.thread = [...(this.detail.thread || []), m]; }
         document.querySelectorAll('.comp-input').forEach((el) => { el.style.height = 'auto'; });
         this.awaitingId = m.id; this._awaitSince = Date.now();
         if (m.id > this.lastMsgId && !this.chatMsgs.some((x) => x.id === m.id)) { this.chatMsgs.push(m); this.lastMsgId = m.id; }
-        this.scrollFeed();
+        if (pj) this.scScroll(); else this.scrollFeed();
         this.pollNow();
       } catch (e) { this.fail(e); }
       this.sending = false;
@@ -1119,26 +1112,29 @@ function app() {
     // ---- chat attachments: dropped, pasted or picked. Every file is a chip with its own progress and a cancel button; the files go out WITH the next
     // message (the owner can type a caption first). Big files use the chunked, resumable upload.
     attachFiles(list, opts = {}) {
+      const cx = this.cpMode() ? this.cpCtx() : null;   // dropped on a context chat: the file belongs to the project / task
+      if (cx && cx.kind === 'project' && !opts.project) opts = { ...opts, project: cx.id };
+      if (cx && cx.kind === 'task' && !opts.task) opts = { ...opts, task: cx.id };
       const files = Array.from(list || []).filter((f) => f && typeof f.size === 'number');
       for (const f of files) {
         this.chatFiles.push({ key: 'c' + Math.random().toString(36).slice(2), name: f.name || 'קובץ', size: f.size, mime: f.type || null, pct: 0, text: 'ממתין…', done: false, error: false, id: null, ctl: new AbortController() });
         const chip = this.chatFiles[this.chatFiles.length - 1]; // the reactive proxy: updates to it redraw the chip
         this.runChip(chip, f, opts);
       }
-      if (files.length && opts.task) { this.chatTask = opts.task; if (!this.chatText.trim()) this.chatText = `קובץ למשימה #${opts.task}`; this.$nextTick(() => { const t = document.querySelector('.chat-panel .comp-input'); if (t) { t.focus(); this.autosize && this.autosize(t); } }); }
+      if (files.length && opts.task && !cx) { this.chatTask = opts.task; if (!this.chatText.trim()) this.chatText = `קובץ למשימה #${opts.task}`; this.$nextTick(() => { const t = document.querySelector('.chat-panel .comp-input'); if (t) { t.focus(); this.autosize && this.autosize(t); } }); }
     },
     async runChip(chip, f, opts) {
       try {
         let saved;
-        if (f.size > 30 * 1024 * 1024) saved = await this.uploadBig(f, null, { chip, signal: chip.ctl.signal, task: opts.task });
-        else saved = await this.xhrUpload(f, opts.task, chip);
+        if (f.size > 30 * 1024 * 1024) saved = await this.uploadBig(f, opts.project || null, { chip, signal: chip.ctl.signal, task: opts.task });
+        else saved = await this.xhrUpload(f, opts.task, chip, opts.project);
         chip.id = saved.id; chip.mime = saved.mime || chip.mime; chip.done = true; chip.pct = 100; chip.text = 'הועלה';
       } catch (e) { if (chip.ctl.signal.aborted) return; chip.error = true; chip.text = e.message || 'ההעלאה נכשלה'; }
     },
-    xhrUpload(f, task, chip) {
+    xhrUpload(f, task, chip, project) {
       return new Promise((resolve, reject) => {
         const x = new XMLHttpRequest();
-        const fd = new FormData(); fd.append('file', f); if (task) fd.append('task', task);
+        const fd = new FormData(); fd.append('file', f); if (task) fd.append('task', task); if (project) fd.append('project', project);
         x.open('POST', '/api/files'); x.setRequestHeader('X-Mesimot', '1'); x.withCredentials = true;
         x.upload.onprogress = (e) => { if (e.lengthComputable) { chip.pct = Math.round((e.loaded / e.total) * 100); chip.text = `מעלה… ${chip.pct}%`; } };
         x.onload = () => { let d = []; try { d = JSON.parse(x.responseText); } catch (e) { /* ignore */ } if (x.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname); return; } if (x.status >= 200 && x.status < 300 && d[0]) resolve(d[0]); else reject(new Error((d && d.error) || 'ההעלאה נכשלה')); };
@@ -1171,7 +1167,7 @@ function app() {
       if (this._rec) { this._rec.stop(); return; }
       const rec = new SR();
       rec.lang = 'he-IL'; rec.interimResults = true; rec.continuous = false;
-      const key = target === 'task' ? 'tcText' : 'chatText';
+      const key = 'chatText';
       const base = this[key] ? this[key].trimEnd() + ' ' : '';
       rec.onresult = (ev) => { let t = ''; for (const r of ev.results) t += r[0].transcript; this[key] = base + t; };
       rec.onend = () => { this.listening = false; this.listeningTask = false; this._rec = null; };

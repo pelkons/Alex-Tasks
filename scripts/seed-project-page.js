@@ -2,7 +2,7 @@
 // TEST DB only (scripts/testenv.sh): one realistic, fully fictional project for the project-page UI check: passport, statuses per process (one by the owner),
 // ~40 facts over every topic (some superseded), protocols, open tasks with people, files and mails. Prints the project id.
 const DB = process.env.MESIMOT_DB || '/tmp/mesimot-test/test.db';
-if (!/mesimot-test/.test(DB)) { console.error('refusing: seed only the test database'); process.exit(1); }
+if (!/\/tmp\/mesimot-(test|pjchat)\//.test(DB)) { console.error('refusing: seed only the test database'); process.exit(1); }
 process.env.MESIMOT_DB = DB;
 const { open, now } = require('../lib/db'); const { createStore } = require('../lib/store'); const { createKnowledge } = require('../lib/knowledge'); const { createProtocols } = require('../lib/protocols');
 const db = open(DB); const store = createStore(db); const knowledge = createKnowledge(db, store);

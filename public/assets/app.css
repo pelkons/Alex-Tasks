@@ -1338,13 +1338,13 @@ pre[dir="auto"], textarea[dir="auto"], .mailtext, .ob-text, .pq-full pre, .rs-te
 .cal-item .ci-main { grid-area: m; line-height: 1.35; }
 .cal-item .ci-main b { display: block; font-size: 1rem; }
 
-/* ===== PROJECT PAGE: header, passport, latest status per process, facts by topic, side column (tasks, protocols, people, documents), chat at the bottom.
+/* ===== PROJECT PAGE: header, passport, latest status per process, facts by topic, side column (tasks, protocols, people, documents); the project chat lives in the chat panel.
    One card style, no mosaic. Two columns when the page pane itself is wide enough (container query), one column otherwise in the same reading order. */
 .proj-page { container-type: inline-size; container-name: pj; }
 .pane-card.proj-page { background: color-mix(in srgb, var(--surface-2) 45%, var(--bg)); }
 .pj { display: grid; gap: 12px; padding-bottom: 20px; min-width: 0; }
 .pj .tc-top { margin: 0; }
-.pj-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 2px 0; min-width: 0; }
+.pj-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0; min-width: 0; }
 .pj-head .plabel.big { margin: 0; font-size: 1.02rem; padding: 3px 12px; max-width: 100%; }
 .pj-head .icon-btn { width: 40px; height: 40px; }
 .pj-state { font-size: .78rem; font-weight: 600; padding: 2px 10px; border-radius: 99px; line-height: 1.6; background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); }
@@ -1355,8 +1355,9 @@ pre[dir="auto"], textarea[dir="auto"], .mailtext, .ob-text, .pq-full pre, .rs-te
 .pj-cols { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .pj-main, .pj-side { display: contents; }
 .pj-pass { order: 1; } .pj-status { order: 2; } .pj-tasks { order: 3; } .pj-facts { order: 4; } .pj-prots { order: 5; } .pj-people { order: 6; } .pj-docs { order: 7; }
+.pj-main > .pj-card, .pj-side > .pj-card, .pj-cols > .pj-card { width: 100%; box-sizing: border-box; }
 @container pj (min-width: 580px) {
-  .pj-cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 31%, 300px); gap: 12px; align-items: start; }
+  .pj-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
   .pj-main, .pj-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .pj-main { container-type: inline-size; container-name: pjm; }
 }
@@ -1446,18 +1447,11 @@ a.src[href] { cursor: pointer; } a.src[href]:hover { background: var(--surface-2
 .sl-row.pe .sl-m { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pj-all { margin-top: 4px; min-height: 34px; padding: 0 6px; }
 
-/* chat at the bottom: a quiet input row until there is a conversation */
-.pj-chat.sc-chat { margin-top: 0; order: 9; }
-.pj-chat .tc-form { margin-top: 0; }
-.pj-chat .tc-feed + .tc-form { margin-top: 8px; }
-.pj-chat .tc-form .tc-in { min-height: 42px; padding: 9px 12px; border-radius: 12px; }
-.pj-chat .tc-form .btn { min-height: 42px; }
-.pj .stamps { font-size: .74rem; margin: 0 4px; }
+.pj .stamps { font-size: .74rem; margin: 0; }
 .pj-up { width: 32px; height: 32px; } .pj-up svg { width: 18px; height: 18px; }
 /* phones and narrow tablets: the page pane is not a card itself, its sections are the cards (no card inside a card) */
 @media (max-width: 1023.98px) {
   .pane-card.proj-page { background: transparent; border: 0; box-shadow: none; padding: 0; }
-  .pj-head { padding: 0 2px; }
   .pj-card { padding: 13px 14px; }
 }
 .proc-b { flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -1820,3 +1814,18 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
   .prule .pr-n { margin-top: 0; }
   .pr-btns { flex: none; }
 }
+
+/* ===== chat panel context (project page, open task card): the two-option switch and the context feed ===== */
+.cp-seg { display: flex; gap: 2px; margin: 8px 12px 0; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; flex: none; }
+.cp-seg button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-seg button.on { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.cp-seg button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.chat-panel .feed.cp-pfeed { display: flex; flex-direction: column; gap: 10px; max-height: none; }
+.chat-panel .feed.cp-pfeed[style*="display: none"] { display: none; }
+.chat-panel .cp-head .cp-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 1024px) {
+  body.chat-nolist .split.has-task > .pane-list, body.chat-nolist .split.has-task > .divider-card { display: none; }
+  body.chat-nolist .split.has-task .pane-card { flex: 1 1 auto; width: auto; }
+}
+.cp-composer .comp-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

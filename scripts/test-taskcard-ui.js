@@ -1,5 +1,5 @@
 'use strict';
-// The lower part of the task card on the TEST instance: the source email card, the notes timeline, the conversation (day separators, bubbles) and the footer.
+// The lower part of the task card on the TEST instance: the source email card, the notes timeline and the footer; the task's conversation (day separators, bubbles, menu) lives in the chat panel.
 // Seeds its own realistic task (an email with attachments, notes, a 10-message conversation). On phones the conversation must grow with the page (no nested scroll box)
 // and nothing may overflow sideways. Run: scripts/testenv.sh start; eval "$(scripts/testenv.sh env)"; node scripts/test-taskcard-ui.js   (SHOTS=dir to keep screenshots)
 const fs = require('fs');
@@ -76,48 +76,46 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); i
       await p.goto(`${BASE}/task/${t.id}`); await p.waitForSelector('.tc-title'); await p.waitForTimeout(1200);
       // structure and order
       const order = await p.$$eval('.tcard .cs', (els) => els.filter((e) => e.offsetParent !== null).map((e) => e.dataset.sec));
-      ok(JSON.stringify(order.filter((x) => ['mail', 'notes', 'chat'].includes(x))) === '["mail","notes","chat"]', `${tag}: sections in order email, notes, conversation ${JSON.stringify(order)}`);
+      ok(JSON.stringify(order.filter((x) => ['mail', 'notes', 'chat'].includes(x))) === '["mail","notes"]', `${tag}: sections in order email, notes; no conversation inside the card ${JSON.stringify(order)}`);
+      ok(await p.locator('.tchat, .tcard .tc-form').count() === 0, `${tag}: no composer in the card`);
       const heads = await p.$$eval('.tcard .cs-h', (els) => els.filter((e) => e.offsetParent !== null).map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-      ok(heads.length >= 3 && heads.every((x) => /\d/.test(x) || /שיחה/.test(x)), `${tag}: section headings with counts ${JSON.stringify(heads)}`);
+      ok(heads.length >= 2 && heads.every((x) => /\d/.test(x)), `${tag}: section headings with counts ${JSON.stringify(heads)}`);
       // the notes are a separate timeline, not inside the conversation
       ok(await p.$$eval('.tc-notes .tl-item', (els) => els.length) === 1, `${tag}: only the latest note shows at first`);
       await p.click('.tc-notes .tc-more'); await p.waitForTimeout(250);
       ok(await p.$$eval('.tc-notes .tl-item', (els) => els.length) >= 3, `${tag}: notes are a timeline once unfolded`);
       await p.click('.tc-notes .tc-more:has-text("הסתר")'); await p.waitForTimeout(250);
       ok(await p.$$eval('.tc-notes .tl-item', (els) => els.length) === 1, `${tag}: the notes fold back to one`);
-      ok(!/עודכנה: המייל נשלח/.test(await p.textContent('.tchat')), `${tag}: no notes inside the conversation`);
       // email card: collapsed original, attachments, expands in place
       ok(!(await p.isVisible('.email-src .es-body')), `${tag}: the original email is collapsed`);
       ok((await p.$$('.mail-card .att-row')).length === 3, `${tag}: three attachment tiles`);
-      // conversation: day separators, bubbles, no nested scroll on phones
-      const seps = await p.$$eval('.tchat .day-sep', (els) => els.map((e) => e.textContent.trim()));
-      ok(seps.length >= 2 && seps.includes('היום') && seps.includes('אתמול'), `${tag}: day separators ${JSON.stringify(seps)}`);
-      const feed = await p.evaluate(() => { const f = document.querySelector('.tchat .tc-feed'); const c = getComputedStyle(f); return { oy: c.overflowY, mh: c.maxHeight, sh: f.scrollHeight, ch: f.clientHeight }; });
-      if (phone) ok(!/(auto|scroll)/.test(feed.oy) && feed.mh === 'none' && feed.sh <= feed.ch + 1, `${tag}: the conversation is not a nested scroll box ${JSON.stringify(feed)}`);
       const nested = await p.evaluate(() => [...document.querySelectorAll('.tcard *')].filter((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1 && e.offsetParent !== null && !e.matches('textarea, iframe, pre')).map((e) => e.className));
       if (phone) ok(nested.length === 0, `${tag}: no inner scroll containers in the card ${JSON.stringify(nested)}`);
       const over = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, wide: [...document.querySelectorAll('.tcard *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && e.offsetParent !== null; }).slice(0, 4).map((e) => e.className || e.tagName) }));
       ok(over.doc <= 0 && over.wide.length === 0, `${tag}: no horizontal overflow ${JSON.stringify(over)}`);
-      const sides = await p.evaluate(() => { const o = document.querySelector('.tchat .bubble.owner'), c = document.querySelector('.tchat .bubble.claude'); return o && c ? { o: Math.round(o.getBoundingClientRect().right), c: Math.round(c.getBoundingClientRect().right), ob: getComputedStyle(o).backgroundColor, cb: getComputedStyle(c).backgroundColor } : null; });
-      ok(sides && sides.o !== sides.c && sides.ob !== sides.cb, `${tag}: owner and assistant bubbles differ in side and colour ${JSON.stringify(sides)}`);
-      ok(await p.isVisible('.tchat .tc-more'), `${tag}: older messages are folded behind a button`);
-      // the composer stays reachable while reading the conversation
-      if (phone) {
-        await p.evaluate(() => document.querySelector('.tchat .tc-feed').scrollIntoView({ block: 'start' })); await p.waitForTimeout(200);
-        const comp = await p.evaluate(() => { const f = document.querySelector('.tchat .tc-form').getBoundingClientRect(); const nav = document.querySelector('nav.bottomnav'); const nb = nav ? nav.getBoundingClientRect().top : innerHeight; return { bottom: Math.round(f.bottom), top: Math.round(f.top), navTop: Math.round(nb) }; });
-        ok(comp.bottom <= comp.navTop + 1 && comp.top > 0, `${tag}: the composer is on screen above the bottom bar ${JSON.stringify(comp)}`);
-      }
+      const over0 = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); ok(over0 <= 0, `${tag}: the page does not scroll sideways`);
       await p.screenshot({ path: `${SHOTS}/taskcard-${tag}-a.png`, fullPage: false });
       // expand the original email and the older messages
       await p.click('.email-src summary'); await p.waitForTimeout(300);
       ok(await p.isVisible('.email-src .es-body'), `${tag}: "המייל המקורי" expands in place`);
-      await p.click('.tchat .tc-more'); await p.waitForTimeout(300);
-      ok((await p.$$('.tchat .bubble.tc-b')).length >= 10, `${tag}: all ten messages after "earlier messages"`);
-      ok(!(await p.isVisible('.tchat .tc-more')), `${tag}: the fold button is gone`);
-      // the message menu still works
-      const dots = p.locator('.tchat .bubble.owner .msg-dots').last(); await dots.click(); await p.waitForTimeout(200);
-      ok(await p.locator('.tchat .msg-menu:visible button', { hasText: 'ערוך' }).count() === 1 && await p.locator('.tchat .msg-menu:visible button', { hasText: 'מחק' }).count() === 1, `${tag}: message menu has edit and delete`);
-      await p.click('.tchat .cs-h'); await p.waitForTimeout(150); ok(!(await p.isVisible('.tchat .msg-menu')), `${tag}: the menu closes on an outside click`);
+      // the conversation is in the chat panel: day separators, side and colour of the bubbles, folded older messages, the message menu
+      if (phone) await p.click('.chat-pin'); else if (await p.evaluate(() => document.body.classList.contains('chat-collapsed'))) await p.click('.chat-bar');
+      await p.waitForTimeout(700);
+      const feedSel = '.chat-panel .cp-pfeed';
+      ok(await p.isVisible(feedSel), `${tag}: the task conversation is shown in the chat panel`);
+      const seps = await p.$$eval(feedSel + ' .day-sep', (els) => els.map((e) => e.textContent.trim()));
+      ok(seps.length >= 1 && seps.includes('היום'), `${tag}: day separators ${JSON.stringify(seps)}`);
+      const sides = await p.evaluate((fs) => { const o = document.querySelector(fs + ' .bubble.owner'), c = document.querySelector(fs + ' .bubble.claude'); return o && c ? { o: Math.round(o.getBoundingClientRect().right), c: Math.round(c.getBoundingClientRect().right), ob: getComputedStyle(o).backgroundColor, cb: getComputedStyle(c).backgroundColor } : null; }, feedSel);
+      ok(sides && sides.o !== sides.c && sides.ob !== sides.cb, `${tag}: owner and assistant bubbles differ in side and colour ${JSON.stringify(sides)}`);
+      ok(await p.isVisible(feedSel + ' .tc-more'), `${tag}: older messages are folded behind a button`);
+      await p.screenshot({ path: `${SHOTS}/taskcard-${tag}-panel.png` });
+      await p.click(feedSel + ' .tc-more'); await p.waitForTimeout(300);
+      ok((await p.$$(feedSel + ' .bubble.tc-b')).length >= 10, `${tag}: all ten messages after "earlier messages"`);
+      ok(!(await p.isVisible(feedSel + ' .tc-more')), `${tag}: the fold button is gone`);
+      const dots = p.locator(feedSel + ' .bubble.owner .msg-dots').last(); await dots.click(); await p.waitForTimeout(200);
+      ok(await p.locator(feedSel + ' .msg-menu:visible button', { hasText: 'ערוך' }).count() === 1 && await p.locator(feedSel + ' .msg-menu:visible button', { hasText: 'מחק' }).count() === 1, `${tag}: message menu has edit and delete`);
+      await p.click('.chat-panel .cp-head'); await p.waitForTimeout(150); ok(!(await p.isVisible(feedSel + ' .msg-menu')), `${tag}: the menu closes on an outside click`);
+      if (phone) { await p.click('.cp-close'); await p.waitForTimeout(400); }
       if (phone) { await p.screenshot({ path: `${SHOTS}/taskcard-${tag}-full.png`, fullPage: true }); } else {
         await p.evaluate(() => { document.querySelector('.tc-notes').scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); await p.screenshot({ path: `${SHOTS}/taskcard-${tag}-b.png` });
         await p.evaluate(() => { const pane = document.querySelector('.pane-card'); pane.scrollTop = pane.scrollHeight; }); await p.waitForTimeout(200); await p.screenshot({ path: `${SHOTS}/taskcard-${tag}-c.png` });

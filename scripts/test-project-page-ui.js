@@ -1,5 +1,5 @@
 'use strict';
-// UI check of the project page (passport, latest status per process, facts by topic, side column, chat at the bottom) at 412 / 1280 / 1440 px, light and dark.
+// UI check of the project page (passport, latest status per process, facts by topic, side column; the project chat is in the chat panel) at 412 / 1280 / 1440 px, light and dark.
 //   test instance: BASE_URL=http://127.0.0.1:8111 PROJECT=<id> node scripts/test-project-page-ui.js [--edit]   (--edit also tries an inline owner edit: test data only)
 //   live: BASE_URL=http://127.0.0.1:8110 MESIMOT_WEB_PASSWORD=... PROJECT=<id> node scripts/test-project-page-ui.js   (read-only)
 const { chromium } = require('playwright');
@@ -32,9 +32,9 @@ const EDIT = process.argv.includes('--edit');
       ok(m.procs >= 1, `${L}: the status block lists the processes (${m.procs})`);
       ok(m.groups >= 1, `${L}: facts are grouped by topic (${m.groups} groups)`);
       ok(m.srcs >= m.procs, `${L}: values carry a source icon (${m.srcs})`);
-      ok(m.chat && m.facts && m.chat.y > m.facts.y && m.chat.y > m.tasks.y, `${L}: the project chat is at the bottom`);
+      ok(m.chat === null, `${L}: no chat section on the page (the project chat is in the chat panel)`);
       ok(m.docW <= m.winW + 1 && m.paneScroll <= 1, `${L}: no horizontal scroll (doc ${m.docW}/${m.winW}, pane ${m.paneScroll})`);
-      if (w >= 1024) ok(m.tasks && m.pass && Math.abs(m.tasks.y - m.pass.y) < 4 && m.tasks.right < m.pass.x + 2, `${L}: two columns, the side column on the left (${JSON.stringify({ tasks: m.tasks, pass: m.pass })})`);
+      if (w >= 1024) ok(m.tasks && m.pass && Math.abs(m.tasks.y - m.pass.y) < 4 && m.tasks.right < m.pass.x + 2 && Math.abs(m.tasks.w - m.pass.w) <= 1, `${L}: two columns of equal width, the side column on the left (${JSON.stringify({ tasks: m.tasks, pass: m.pass })})`);
       else ok(m.tasks.y > m.status.y && m.tasks.y < m.facts.y && Math.abs(m.pass.w - m.facts.w) < 2, `${L}: one column: passport, status, tasks, then facts`);
       ok(!errs.length, `${L}: no page errors ${errs.join(' | ')}`);
       if (EDIT && w === 1440 && scheme === 'light') {

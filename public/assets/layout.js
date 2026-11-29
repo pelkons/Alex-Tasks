@@ -7,6 +7,7 @@
   const root = document.documentElement;
   let state = { chat: null, card: null, page: null, plist: null, tlist: null, mlist: null, collapsed: false };   // null = the default of this viewport
   let tooNarrow = false;
+  let forced = false;                                           // the owner opened the chat next to a task card in a window too narrow for the list as well: the list pane steps aside
 
   const vw = () => window.innerWidth;
   const cls = () => (vw() >= 1600 ? 'xl' : vw() >= 1280 ? 'lg' : 'md');     // widths are remembered per viewport class
@@ -38,12 +39,14 @@
     const open = cardOpen();
     const { total, needAll } = budget(open);
     tooNarrow = total < needAll;
-    const collapsed = state.collapsed || tooNarrow;
+    if (!open) state.force = false;
+    forced = tooNarrow && open && !!state.force && kindOfSplit() === 'task' && total >= LIMITS.chat[0] + LIMITS.div + LIMITS.card[0] + LIMITS.div;
+    const collapsed = (state.collapsed || tooNarrow) && !forced;
     const chatBox = collapsed ? LIMITS.bar : 0;
     // chat: its own limits, and it may not push the list below its minimum
     let chat = clamp(state.chat ?? d.chat, LIMITS.chat[0], LIMITS.chat[1]);
     const cardWant = open ? clamp(state.card ?? d.card, LIMITS.card[0], Math.max(LIMITS.card[0], Math.round(vw() * 0.6))) : 0;
-    if (!collapsed) chat = Math.min(chat, Math.max(LIMITS.chat[0], total - listMinOf() - (open ? (kindOfSplit() === 'task' ? LIMITS.card[0] : LIMITS.pageMin) + LIMITS.div : 0) - LIMITS.div));
+    if (!collapsed) chat = Math.min(chat, Math.max(LIMITS.chat[0], total - (forced ? 0 : listMinOf()) - (open ? (kindOfSplit() === 'task' ? LIMITS.card[0] : LIMITS.pageMin) + LIMITS.div : 0) - LIMITS.div));
     const avail = vw() - (collapsed ? chatBox : chat) - LIMITS.padding - LIMITS.div - (open ? LIMITS.div : 0);
     // card (home) and page (projects, protocols): up to 60% of the viewport, and the list keeps its minimum
     const maxCard = Math.max(LIMITS.card[0], Math.min(Math.round(vw() * 0.6), avail - LIMITS.listMin));
@@ -67,6 +70,7 @@
     root.style.setProperty('--tlist-w', e.tlist + 'px');
     root.style.setProperty('--mlist-w', e.mlist + 'px');
     document.body.classList.toggle('chat-collapsed', e.collapsed);
+    document.body.classList.toggle('chat-nolist', forced);
     for (const d of document.querySelectorAll('.divider')) {
       const k = d.dataset.pane;
       const [lo, hi] = k === 'chat' ? LIMITS.chat : k === 'plist' ? [LIMITS.plist, e.maxList] : k === 'tlist' ? [LIMITS.tlist, e.maxList] : k === 'mlist' ? [LIMITS.mlist, e.maxList] : [LIMITS.card[0], e.maxCard];
@@ -127,6 +131,8 @@
   function setCollapsed(v) { state.collapsed = !!v; save(); apply(); }
   // opening the chat again when the window is too narrow for all panes needs room: the card pane closes first
   function reopenNeedsRoom() { return tooNarrow; }
+  // opening the chat beside a task card in a narrow window: the task list steps aside instead of the card closing
+  function forceChat() { state.force = true; state.collapsed = false; apply(); return forced; }
 
   // ---- row density
   const density = () => { const d = read('mesimot.density'); return ['compact', 'regular', 'large'].includes(d) ? d : 'regular'; };
@@ -150,6 +156,6 @@
     // panes open and close with the route: re-check the room each time
     new MutationObserver(() => { apply(); restoreScroll(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
   }
-  window.MesimotLayout = { snapshot, restore, setCollapsed, setDensity, density, apply, reopenNeedsRoom, state: () => ({ ...state }), effective, cls };
+  window.MesimotLayout = { forceChat, snapshot, restore, setCollapsed, setDensity, density, apply, reopenNeedsRoom, state: () => ({ ...state }), effective, cls };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
