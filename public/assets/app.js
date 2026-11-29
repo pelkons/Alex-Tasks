@@ -204,7 +204,8 @@ function app() {
         else if (r.name === 'people' && r.id) { // a name clicked elsewhere (a project's contacts): open that person's card and bring it into view
           await this.loadBoot();
           try { this.personCard = await this.api('GET', '/api/people/' + r.id); } catch (e) { this.fail(e); }
-          this.$nextTick(() => setTimeout(() => { const el = document.querySelector(`[data-person="${r.id}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }, 80));
+          const bring = (flash) => { const el = document.querySelector(`[data-person="${r.id}"]`); if (!el) return; el.scrollIntoView({ block: 'start', behavior: 'auto' }); window.scrollBy(0, -80); if (flash) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } };
+          this.$nextTick(() => { setTimeout(() => bring(true), 150); setTimeout(() => bring(false), 700); }); // again after the card's details have expanded
         }
         else if (r.name === 'setup') { await this.loadBoot(); await this.setupEnter(r); }
         else if (r.name === 'settings') {
