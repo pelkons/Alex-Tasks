@@ -217,3 +217,64 @@ test('the draft card is the whole answer: in a chat run the text before it is wi
   const ed = L.outbox.update(L.owner, d.id, { body: 'שלום יעל,\nהתוכניות אושרו.\nדנה' });
   assert.equal(card(L, ed.id).run_id, null, 'an owner edit is not tied to a run');
 });
+
+// ---- SCHEDULED mail: approved now, handed to the connector only from its send time
+const { parseSendAt } = require('../lib/outbox');
+test('send time: Israel local time or ISO, must be ahead (up to 30 days); "now" or empty clears it', () => {
+  const at = Date.parse('2026-11-29T10:00:00Z');
+  assert.equal(parseSendAt('30/11/2026 13:00', at), '2026-11-30T11:00:00.000Z', 'Israel winter time is UTC+2');
+  assert.equal(parseSendAt('2026-11-30 13:00', at), '2026-11-30T11:00:00.000Z');
+  assert.equal(parseSendAt('2026-11-30T11:00:00Z', at), '2026-11-30T11:00:00.000Z');
+  assert.equal(parseSendAt('now', at), null); assert.equal(parseSendAt('', at), null); assert.equal(parseSendAt(null, at), null);
+  assert.throws(() => parseSendAt('30/11/2026', at), /תאריך ושעה/, 'a date alone is not a time');
+  assert.throws(() => parseSendAt('28/11/2026 13:00', at), /כבר עבר/);
+  assert.throws(() => parseSendAt('15/01/2027 13:00', at), /30 יום/);
+  assert.throws(() => parseSendAt('מחר', at), /לא תקין/);
+});
+
+test('a scheduled mail: the card shows the time, approval works now, the connector gets it only from that time, claim refuses earlier', () => {
+  const L = lib(); enable(L);
+  const when = new Date(Date.now() + 2 * 3600000).toISOString();
+  const d = draft(L, { send_at: when });
+  assert.equal(d.send_at, when); assert.ok(d.send_at_he);
+  assert.ok(card(L, d.id).text.includes('⏰ שליחה מתוזמנת:'), 'the card says when');
+  const ok = L.outbox.approve(L.owner, d.id, d.hash_short, 'web');
+  assert.equal(ok.status, 'approved'); assert.equal(ok.scheduled, true);
+  assert.equal(L.outbox.approvedList().items.length, 0, 'not handed out before its time');
+  assert.throws(() => L.outbox.claim(d.id), /מתוזמן/);
+  L.db.prepare('UPDATE outbox SET send_at=? WHERE id=?').run(new Date(Date.now() - 60000).toISOString(), d.id); // the time came
+  assert.deepEqual(L.outbox.approvedList().items.map((x) => x.id), [d.id]);
+  assert.equal(L.outbox.claim(d.id).id, d.id);
+});
+
+test('a scheduled approval lives until 24h after the send time, not after the approval', () => {
+  const L = lib(); enable(L);
+  const d = draft(L, { send_at: new Date(Date.now() + 3 * 86400000).toISOString() });
+  L.outbox.approve(L.owner, d.id, d.hash_short, 'web');
+  assert.equal(L.outbox.expire(Date.now() + 2 * 86400000), 0, 'still waiting for its time');
+  assert.equal(L.outbox.expire(Date.now() + 4.5 * 86400000), 1, 'expired a day after its time');
+});
+
+test('changing the time of a submitted mail makes a NEW card and cancels the old one (also an approved one); a draft just takes the time', () => {
+  const L = lib(); enable(L);
+  const d = draft(L, { send_at: new Date(Date.now() + 3600000).toISOString() });
+  L.outbox.approve(L.owner, d.id, d.hash_short, 'web');
+  const n = L.outbox.update(L.a, d.id, { send_at: 'now' });
+  assert.equal(n.replaces, d.id); assert.notEqual(n.id, d.id);
+  assert.equal(L.outbox.get(d.id).status, 'cancelled', 'the old approval is gone');
+  assert.equal(n.status, 'pending'); assert.equal(n.send_at, null);
+  assert.ok(card(L, n.id), 'a new card to approve');
+  const same = L.outbox.update(L.a, n.id, { body: 'שלום יעל,\nהתוכניות אושרו.\nדנה' });
+  assert.equal(same.send_at, null);
+  const dr = L.outbox.create(L.a, { to: 'yael@client.example', subject: 'x', body: 'שלום', submit: false });
+  const t = new Date(Date.now() + 7200000).toISOString();
+  assert.equal(L.outbox.update(L.a, dr.id, { send_at: t }).send_at, t);
+  assert.equal(L.outbox.update(L.a, dr.id, { send_at: t }).id, dr.id, 'a draft keeps its id');
+});
+
+test('the assistant cannot schedule through the API without the owner approving: scheduled is still only pending', async () => {
+  const L = lib(); enable(L);
+  const d = draft(L, { send_at: new Date(Date.now() + 60000 * 5).toISOString() });
+  assert.equal(d.status, 'pending');
+  assert.equal(L.outbox.approvedList().items.length, 0);
+});

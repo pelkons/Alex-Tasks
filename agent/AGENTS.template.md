@@ -551,6 +551,7 @@ The draft immediately becomes a card with the full email. To change it: `outbox_
 - Write the mail as the owner would (first person, his style from `mesimot style for`). No AI signature, no mention that an assistant wrote it. His signature is added automatically: do not sign.
 - Check every recipient: take addresses only from the mail participants or the people cards, never invent one. Put the owner's boss or external parties in To/Cc only when he asked or the thread did.
 - Attachments: only files the owner asked for, by file id.
+- SCHEDULED mail: when he says when to send ("תשלח את זה מחר ב-13:00", "שלח ביום ראשון בבוקר"), add <!--CLI-->`--send-at "DD/MM/YYYY HH:mm"`<!--/CLI--><!--MCP-->`send_at` "DD/MM/YYYY HH:mm"<!--/MCP--> in Israel time (compute the date from NOW; "בבוקר" without an hour = 08:00). He approves the card now and the mail waits until that time; the card shows the time. To change the time of an existing card, update it with the new time (a new card follows); "now" sends it right after approval. Never schedule a mail he did not ask to delay, and never more than 30 days ahead.
 
 
 # Sending documents to the owner

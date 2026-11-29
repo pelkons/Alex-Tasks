@@ -1967,12 +1967,15 @@
                   <label>אל <input x-model="obEdit.to" dir="ltr"></label><label>עותק <input x-model="obEdit.cc" dir="ltr"></label><label>עותק מוסתר <input x-model="obEdit.bcc" dir="ltr"></label>
                   <label>נושא <input x-model="obEdit.subject" dir="auto"></label>
                   <label>הנוסח <textarea x-model="obEdit.body" rows="9" dir="auto"></textarea></label>
+                  <label>זמן שליחה <input type="datetime-local" x-model="obEdit.send_at" data-test="ob-send-at"><small class="muted">ריק = מיד אחרי האישור</small></label>
                   <div class="btnrow"><button class="btn primary" @click="obSaveEdit(m.outbox)">שמור וצור כרטיס חדש</button><button class="btn" @click="obEdit=null">ביטול</button></div>
                   <p class="muted sm">אחרי השמירה נוצר כרטיס חדש עם קוד נוסח חדש, ורק עליו אפשר לאשר.</p>
                 </div>
               </template>
               <p class="sm ob-state" x-show="m.outbox.stale && m.outbox.status!=='cancelled'" x-text="'הטיוטה השתנתה. הכרטיס העדכני נמצא למטה (קוד '+m.outbox.hash_short+').'"></p>
-              <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='approved'">✅ אושר ב<span x-text="m.outbox.approved_via==='telegram' ? 'טלגרם' : 'אתר'"></span>. ממתין לשליחה מ-Outlook (תוקף 24 שעות).</p>
+              <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='approved' && !m.outbox.scheduled">✅ אושר ב<span x-text="m.outbox.approved_via==='telegram' ? 'טלגרם' : 'אתר'"></span>. ממתין לשליחה מ-Outlook (תוקף 24 שעות).</p>
+              <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.scheduled" data-test="ob-scheduled">⏰ אושר. יישלח מ-Outlook ב-<b x-text="m.outbox.send_at_he"></b>. אם המחשב כבוי באותה שעה, יישלח כשיידלק (עד 24 שעות).</p>
+              <div class="btnrow" x-show="!m.outbox.stale && m.outbox.scheduled"><button class="btn danger" @click="obCancel(m.outbox)">❌ בטל את השליחה</button></div>
               <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='sending'">⏳ בשליחה מ-Outlook… אם אין אישור שליחה בתוך דקות, בדקו בפריטים שנשלחו ב-Outlook לפני שמבקשים שוב.</p>
               <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='sent'">📤 נשלח.</p>
               <p class="sm ob-state" x-show="!m.outbox.stale && m.outbox.status==='failed'" x-text="'⚠️ השליחה נכשלה, המייל לא נשלח: '+(m.outbox.error||'')"></p>
