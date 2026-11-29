@@ -1855,3 +1855,6 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
 .pi-chip:hover { border-color: var(--primary); }
 .pe-top { margin-top: 10px; padding-top: 10px; margin-bottom: 8px; }
 .pe-top .field input, .pe-top .field select, .pe-top .field textarea { width: 100%; box-sizing: border-box; }
+/* row size: three letters of growing size, not three look-alike line icons */
+.density .dz { display: inline-block; line-height: 1; font-weight: 700; }
+.density .dz-s { font-size: 12px; } .density .dz-m { font-size: 16px; } .density .dz-l { font-size: 21px; }
