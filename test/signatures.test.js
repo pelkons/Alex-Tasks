@@ -359,3 +359,11 @@ test('a changed rules version takes a cached model answer and a person\'s "same 
   w.db.prepare("UPDATE signature_cache SET result=json_remove(result, '$.v')").run(); w.db.prepare("UPDATE people SET sig_hash=substr(sig_hash,1,20)").run(); // as the data of an older version
   await svc.backfill(); assert.equal(calls, 2);
 });
+
+test('the runner picks up a signature backfill that a restart interrupted (the hold stays "running" otherwise for ever)', () => {
+  const w = world(); const { createRunner } = require('../lib/runner'); const runner = createRunner(w.db);
+  const ins = (kind, state) => w.db.prepare("INSERT INTO bulk_holds (kind, title, text, payload, options, state, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)").run(kind, 't', 't', '{}', '[]', state, new Date().toISOString(), new Date().toISOString()).lastInsertRowid;
+  const a = ins('signature', 'running'), b = ins('facts', 'running');
+  assert.equal(runner.resetStuckHolds(), 1);
+  assert.equal(w.db.prepare('SELECT state FROM bulk_holds WHERE id=?').get(a).state, 'decided'); assert.equal(w.db.prepare('SELECT state FROM bulk_holds WHERE id=?').get(b).state, 'running');
+});
