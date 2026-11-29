@@ -120,9 +120,9 @@ test('MCP line: shown (without an alert) when the tools are on or refusals exist
   assert.equal(r.ok, true); assert.equal(s.told.length, 0);
 });
 
-test('a one-off network blip is tried again: a smoke test or getMe that fails once and then passes is green and alerts nothing', async () => {
+test('network blips are tried again (5 tries): a smoke test that fails 4 times or a getMe that fails once and then passes is green and alerts nothing', async () => {
   let n = 0, g = 0;
-  const s = setup({ smoke: async () => (n++ === 0 ? { ok: false, problems: ['בדיקת הדפדפן נכשלה: TypeError: Failed to fetch'], facts: {} } : { ok: true, facts: { rows: 3, chat_bubbles: 1 }, problems: [] }),
+  const s = setup({ smoke: async () => (n++ < 4 ? { ok: false, problems: ['בדיקת הדפדפן נכשלה: TypeError: Failed to fetch'], facts: {} } : { ok: true, facts: { rows: 3, chat_bubbles: 1 }, problems: [] }),
     fetch: async (url) => { if (/getMe/.test(url)) { if (g++ === 0) throw new Error('fetch failed'); return { ok: true, json: async () => ({ ok: true }) }; } return { ok: true, status: 200, json: async () => (/tasks/.test(url) ? [{ id: 1 }] : /chat/.test(url) ? [{}] : {}) }; } });
   const r = await s.h.run();
   assert.equal(by(r, 'ui:local').status, 'ok'); assert.equal(by(r, 'tg').status, 'ok'); assert.equal(s.told.length, 0, s.told.join('|'));
