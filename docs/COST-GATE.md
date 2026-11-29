@@ -33,6 +33,7 @@ Found by reading the code (`lib/runner.js`, `lib/importer.js`, `lib/ingest.js`, 
 | 15 | **Curator** | `runner.curatorOnce` (weekly timer) | timer | 1 run plus at most 2 validation rounds; the prompt is the memory files (bounded by `MEM_WORDS`) | bounded, no gate needed; `usage.js` already delays it under the daily budget |
 | 16 | **Pulse** | `runner.pulseOnce` | timer, at most once per slot | 1 run plus 1 correction | bounded |
 | 17 | **Reconcile** | `runner.reconcileOnce` (daily, and after each finished non-live import) | timer, import end | 1 run; the prompt has at most 60 tasks, 40 mails, 30 chat messages, 20 files | bounded; one per finished import (each import is itself gated) |
+| 19 | **Signature backfill** | `runner.signatureBackfillOnce` <- `mesimot bulk request --job signature` | the owner or the assistant's mass-work request | one cheap call per 10 signature blocks the regex could not place (the regex part is free) | `bulk` request: below the threshold it starts, above it one card (`docs/SIGNATURES.md`) |
 | 18 | **Web search, chat, task chat** | `runOnce('chat')`, `webOnce` | a message of the owner | one run | normal use, never gated |
 
 Not a gate target (no assistant call): the archive path (`lib/archive.js`), the code-only repair scripts (the `backfill-*` files in `scripts/`), the housekeeping.

@@ -35,6 +35,7 @@ Start with the [README](../README.md) in the root. A coding agent should start w
 | Document | What it is |
 |---|---|
 | [ONBOARDING-PLAN.md](ONBOARDING-PLAN.md) | The plan for updates, the setup wizard and these docs. |
+| [SIGNATURES.md](SIGNATURES.md) | Phones, job title and company of a contact, read from the signature of their mail: what is read, the update rules (the owner's fields are never overwritten), live and backfill. |
 | [COST-GATE-PLAN.md](COST-GATE-PLAN.md) | The plan of the cost gate (built: see [COST-GATE.md](COST-GATE.md)). |
 | [PRIORITY-RULES-PLAN.md](PRIORITY-RULES-PLAN.md) | The plan of the priority rules (built: see [PRIORITY-RULES.md](PRIORITY-RULES.md)). |
 | [MCP-PLAN.md](MCP-PLAN.md) | The plan and the reasons behind the built-in tools. |

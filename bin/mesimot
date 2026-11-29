@@ -34,7 +34,7 @@ async function api(method, url, body) {
   try {
     res = await fetch(BASE + url, {
       method,
-      headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Authorization: `Bearer ${token}`, ...(process.env.MESIMOT_AGENT_MODE ? { 'X-Mesimot-Agent': '1' } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (e) { fail(`cannot reach server at ${BASE}: ${e.message}`); }
@@ -92,7 +92,7 @@ function setWebPassword(opt) {
 
 const USAGE = `mesimot <command>
   task list|show|add|update      note add      draft add
-  project list|find|propose|add (owner only)|update|merge|resolve|show|pending   person list|find|add [--status partial --company --role-text]|update|merge|resolve|show
+  project list|find|propose|add (owner only)|update|merge|resolve|show|pending   person list|find|add [--status partial --company --role-text --phones "054-1234567,03-1234567"]|update [--phones ... --company --role-text]|merge|resolve|show
   pending     ack <id...>        attention add|list|update
   usage [--days N] [--by kind|model] [--json]   (agent usage, API-equivalent cost)
   chat send --text "..." [--file FILEID[,FILEID]]   (--file sends the document(s) to the owner: web chip + Telegram document)
@@ -101,7 +101,7 @@ const USAGE = `mesimot <command>
   update check | status | apply [--tag vX.Y.Z] | run   (updates from GitHub releases; run = what the daily timer does, by the update policy)
   connector publish <AlexLink-Setup-<version>.exe>   (copies the installer to data/connector/ and writes latest.json)
   style for --to "a@b.com, Name" [--reply-email ID] [--task ID]   (BEFORE any mail: the owner's style for them, the guide, his real mails to them, his edits) | check --to .. --body .. | feedback --to .. | list | show <key> | suggest <key> --reason ..
-  bulk request|estimate --job style|profile|facts|files [--days 30]   (MASS work: the owner sees the estimate and chooses; never start mass work any other way)
+  bulk request|estimate --job style|profile|facts|files|signature [--days 30]   (MASS work: the owner sees the estimate and chooses; never start mass work any other way)
   style analyse [--top 5] [--yes] [--person "A,B"] [--group G [--classify "what the group is"] [--domains a.com,b.com]] [--role boss|unknown|pm|internal|external] [--default] [--force] [--dry]   (PROPOSED styles from your own sent mail; owner only)   style try --to .. --say .. [--style KEY]   (a dry draft, also in a proposed style)
   outbox draft --to "a@b.com, Name (c@d.com)" --subject S --body TEXT [--kind new|reply|reply_all|forward] [--reply-email EMAILID] [--cc ..] [--bcc ..] [--attach FILEID,..] [--task ID] | update <id> ... | cancel <id> | list | show <id>   (DRAFTS only: the owner approves with a button)
   confirm task-delete <id> | project-delete <project> --tasks move:<project>|unassign|delete | person-delete <id> | protocol-delete <id>   (asks the owner with two buttons; his "yes" moves it to the recycle bin)
@@ -163,9 +163,9 @@ async function main() {
       fail('usage: archive status | failed | retry | estimate [--emails 20000 --full_share 0.3]');
     }
     case 'bulk': { // MASS WORK goes through the cost gate (docs/COST-GATE.md): the owner sees the estimate and chooses with buttons; `request` never starts above-threshold work by itself
-      if (sub === 'request') { if (!['style', 'profile', 'facts', 'files'].includes(opt.job)) fail('usage: bulk request --job style|profile|facts|files [--days 30]'); const r = await api('POST', '/api/costgate/request', { job: opt.job, days: opt.days ? +opt.days : undefined }); if (r.message) console.log(r.message); return out(r); }
-      if (sub === 'estimate') { if (!['style', 'profile', 'facts', 'files'].includes(opt.job)) fail('usage: bulk estimate --job style|profile|facts|files [--days 30]'); return out(await api('GET', '/api/costgate/estimate' + qs(opt, ['job', 'days']))); }
-      fail('usage: bulk request|estimate --job style|profile|facts|files [--days 30]');
+      if (sub === 'request') { if (!['style', 'profile', 'facts', 'files', 'signature'].includes(opt.job)) fail('usage: bulk request --job style|profile|facts|files|signature [--days 30]'); const r = await api('POST', '/api/costgate/request', { job: opt.job, days: opt.days ? +opt.days : undefined }); if (r.message) console.log(r.message); return out(r); }
+      if (sub === 'estimate') { if (!['style', 'profile', 'facts', 'files', 'signature'].includes(opt.job)) fail('usage: bulk estimate --job style|profile|facts|files|signature [--days 30]'); return out(await api('GET', '/api/costgate/estimate' + qs(opt, ['job', 'days']))); }
+      fail('usage: bulk request|estimate --job style|profile|facts|files|signature [--days 30]');
     }
     case 'show': {
       if (!['task', 'email', 'knowledge', 'chunk', 'file'].includes(sub) || !arg) fail('usage: show task|email|knowledge|chunk|file <id>');
@@ -442,9 +442,9 @@ async function main() {
     }
     case 'person':
       if (sub === 'list') return out(await api('GET', '/api/people'));
-      if (sub === 'find') { const needle = pos.slice(2).join(' ').toLowerCase(); if (!needle) fail('usage: person find "<name, email or company>"'); const all = await api('GET', '/api/people'); return out(all.filter((x) => [x.name_he, x.name_en, x.company, x.role_text, ...(x.emails || [])].filter(Boolean).join(' ').toLowerCase().includes(needle)).slice(0, 15).map((x) => ({ id: x.id, name_he: x.name_he, name_en: x.name_en, role: x.role, company: x.company, role_text: x.role_text, emails: x.emails, status: x.status }))); }
-      if (sub === 'add') { const b = pick(opt, ['name', 'role', 'emails', 'notes', 'status', 'company']); if (opt['name-en']) b.name_en = opt['name-en']; if (opt['role-text']) b.role_text = opt['role-text']; return out(await api('POST', '/api/people', b)); }
-      if (sub === 'update') { if (!arg) fail('missing person'); const b = pick(opt, ['name', 'role', 'emails', 'notes', 'status', 'company']); if (opt['role-text'] !== undefined) b.role_text = opt['role-text']; if (opt['name-en'] !== undefined) b.name_en = opt['name-en']; return out(await api('PATCH', `/api/people/${encodeURIComponent(arg)}`, b)); }
+      if (sub === 'find') { const needle = pos.slice(2).join(' ').toLowerCase(); if (!needle) fail('usage: person find "<name, email or company>"'); const all = await api('GET', '/api/people'); return out(all.filter((x) => [x.name_he, x.name_en, x.company, x.role_text, ...(x.emails || [])].filter(Boolean).join(' ').toLowerCase().includes(needle)).slice(0, 15).map((x) => ({ id: x.id, name_he: x.name_he, name_en: x.name_en, role: x.role, company: x.company, role_text: x.role_text, emails: x.emails, phones: x.phones, status: x.status }))); }
+      if (sub === 'add') { const b = pick(opt, ['name', 'role', 'emails', 'notes', 'status', 'company', 'phones']); if (opt['name-en']) b.name_en = opt['name-en']; if (opt['role-text']) b.role_text = opt['role-text']; return out(await api('POST', '/api/people', b)); }
+      if (sub === 'update') { if (!arg) fail('missing person'); const b = pick(opt, ['name', 'role', 'emails', 'notes', 'status', 'company', 'phones']); if (opt['role-text'] !== undefined) b.role_text = opt['role-text']; if (opt['name-en'] !== undefined) b.name_en = opt['name-en']; return out(await api('PATCH', `/api/people/${encodeURIComponent(arg)}`, b)); }
       if (sub === 'resolve') { if (!arg) fail('usage: person resolve <partial_id> --into <full_id> | --name ... --emails ... --company ... --role-text ...'); const b = pick(opt, ['into', 'name', 'emails', 'email', 'company', 'notes']); if (opt['role-text']) b.role_text = opt['role-text']; if (opt['name-en']) b.name_en = opt['name-en']; return out(await api('POST', `/api/people/${encodeURIComponent(arg)}/resolve`, b)); }
       if (sub === 'show') { if (!arg) fail('missing person'); return out(await api('GET', `/api/people/${encodeURIComponent(arg)}`)); }
       if (sub === 'merge') { if (!arg || !pos[3]) fail('usage: person merge <from> <into>'); return out(await api('POST', `/api/people/${encodeURIComponent(arg)}/merge`, { into: pos[3] })); }

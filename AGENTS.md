@@ -56,6 +56,7 @@ Secrets live in `~/.config/mesimot/` (`env`, `db.key`, `outbox-sign.key`, `vapid
 | Instructions of the assistant | `agent/AGENTS.template.md`, `lib/agentdoc.js` | `docs/MCP.md` |
 | Outgoing mail | `lib/outbox.js`, `lib/writingstyle.js`; Alex Link `outbox_sender.py` | `docs/OUTBOX-CONNECTOR.md` |
 | Writing styles and learning | `lib/writingstyle.js`, `lib/styleanalysis.js` | `docs/WRITING-STYLES.md` |
+| Contact details from mail signatures (phones, role, company; the owner's fields are never overwritten) | `lib/signatures.js`, the runner's `signatureTickOnce` / `signatureBackfillOnce`, `people.owner_fields` | `docs/SIGNATURES.md` |
 | Telegram | `lib/telegram.js` | `docs/TELEGRAM.md` |
 | Push notifications, reminders | `lib/push.js`, `lib/notify.js`, `lib/pulse.js` | `docs/PUSH.md` |
 | Priority rules (the owner's rules for the importance of a task made from a mail) | `lib/priorityrules.js` (engine and service), hooks in `lib/store.js` (`createTask`, `linkTaskEmail`, `updateTask` locks), Settings "כללי חשיבות" | `docs/PRIORITY-RULES.md` |

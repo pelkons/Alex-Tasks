@@ -1843,3 +1843,15 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
 .src-link { color: var(--primary); text-decoration: none; font-size: .8rem; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
 .src-link:hover { text-decoration: underline; }
 .kv-meta { min-width: 0; max-width: 100%; }
+
+/* the people page: contact details at the top of the card (role, company, phones, e-mails, projects) and the edit form right under the header */
+.pinfo { margin-top: 6px; display: grid; gap: 2px; font-size: .9rem; min-width: 0; }
+.pi-role { color: var(--muted); overflow-wrap: anywhere; }
+.pi-row { display: flex; flex-wrap: wrap; gap: 0 14px; min-width: 0; }
+.pi-link { color: var(--primary); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; overflow-wrap: anywhere; word-break: break-all; unicode-bidi: plaintext; text-align: right; }
+.pi-link:hover { text-decoration: underline; }
+.pi-projects { gap: 6px; margin-top: 4px; }
+.pi-chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 99px; padding: 0 12px; min-height: 32px; font-size: .84rem; max-width: 100%; overflow-wrap: anywhere; text-align: start; }
+.pi-chip:hover { border-color: var(--primary); }
+.pe-top { margin-top: 10px; padding-top: 10px; margin-bottom: 8px; }
+.pe-top .field input, .pe-top .field select, .pe-top .field textarea { width: 100%; box-sizing: border-box; }

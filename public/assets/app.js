@@ -61,7 +61,7 @@ function app() {
     toastMsg: '', toastErr: false, _toastT: null, dlg: null,
     // stage 2
     chatMsgs: [], cpSel: 'ctx', lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
-    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, usage: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any' }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
+    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any' }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
     sq: { q: '', kind: '', project: '', person: '', from: '', to: '', archive: false, mailArchive: true }, arc: { q: '', project: '', person: '', from: '', to: '', items: [], total: 0, loading: false },  sres: null, sErr: '',
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
@@ -201,8 +201,9 @@ function app() {
         else if (r.name === 'mail') await this.mailEnter(prev);
         else if (r.name === 'email') { this.mailThreadOpen = null; await this.loadEmail(r.id); }
         else if (r.name === 'calendar') { await this.loadBoot(); await this.loadCalendar(); }
+        else if (r.name === 'people' && !r.id) { await this.loadBoot(); await this.loadPeopleProjects(); }
         else if (r.name === 'people' && r.id) { // a name clicked elsewhere (a project's contacts): open that person's card and bring it into view
-          await this.loadBoot();
+          await this.loadBoot(); await this.loadPeopleProjects();
           try { this.personCard = await this.api('GET', '/api/people/' + r.id); } catch (e) { this.fail(e); }
           const bring = (flash) => { const el = document.querySelector(`[data-person="${r.id}"]`); if (!el) return; el.scrollIntoView({ block: 'start', behavior: 'auto' }); window.scrollBy(0, -80); if (flash) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } };
           this.$nextTick(() => { setTimeout(() => bring(true), 150); setTimeout(() => bring(false), 700); }); // again after the card's details have expanded
@@ -677,7 +678,7 @@ function app() {
       if (this.editing === key) { this.editing = null; return; }
       this.editing = key; this.mergeInto = '';
       if (key[0] === 'p') this.form = { name: obj.name_he, aliases: obj.aliases.join(', '), description: obj.description, status: obj.status, color: obj.color };
-      else this.form = { name: obj.name_he, name_en: obj.name_en || '', role: obj.role, emails: obj.emails.join(', '), notes: obj.notes };
+      else this.form = { name: obj.name_he, name_en: obj.name_en || '', role: obj.role, emails: obj.emails.join(', '), phones: (obj.phones || []).join(', '), company: obj.company || '', role_text: obj.role_text || '', notes: obj.notes };
     },
     async addProject() {
       const name = this.newProject.trim();
@@ -969,11 +970,14 @@ function app() {
     assistantName() { return (this.boot?.people || []).find((p) => p.role === 'assistant')?.name_he || 'אלכס'; },
     gateHe(g) { const L = { project: 'שיוך לפרויקט', requester: 'מאת', dates: 'תאריכים', people: 'אנשים שנזכרו', language: 'שפה', duplicate: 'כפילות', email_report: 'דיווח על מייל', attachments: 'קבצים מצורפים', facts: 'כרטיס הפרויקט', protocol: 'פרוטוקול', message: 'הודעה', summary: 'תקציר', memory: 'זיכרון' }; const O = { raised: 'נשאלה שאלה', resolved: 'תוקן', accepted: 'נשאר לבדיקה', autofixed: 'הושלם בקוד' }; return (L[g.code] || g.code) + ' · ' + O[g.outcome] + (g.round ? ' (סבב ' + g.round + ')' : '') + ':'; },
     async markReviewed(id) { try { await this.api('POST', `/api/tasks/${id}/reviewed`, {}); this.toast('סומן כנבדק'); await Promise.all([this.loadBoot(), this.openTask(id)]); } catch (e) { this.fail(e); } },
+    async loadPeopleProjects() { try { this.peopleProj = await this.api('GET', '/api/people/projects'); } catch (e) { /* the chips are a nicety */ } },
+    // a phone as the number to dial: digits and a leading +
+    telHref(ph) { return 'tel:' + String(ph || '').replace(/[^\d+]/g, ''); },
     async togglePersonCard(p) { if (this.personCard && this.personCard.id === p.id) { this.personCard = null; return; } try { this.personCard = await this.api('GET', '/api/people/' + p.id); } catch (e) { this.fail(e); } },
     async savePerson(p) {
-      const body = { name: this.form.name, name_en: this.form.name_en, emails: this.form.emails, notes: this.form.notes };
+      const body = { name: this.form.name, name_en: this.form.name_en, emails: this.form.emails, phones: this.form.phones, company: this.form.company, role_text: this.form.role_text, notes: this.form.notes };
       if (p.role === 'pm' || p.role === 'contact') body.role = this.form.role;
-      try { await this.api('PATCH', '/api/people/' + p.id, body); this.toast('נשמר'); this.editing = null; await this.loadBoot(); } catch (e) { this.fail(e); }
+      try { await this.api('PATCH', '/api/people/' + p.id, body); this.toast('נשמר'); this.editing = null; await this.loadBoot(); await this.loadPeopleProjects(); } catch (e) { this.fail(e); }
     },
 
     // ---------- chat, status, search (stage 2)

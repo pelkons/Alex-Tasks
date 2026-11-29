@@ -1790,11 +1790,29 @@
               <button class="btn small" @click="filterByAssignee(p.id)" x-show="p.role!=='contact'">משימות</button>
               <button class="btn small" @click="toggleEdit('u'+p.id, p)" x-text="editing==='u'+p.id ? 'סגירה' : 'עריכה'"></button>
             </div>
+            <div class="item-edit pe-top" x-show="editing==='u'+p.id" :data-test="'person-edit-'+p.id">
+              <label class="field"><span>שם בעברית</span><input type="text" x-model="form.name"></label>
+              <label class="field"><span>שם לועזי (לזיהוי במיילים)</span><input type="text" x-model="form.name_en" style="direction:ltr;text-align:right"></label>
+              <label class="field" x-show="p.role==='pm'||p.role==='contact'"><span>סוג</span>
+                <select x-model="form.role"><option value="pm">מנהל פרויקט</option><option value="contact">איש קשר</option></select></label>
+              <label class="field"><span>תפקיד בחברה</span><input type="text" x-model="form.role_text" data-test="f-role-text"></label>
+              <label class="field"><span>חברה</span><input type="text" x-model="form.company" data-test="f-company"></label>
+              <label class="field"><span>טלפונים (מופרדים בפסיק)</span><input type="text" inputmode="tel" x-model="form.phones" data-test="f-phones" style="direction:ltr;text-align:right"></label>
+              <label class="field"><span>כתובות דוא״ל (מופרדות בפסיק)</span><input type="text" x-model="form.emails" style="direction:ltr;text-align:right"></label>
+              <label class="field"><span>הערות</span><textarea x-model="form.notes" style="min-height:72px"></textarea></label>
+              <p class="muted sm" x-show="p.owner_fields && p.owner_fields.length">שדות שהזנת בעצמך (תפקיד, חברה, טלפונים) לא יידרסו אוטומטית מחתימות מייל.</p>
+              <div class="btnrow"><button class="btn primary" @click="savePerson(p)">שמירה</button><button class="btn" @click="editing=null">ביטול</button></div>
+            </div>
             <div class="partial-line" x-show="p.status==='partial'"><span class="pbadge">חלקי</span> <span class="muted" x-text="p.missing.length ? 'חסר: '+p.missing.join(', ') : 'פרטים חלקיים'"></span></div>
-            <div class="muted" style="font-size:.88rem;margin-top:2px" x-show="p.company || p.role_text" x-text="[p.role_text, p.company].filter(Boolean).join(' · ')"></div>
+            <div class="pinfo" x-show="p.role_text || p.company || (p.phones && p.phones.length) || p.emails.length || (peopleProj[p.id] && peopleProj[p.id].length)" :data-test="'person-info-'+p.id">
+              <div class="pi-role" x-show="p.role_text || p.company" x-text="[p.role_text, p.company].filter(Boolean).join(' · ')"></div>
+              <div class="pi-row" x-show="p.phones && p.phones.length"><template x-for="ph in (p.phones||[])" :key="ph"><a class="pi-link" dir="ltr" :href="telHref(ph)" x-text="ph"></a></template></div>
+              <div class="pi-row" x-show="p.emails.length"><template x-for="em in p.emails" :key="em"><a class="pi-link" dir="ltr" :href="'mailto:'+em" x-text="em"></a></template></div>
+              <div class="pi-row pi-projects" x-show="peopleProj[p.id] && peopleProj[p.id].length"><template x-for="pj in (peopleProj[p.id]||[])" :key="pj.id"><button type="button" class="pi-chip" @click="openProject(pj.id)" x-text="pj.name_he"></button></template></div>
+            </div>
             <div class="muted" style="font-size:.88rem;margin-top:4px" x-show="p.notes" x-text="p.notes"></div>
-            <button class="btn small" style="margin-top:6px" @click="togglePersonCard(p)" x-text="personCard && personCard.id===p.id ? 'הסתר פירוט' : 'אזכורים ומשימות'"></button>
-            <template x-if="personCard && personCard.id===p.id">
+            <button class="btn small" style="margin-top:6px" x-show="editing!=='u'+p.id" @click="togglePersonCard(p)" x-text="personCard && personCard.id===p.id ? 'הסתר פירוט' : 'אזכורים ומשימות'"></button>
+            <template x-if="personCard && personCard.id===p.id && editing!=='u'+p.id">
               <div class="pcard">
 <div class="sect sc-chat" x-data x-init="scLoad('person:'+p.id)">
   <h3>שיחה עם <span x-text="assistantName()"></span> על איש הקשר</h3>
@@ -1832,16 +1850,6 @@
                 <p class="stamps muted" x-show="personCard.stamps && personCard.stamps.created_at"><span x-text="'נוצר: '+fmtDateTime(personCard.stamps && personCard.stamps.created_at)"></span><br><span x-text="'עדכון אחרון: '+fmtDateTime(personCard.stamps.updated_at)"></span></p>
               </div>
             </template>
-            <div class="muted" style="direction:ltr;text-align:right;font-size:.85rem;margin-top:2px;overflow-wrap:anywhere" x-show="p.emails.length" x-text="p.emails.join(', ')"></div>
-            <div class="item-edit" x-show="editing==='u'+p.id">
-              <label class="field"><span>שם בעברית</span><input type="text" x-model="form.name"></label>
-              <label class="field"><span>שם לועזי (לזיהוי במיילים)</span><input type="text" x-model="form.name_en" style="direction:ltr;text-align:right"></label>
-              <label class="field" x-show="p.role==='pm'||p.role==='contact'"><span>תפקיד</span>
-                <select x-model="form.role"><option value="pm">מנהל פרויקט</option><option value="contact">איש קשר</option></select></label>
-              <label class="field"><span>כתובות דוא״ל (מופרדות בפסיק)</span><input type="text" x-model="form.emails" style="direction:ltr;text-align:right"></label>
-              <label class="field"><span>הערות</span><textarea x-model="form.notes" style="min-height:72px"></textarea></label>
-              <div class="btnrow"><button class="btn primary" @click="savePerson(p)">שמירה</button></div>
-            </div>
           </div>
         </template>
       </div>
