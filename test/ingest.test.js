@@ -83,7 +83,7 @@ test('live batch: mail joins one rolling import without a chat card; the pipelin
   assert.ok(n >= 1);
 });
 
-test('live urgent: a boss request, due today or tomorrow, once per reason; everything else is silent', () => {
+test('live urgent: only tasks a mail of the batch is about, with the mail and the change; a boss request, due today or tomorrow, once per reason', () => {
   const L = lib(); const a = L.store.assistantId(), owner = L.store.ownerId();
   const boss = L.store.createPerson(a, { name: 'מנהלת הבדיקה', role: 'contact', notes: 'הממונה של הבעלים' });
   const imp = L.importer.liveBatch().id;
@@ -91,9 +91,14 @@ test('live urgent: a boss request, due today or tomorrow, once per reason; every
   const proj = L.store.createProject(L.store.ownerId(), { name: 'מגדל הבדיקה' });
   const day = (n) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); };
   const mk = (title, o) => { const t = L.store.createTask(a, { title, project: proj.id, requester: owner, assignee: owner, ...o }); L.db.prepare('UPDATE events SET run_id=? WHERE entity=? AND entity_id=?').run(run, 'task', t.id); return t; };
-  mk('בקשה של הממונה', { requester: boss.id, due: day(20) }); mk('דחוף למחר', { due: day(1) }); mk('בעוד חודש', { due: day(30) });
+  const mail = L.db.prepare("INSERT INTO emails (message_id, from_addr, forwarded_from, original_subject, subject, received_at, mail_date, body_text, import_id) VALUES ('lu1','x','דנה כהן <dana@client.example>','תוכנית קומה 2','תוכנית קומה 2',?,?, 'גוף', ?)").run(new Date().toISOString(), '2026-11-29T09:08:00.000Z', imp).lastInsertRowid;
+  const link = (t) => { L.store.linkTaskEmail(a, t.id, mail, 'created'); return t; };
+  link(mk('בקשה של הממונה', { requester: boss.id, due: day(20) })); link(mk('דחוף למחר', { due: day(1) })); link(mk('בעוד חודש', { due: day(30) }));
+  mk('דחוף אבל בלי מייל מהגל הזה', { due: day(1) });
   const u = L.importer.liveUrgent(imp);
-  assert.deepEqual(u.map((x) => x.task.title).sort(), ['בקשה של הממונה', 'דחוף למחר'].sort());
+  assert.deepEqual(u.map((x) => x.task.title).sort(), ['בקשה של הממונה', 'דחוף למחר'].sort(), 'only tasks a mail of this batch is about');
+  const one = u.find((x) => x.task.title === 'דחוף למחר');
+  assert.equal(one.mail.from, 'דנה כהן'); assert.equal(one.mail.subject, 'תוכנית קומה 2'); assert.match(one.mail.at, /^29\/11 11:08$/); assert.equal(one.change, 'משימה חדשה');
   assert.equal(L.importer.liveUrgent(imp).length, 0, 'each is announced once');
 });
 

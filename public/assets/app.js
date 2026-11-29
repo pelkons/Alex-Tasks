@@ -1193,7 +1193,12 @@ function app() {
         const label = n ? clip(n) : `${fall[k]} ${id}`;
         return label.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       };
-      const linked = esc.replace(/(?:https?:\/\/[^\/\s<]+)?\/(task|projects|email)\/(\d+)/g, (m, k, id) => `<a href="/${k}/${id}" data-go="/${k}/${id}">${name(k, id)}</a>`);
+      // a task link directly followed by that task's own title ("/task/200 לעדכן את אמיר…") shows as "#200", so the title is not written twice
+      const linked = esc.replace(/(?:https?:\/\/[^\/\s<]+)?\/(task|projects|email)\/(\d+)/g, (m, k, id, off, all) => {
+        const full = k === 'task' && refs && refs.task && refs.task[id] ? String(refs.task[id]).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
+        const label = full && all.slice(off + m.length).trimStart().startsWith(full.slice(0, 15)) ? `#${id}` : name(k, id);
+        return `<a href="/${k}/${id}" data-go="/${k}/${id}">${label}</a>`;
+      });
       // readable long answers: a list line ("- ", "• ", "1. ") becomes an indented item, an empty line a small paragraph gap
       const lines = linked.split('\n'); let out = '';
       lines.forEach((ln, i) => {
