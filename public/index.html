@@ -105,9 +105,9 @@
         סינון<span class="badge sm" x-show="activeChips().length" x-text="activeChips().length"></span>
       </button>
       <div class="density" role="group" aria-label="גודל השורות">
-        <button type="button" :class="{on: density==='compact'}" @click="setDensity('compact')" aria-label="קטן" title="שורות קטנות" :aria-pressed="density==='compact'"><span class="dz dz-s" aria-hidden="true">א</span></button>
-        <button type="button" :class="{on: density==='regular'}" @click="setDensity('regular')" aria-label="רגיל" title="שורות רגילות" :aria-pressed="density==='regular'"><span class="dz dz-m" aria-hidden="true">א</span></button>
-        <button type="button" :class="{on: density==='large'}" @click="setDensity('large')" aria-label="גדול" title="שורות גדולות" :aria-pressed="density==='large'"><span class="dz dz-l" aria-hidden="true">א</span></button>
+        <button type="button" :class="{on: density==='compact'}" @click="setDensity('compact')" aria-label="קטן" title="שורות קטנות" :aria-pressed="density==='compact'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button>
+        <button type="button" :class="{on: density==='regular'}" @click="setDensity('regular')" aria-label="רגיל" title="שורות רגילות" :aria-pressed="density==='regular'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button>
+        <button type="button" :class="{on: density==='large'}" @click="setDensity('large')" aria-label="גדול" title="שורות גדולות" :aria-pressed="density==='large'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
       </div>
     </div>
 
