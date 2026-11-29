@@ -1201,8 +1201,12 @@ pre[dir="auto"], textarea[dir="auto"], .mailtext, .ob-text, .pq-full pre, .rs-te
 .em-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .em-main { min-width: 0; }
 .em-aside h3 { margin: 12px 0 6px; font-size: 1rem; }
-.em-file { padding: 8px 0; border-bottom: 1px solid var(--border); }
-.em-file .ef-top { overflow-wrap: anywhere; } .em-file .ef-act { display: flex; gap: 6px; margin-top: 6px; }
+/* each attachment is its own card with inner spacing (it used to have none, the text touched the edges) */
+.em-file { padding: 10px 12px; margin-top: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.em-file .ef-top { display: flex; gap: 6px; align-items: baseline; overflow-wrap: anywhere; line-height: 1.35; } .em-file .ef-top b { min-width: 0; font-weight: 600; }
+.em-file .k-m { margin-top: 4px; }
+.em-file .k-b { margin-top: 6px; font-size: .88rem; line-height: 1.45; }
+.em-file .ef-act { display: flex; gap: 6px; margin-top: 8px; margin-inline-start: -6px; }
 @media (min-width: 1000px) {
   .em-grid { grid-template-columns: 300px minmax(0, 860px); grid-template-areas: "aside main"; justify-content: center; align-items: start; }
   .em-grid .em-aside { grid-area: aside; position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow: auto; }
