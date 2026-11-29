@@ -175,6 +175,16 @@ test('a later mail in the thread of an open task may only RISE', () => {
   store.updateTask(a, id2, { status: 'הושלם' }); store.linkTaskEmail(a, id2, ingestMessage(db, store, msg('t6', { from: 'avi@boss.example' })).id, 'updated'); assert.equal(lvl(store, id2), 'נמוך');
 });
 
+test('a forwarded copy without the original recipient headers has unknown recipients (its to_addr is the mailbox it was forwarded to)', () => {
+  const { db, pr } = setup(); const ctx = pr.buildCtx();
+  const row = (o) => ({ id: 1, participants: '[]', from_addr: 'fwd@x.example', forwarded_from: 'fwd@x.example', to_addr: OWNER, ...o });
+  assert.equal(pr.mailFacts(row({}), ctx).recipients_known, true, 'an old direct mail: to_addr is read');
+  assert.deepEqual(pr.mailFacts(row({ to_addr: 'a@x.example, cc: ' + OWNER }), ctx).cc, [OWNER]);
+  assert.equal(pr.mailFacts(row({ forwarded_from: 'Orig <orig@vendor.example>' }), ctx).recipients_known, false, 'forwarded: unknown, so "not listed" never matches');
+  assert.equal(pr.mailFacts(row({ forwarded_from: 'Orig <orig@vendor.example>', participants: JSON.stringify([{ role: 'from', email: 'orig@vendor.example', msg_index: 0 }, { role: 'cc', email: OWNER, msg_index: 0 }]) }), ctx).recipients_known, true);
+  void db;
+});
+
 test('thread and attachment facts are read from the database', () => {
   const { db, store, apply, pr, a } = setup();
   pr.add(a, { name: 'ענית', thread: 'answered', action: 'lower' }); pr.add(a, { name: 'קובץ', attachment: true, action: 'raise' });
