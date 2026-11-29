@@ -67,6 +67,8 @@ test('check: available, with the changelog of every waiting version; apply fast-
   assert.ok(calls.some((c) => c.startsWith('npm ci')), 'the lock file changed: npm ci');
   assert.ok(calls.some((c) => c.includes('deploy/units.sh --enable mesimot-new.timer')), 'a new timer is enabled: ' + calls.join(' | '));
   assert.equal(said.length, 1); assert.match(said[0], /^עודכנתי לגרסה 0\.3\.0/); assert.match(said[0], /חדש 0\.3\.0/); assert.match(said[0], /חדש 0\.2\.0/);
+  assert.match(said[0], /2 גרסאות מאז/, 'a skipped version is announced'); assert.match(said[0], /^גרסה 0\.3\.0/m); assert.match(said[0], /^גרסה 0\.2\.0/m);
+  assert.ok(said[0].indexOf('גרסה 0.3.0') < said[0].indexOf('גרסה 0.2.0'), 'newest first');
   const st = upd.state(); assert.equal(st.last.ok, true); assert.equal(st.last.version, '0.3.0'); assert.equal(st.state, 'up_to_date'); assert.equal(st.running, null);
 });
 
@@ -212,4 +214,14 @@ test('a fresh installation gets the Alex Link installer of its own release (not 
   assert.equal(upd.state().alexlink.status, 'published', 'recorded for the daily check');
   const b = assetWorld({ none: true }); const u2 = mk(b.u, { fetch: b.fetch, connector: conn() }).upd;
   assert.equal((await u2.ensureAlexLink()).status, 'none');
+});
+
+test('the update notice: one version is a plain list; a huge list is cut at a line end; Telegram splits a long text instead of cutting it', () => {
+  assert.equal(U.changesText([{ version: '1.0.0', he: ['א', 'ב'] }]), '• א\n• ב');
+  const many = Array.from({ length: 60 }, (_, i) => ({ version: `1.${60 - i}.0`, date: '2027-01-01', he: Array.from({ length: 10 }, () => 'שינוי '.repeat(10)) }));
+  const t = U.changesText(many); assert.ok(t.length < 18200, String(t.length)); assert.match(t, /ועוד שינויים/);
+  const { splitForTelegram } = require('../lib/telegram');
+  const long = Array.from({ length: 300 }, (_, i) => `• שורה ${i} ` + 'x'.repeat(30)).join('\n');
+  const parts = splitForTelegram(long); assert.ok(parts.length >= 3); assert.ok(parts.every((p) => p.length <= 4000));
+  assert.equal(parts.join('\n'), long, 'nothing is lost'); assert.deepEqual(splitForTelegram('קצר'), ['קצר']);
 });
