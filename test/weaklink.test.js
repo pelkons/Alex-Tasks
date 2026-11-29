@@ -65,3 +65,17 @@ test('an email with an empty subject is never "the same thread" as another empty
   const e1 = mk('e1'), e2 = mk('e2'); store.linkTaskEmail(a, weak.id, e2, 'created');
   assert.equal(threads.relatedEmails(e1).length, 0); assert.equal(threads.candidateTasks(e1).length, 0);
 });
+
+test('context: the owner\'s SENT mail to the person who asked, with a subject word of the task (a short one too), makes that old task a required decision', async () => {
+  const { db, store, knowledge, owner, p } = setup();
+  const barak = store.createPerson(store.assistantId(), { name: 'ברק דוגמה', role: 'contact', emails: ['barak@builder.example'] });
+  const marble = store.createTask(owner, { title: 'לבחור דגמי שיש לדירות ולהעביר לברק כדי שיסגור חוזים', project: p.id, due: '2026-11-25', requester: barak.id });
+  for (let i = 0; i < 20; i++) store.createTask(owner, { title: `משימה חדשה יותר ${i} באותו פרויקט`, project: p.id, due: '2026-12-10', requester: owner });
+  const id = db.prepare("INSERT INTO emails (message_id, from_addr, to_addr, subject, received_at, body_text, direction, participants) VALUES ('s1','Owner','ברק דוגמה <barak@builder.example>','שיש דירות - מגדל הדוגמה',?, 'הי ברק, משטחי שיש לפי דגמים', 'sent', ?)")
+    .run(new Date().toISOString(), JSON.stringify([{ role: 'from', name: 'Owner', email: '', msg_index: 0 }, { role: 'to', name: 'ברק דוגמה', email: 'barak@builder.example', msg_index: 0 }])).lastInsertRowid;
+  const ctx = createContext({ db, store, knowledge, threads: createThreads(db, store, knowledge), searcher: createSearch(db), semantic: null, entities: null });
+  const r = await ctx.gather({ emails: [db.prepare('SELECT * FROM emails WHERE id=?').get(id)] });
+  const hit = r.required.find((t) => t.id === marble.id);
+  assert.ok(hit, 'the old marble task is required although 20 newer tasks of the project exist');
+  assert.ok(hit.rank <= 3, 'a strong relation: ' + hit.rank);
+});
