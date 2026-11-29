@@ -367,3 +367,41 @@ test('the runner picks up a signature backfill that a restart interrupted (the h
   assert.equal(runner.resetStuckHolds(), 1);
   assert.equal(w.db.prepare('SELECT state FROM bulk_holds WHERE id=?').get(a).state, 'decided'); assert.equal(w.db.prepare('SELECT state FROM bulk_holds WHERE id=?').get(b).state, 'running');
 });
+
+// a reply with an unmarked quoted answer inside: the signature at the bottom is the OTHER person's
+const INLINE = `Hello team,
+
+Please see my answers below.
+
+Best regards,
+Dana Reed
+Planning Director
+Reed Planning Ltd
+03-5551000 | 050-1112233
+www.reed-planning.example
+
+3. About the balconies: only the units added by this plan.
+Regards,
+Omri Wolf
+Senior Architect | Wolf Studio Ltd
+Tel:+ 972 3 6158000 | Fax:+ 972 3 6158001
+email: omri@wolf-studio.example`;
+test('the signature must be the sender\'s: the first block that names the sender wins; another person\'s block (an unmarked quote) is never taken', () => {
+  const dana = S.extract({ text: INLINE }, { names: ['Dana Reed'], from: 'dana@reed-planning.example' });
+  assert.equal(dana.role, 'Planning Director'); assert.deepEqual(dana.phones, ['03-5551000', '050-1112233']); assert.doesNotMatch(dana.block, /Omri|6158000/);
+  // the same mail for someone whose name and address are in neither block: nothing
+  assert.equal(S.extract({ text: INLINE }, { names: ['Gil Pine'], from: 'gil@elsewhere.example' }), null);
+  // only the quoted block exists for this sender (the newest message had no signature): the quoted one belongs to someone else
+  const only = S.extract({ text: 'ok thanks\n\n3. About the balconies: only the units added by this plan.\nRegards,\nOmri Wolf\nSenior Architect | Wolf Studio Ltd\nTel: 03-6158000\nomri@wolf-studio.example' }, { names: ['Dana Reed'], from: 'dana@reed-planning.example' });
+  assert.equal(only, null);
+  // a sender known only by the address: the address's local part or its own domain is enough
+  assert.ok(S.extract({ text: 'x\n\nBest,\nWalid D.\nPlanner\n03-1234567\nwalid@arch-sb.example' }, { names: ['וליד'], from: 'walid@arch-sb.example' }));
+  assert.equal(S.mentionsSender('Some Name\n03-1234567\nwww.gmail.com', ['Other Person'], 'x@gmail.com'), false); // a free-mail domain proves nothing
+});
+test('a Hebrew "on <date> from <name> <address>:" line ends the newest message; a fax written "Fax:+ 972 ..." is skipped', () => {
+  const he = 'שלום,\n\nבברכה,\nרחל אליאס\nקראוס חברה למדידות בע"מ\nטל | 02-5400430 | פקס 02-5400433\n\n‫ בתאריך יום ד׳, 25 בנוב׳ 2026 ב-13:47 מאת ‪Idan Ben‬ <idan@other.example>:‬\nשלום\nבברכה\nעידן בן חמו\nמנהל אזור\nמשרד 04-8363860';
+  const x = S.extract({ text: he }, { names: ['רחל אליאס'], from: 'rachel@kraus.example' });
+  assert.deepEqual(x.phones, ['02-5400430']); assert.equal(x.company, 'קראוס חברה למדידות בע"מ'); assert.doesNotMatch(x.block, /04-8363860/);
+  const en = S.extract({ text: 'x\n\nRegards,\nRomi Katz\nSecretary\nMYS Architects | Tel:+ 972 3 6158000 | Fax:+ 972 3 6158001\nromik@mys.example' }, { names: ['Romi Katz'], from: 'romik@mys.example' });
+  assert.deepEqual(en.phones, ['+972 3 6158000']);
+});
