@@ -1835,3 +1835,6 @@ details[open] > .wz-sum::after { transform: rotate(-135deg); }
 .tchip-w { max-width: 100%; min-width: 0; }
 .tchip { display: inline-block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .bubble { min-width: 0; overflow-wrap: anywhere; }
+
+/* the recording language next to the mic (only when Russian or English is turned on in Settings) */
+.mic-lang { flex: none; min-width: 34px; height: 30px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: .78rem; font-weight: 700; cursor: pointer; }

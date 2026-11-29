@@ -28,13 +28,16 @@ def read_wav(path):
         frames = w.readframes(w.getnframes())
     return np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
 
-def detect(audio):
-    """Hebrew or Russian: compare only those two probabilities of the multilingual model."""
+def detect(audio, langs):
+    """The most likely of the ALLOWED languages only (Settings: Hebrew always, Russian and English when the owner turned them on).
+    With Hebrew alone there is nothing to decide and the detection model is not even loaded."""
+    if len(langs) == 1:
+        return langs[0], {langs[0]: 1.0}
     m = get(DETECT_MODEL)
     _, _, probs = m.detect_language(audio=audio[: 16000 * 30], vad_filter=False)
     p = dict(probs)
-    he, ru = p.get("he", 0.0), p.get("ru", 0.0)
-    return ("he" if he >= ru else "ru"), he, ru
+    scores = {l: p.get(l, 0.0) for l in langs}
+    return max(langs, key=lambda l: scores[l]), scores
 
 def transcribe(audio, lang):
     m = get(HE_MODEL if lang == "he" else MULTI_MODEL)
@@ -49,10 +52,11 @@ for line in sys.stdin:
     try:
         t0 = time.time()
         audio = read_wav(req["path"])
-        lang, he, ru = detect(audio)
+        langs = [l for l in (req.get("langs") or ["he"]) if l in ("he", "ru", "en")] or ["he"]
+        lang, scores = detect(audio, langs)
         t1 = time.time()
         text, duration = transcribe(audio, lang)
-        print(json.dumps({"id": req["id"], "text": text, "language": lang, "p_he": round(he, 3), "p_ru": round(ru, 3),
+        print(json.dumps({"id": req["id"], "text": text, "language": lang, "scores": {k: round(v, 3) for k, v in scores.items()},
                           "detect_seconds": round(t1 - t0, 1), "seconds": round(time.time() - t0, 1), "duration": round(duration, 1)}, ensure_ascii=False), flush=True)
     except Exception as e:  # keep the worker alive
         print(json.dumps({"id": req["id"], "error": str(e)}), flush=True)

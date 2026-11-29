@@ -211,3 +211,11 @@ test('a reply written inside a still-working run waits for the run to end: the o
   const m2 = chat.sendChat(store.assistantId(), { text: 'תקוע' }); db.prepare('UPDATE chat_messages SET run_id=? WHERE id=?').run(old, m2.id);
   assert.equal(await tg.deliverPending(), 1);
 });
+
+test('voice languages: Hebrew only by default; Russian and English only when turned on in Settings; the worker gets exactly that list', () => {
+  const { open } = require('../lib/db'); const { voiceLangs } = require('../lib/telegram');
+  const db = open(':memory:');
+  assert.deepEqual(voiceLangs(db), ['he'], 'default: Hebrew only');
+  db.prepare("INSERT INTO settings (key,value) VALUES ('voice_langs','ru')").run(); assert.deepEqual(voiceLangs(db), ['he', 'ru']);
+  db.prepare("UPDATE settings SET value='en,ru,fr,he' WHERE key='voice_langs'").run(); assert.deepEqual(voiceLangs(db), ['he', 'en', 'ru'], 'unknown languages and a repeated Hebrew are ignored');
+});

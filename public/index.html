@@ -1228,6 +1228,14 @@
           </template>
           <h3 class="set-h">טלגרם</h3>
           <!--#include tg-card-->
+          <h3 class="set-h">זיהוי דיבור</h3>
+          <div class="set-group" data-test="voice-langs">
+            <div class="set-row"><span class="set-l"><b>עברית</b><small>תמיד פעילה</small></span><input type="checkbox" class="tgl" checked disabled aria-label="עברית"></div>
+            <label class="set-row"><span class="set-l"><b>רוסית</b><small>הודעות קוליות בטלגרם והמיקרופון באתר</small></span>
+              <input type="checkbox" class="tgl" :checked="(st.voice_langs || []).includes('ru')" @change="saveSet({voice_langs: voiceLangsToggle('ru', $event.target.checked)})"></label>
+            <label class="set-row"><span class="set-l"><b>אנגלית</b><small>הודעות קוליות בטלגרם והמיקרופון באתר</small></span>
+              <input type="checkbox" class="tgl" :checked="(st.voice_langs || []).includes('en')" @change="saveSet({voice_langs: voiceLangsToggle('en', $event.target.checked)})"></label>
+          </div>
         </div>
       </template>
 
@@ -2095,6 +2103,7 @@
         <input type="file" multiple class="sr" x-ref="fileinput_chat" @change="attachFiles($event.target.files); $event.target.value=''" tabindex="-1">
         <textarea rows="1" x-model="chatText" class="comp-input" :placeholder="cpMode() ? 'כתוב על '+cpCtx().noun+'…' : 'כתוב לי…'" aria-label="כתוב לי" enterkeyhint="send" @paste="onPaste($event)"
           @input="autosize($event.target)" @keydown.enter="if(!$event.shiftKey && !$event.isComposing && window.matchMedia('(min-width: 900px)').matches){ $event.preventDefault(); sendChat(); }"></textarea>
+        <button type="button" class="mic-lang" x-show="micLangs().length > 1" x-cloak @click="cycleMicLang()" :aria-label="'שפת ההקלטה: '+micLangLabel()" title="שפת ההקלטה" x-text="micLangLabel()" data-test="mic-lang"></button>
         <button type="button" class="icon-btn" :class="{rec: listening}" @click="toggleMic()" aria-label="הקלטה קולית" title="הקלטה קולית"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <button type="button" class="btn primary send" @click="sendChat()" x-bind:disabled="sending || uploading() || (!chatText.trim() && !chatFiles.some(f => f.done))">שליחה</button>
       </div>
