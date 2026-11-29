@@ -84,8 +84,9 @@
               <span class="t" x-text="a.text"></span>
               <span class="s" x-text="kindLabel(a.kind)"></span>
             </div>
-            <button class="btn small primary" @click="setAttention(a,'accepted')">אישור</button>
-            <button class="btn small" @click="setAttention(a,'dismissed')">דחייה</button>
+            <template x-if="a.kind==='question'"><span class="attn-btns"><button class="btn small primary" @click="answerAttention(a)">לענות</button><button class="btn small" @click="setAttention(a,'dismissed')">לא רלוונטי</button></span></template>
+            <template x-if="a.kind==='suggestion'"><span class="attn-btns"><button class="btn small primary" @click="setAttention(a,'accepted')">לבצע</button><button class="btn small" @click="setAttention(a,'dismissed')">לא</button></span></template>
+            <template x-if="a.kind==='reminder'"><span class="attn-btns"><button class="btn small" @click="setAttention(a,'dismissed')">הבנתי</button></span></template>
           </div>
         </template>
       </div>
@@ -210,7 +211,7 @@
           <button class="ed-btn" x-show="ed!=='title'" @click="ed='title'" aria-label="עריכת כותרת" title="עריכת כותרת">✎</button>
         </div>
 
-        <div class="review-bar" x-show="detail.needs_review"><span class="review-badge">דורש בדיקה</span> <span class="muted">יש פרט שהבקרה האוטומטית לא הצליחה להשלים (ראו תשומת לב).</span> <button class="btn small" @click="markReviewed(detail.id)">בדקתי</button></div>
+        <div class="review-bar" x-show="detail.needs_review"><span class="review-badge">דורש בדיקה</span> <span class="muted">יש פרט שהבקרה האוטומטית לא הצליחה להשלים. אם הכל נכון, לחצו "בדקתי".</span> <button class="btn small" @click="markReviewed(detail.id)">בדקתי</button></div>
         <div class="metaline">
           <button class="mi" @click="openPicker('requester', $event)" title="מאת"><span x-text="detail.requester ? 'מאת '+detail.requester : 'ללא שולח'" :class="{dim: !detail.requester}"></span></button>
           <span class="who-info" x-show="detail.requester_company || detail.requester_role || detail.requester_status==='partial'" :title="[detail.requester_role, detail.requester_company].filter(Boolean).join(' · ')" tabindex="0">
