@@ -13,7 +13,7 @@ For a task made from a mail (or updated by a new mail in its thread), the final 
 3. **Fixed level:** if any rule with "set to X" matches, the TOP-most such rule in the owner's ordered list wins over everything above.
 4. **The owner's hand wins:** if the owner changed the task's priority himself (web, chat or Telegram), rules never change it again. The task is locked. There is a "unlock / back to rules" action on the card.
 
-Every decision is stored with its reason: `tasks.priority_reason` holds JSON with the model's level, each rule that matched and what it did, and the final level. The task card shows one short Hebrew line, for example "חשיבות: דחוף, כי: נשלח מאמיר (כלל 1) · אתה בשדה אל (כלל 3)", with a tap to see the full list.
+Every decision is stored with its reason: `tasks.priority_reason` holds JSON with the model's level, each rule that matched and what it did, and the final level. The task card shows one short Hebrew line, for example "חשיבות: דחוף, כי: נשלח מאבי (כלל 1) · אתה בשדה אל (כלל 3)", with a tap to see the full list.
 
 ## Rules
 
@@ -62,7 +62,7 @@ Hebrew, short, phone (360, 412) and desktop, light and dark.
 
 ## The assistant
 
-* **Tools:** `priority_rule_list/add/update/delete/preview` (MCP and CLI `mesimot priority-rule ...`). The assistant uses them only when the owner asks in the chat ("תמיד תעדיף מיילים מאמיר"). Adding or changing a rule from the chat creates it and replies with what it matches. The owner sees it in Settings.
+* **Tools:** `priority_rule_list/add/update/delete/preview` (MCP and CLI `mesimot priority-rule ...`). The assistant uses them only when the owner asks in the chat ("תמיד תעדיף מיילים מאבי"). Adding or changing a rule from the chat creates it and replies with what it matches. The owner sees it in Settings.
 * **Instructions:** one section in `agent/AGENTS.template.md`:
   * the model still sets its own level by meaning;
   * the code applies the owner's rules afterwards;

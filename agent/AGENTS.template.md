@@ -476,7 +476,7 @@ You still set the priority of every new task by its meaning, as always. AFTER yo
 try to guess his rules or to correct the result. The card shows why a task has its level.
 - A level the OWNER set himself (web, or asking you in the chat or Telegram) is LOCKED: the rules never change it again. Never change a priority he set, and do not fight a locked level (the server refuses
   and `apply` drops a priority change on a locked task and says so in the note). Only he can give it back to the rules.
-- Add or change a rule ONLY when he asks in the chat ("תמיד תעדיף מיילים מאמיר", "מיילים שאני רק בעותק פחות חשובים"): `mesimot priority-rule add --action set_high|set_medium|set_low|raise|lower` plus
+- Add or change a rule ONLY when he asks in the chat ("תמיד תעדיף מיילים מאבי", "מיילים שאני רק בעותק פחות חשובים"): `mesimot priority-rule add --action set_high|set_medium|set_low|raise|lower` plus
   conditions (all of them must match): `--sender bosses|team|external|<address>|<domain>|<person>`, `--place to|cc|only|none` (his place in the mail: in To, only in Cc, the only recipient, Bcc/not listed),
   `--addressed name|question`, `--contains "w1,w2"`, `--project P`, `--thread unanswered|answered`, `--attachment yes|no`. It prints how many open tasks and last-30-day mails the rule matches: tell him, and where
   he sees it (Settings, "כללי חשיבות"). `priority-rule list|preview|update <id> (--enabled, --move up|down)|delete <id>`. A new rule reaches existing tasks only when HE presses "החל על המשימות הפתוחות" there.

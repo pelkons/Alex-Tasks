@@ -408,6 +408,6 @@ test('a Hebrew "on <date> from <name> <address>:" line ends the newest message; 
 
 test('the sender check also takes a prefix of the address name ("sivana@" and "Sivan") and a Hebrew one-letter prefix', () => {
   assert.ok(S.extract({ text: 'x\n\nBest regards,\nAnn and Sivan\n Sivan Alon\nPartner\nT  972-3-7540804' }, { names: ['Someone Else'], from: 'sivana@lawco.example' }));
-  assert.ok(S.mentionsSender('אילנה וסיוון\n03-1234567', ['סיוון אטיאס'], 'x@y.example'));
+  assert.ok(S.mentionsSender('רונית ומיכל\n03-1234567', ['מיכל כהן'], 'x@y.example'));
   assert.equal(S.mentionsSender('Tom Stone\n03-1234567', ['Dana Reed'], 'dana@reed.example'), false);
 });
