@@ -5,13 +5,16 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
-const T = '/tmp/mesimot-test';
+// MESIMOT_TEST_DIR / MESIMOT_TEST_PORT / MESIMOT_TEST_INGEST_PORT run a second instance next to the default one (own directory, database, key and ports)
+const T = process.env.MESIMOT_TEST_DIR || '/tmp/mesimot-test';
+const BASE = `http://127.0.0.1:${process.env.MESIMOT_TEST_PORT || '8111'}`;
+process.env.MESIMOT_TEST_DIR = T; if (T !== '/tmp/mesimot-test') process.env.MESIMOT_DB_KEY_FILE = `${T}/db.key`;
 // npm run scenarios -- --agent=claude-code|codex|gemini [--model=...]: the suite is the benchmark for comparing agents
 for (const a of process.argv.slice(2)) { const m = /^--(agent|model)=(.+)$/.exec(a); if (m) process.env[m[1] === 'agent' ? 'MESIMOT_AGENT' : 'MESIMOT_AGENT_MODEL'] = m[2]; }
 process.env.MESIMOT_DB = `${T}/test.db`; process.env.MESIMOT_FILES = `${T}/files`; process.env.MESIMOT_LOCK = `${T}/runner.lock`;
-process.env.MESIMOT_INGEST_TOKEN = 'test-ingest-token-1234'; process.env.MESIMOT_INGEST_PORT = '8131'; process.env.MESIMOT_INGEST_HOST = process.env.MESIMOT_INGEST_HOST || require('child_process').execSync("ip -4 -o addr show tailscale0 | awk '{print $4}' | cut -d/ -f1", { encoding: 'utf8' }).trim();
+process.env.MESIMOT_INGEST_TOKEN = 'test-ingest-token-1234'; process.env.MESIMOT_INGEST_PORT = process.env.MESIMOT_TEST_INGEST_PORT || '8131'; process.env.MESIMOT_INGEST_HOST = process.env.MESIMOT_INGEST_HOST || require('child_process').execSync("ip -4 -o addr show tailscale0 | awk '{print $4}' | cut -d/ -f1", { encoding: 'utf8' }).trim();
 if ((process.env.SCENARIOS || '') === '32') { const cfg = '/tmp/mesimot-scn-outbox.json'; require('fs').writeFileSync(cfg, JSON.stringify({ owner: { name_he: 'דנה', name_en: 'Dana', emails: ['dana@exconstruct.example'], work_email: 'dana@exconstruct.example' } })); process.env.MESIMOT_CONFIG = cfg; }
-process.env.MESIMOT_URL = 'http://127.0.0.1:8111'; process.env.MESIMOT_SEMANTIC = process.env.MESIMOT_SEMANTIC || '1';
+process.env.MESIMOT_URL = BASE; process.env.MESIMOT_SEMANTIC = process.env.MESIMOT_SEMANTIC || '1';
 const { open } = require('../lib/db');
 const { createStore } = require('../lib/store');
 const { ingestMessage } = require('../lib/email');
@@ -96,31 +99,38 @@ const openTasks = () => db.prepare('SELECT t.id, t.title, t.due_date, t.assignee
 const decisionsFor = (taskId) => db.prepare('SELECT action, reason FROM decisions WHERE task_id=? ORDER BY id').all(taskId);
 const linked = (taskId) => db.prepare('SELECT email_id, relation FROM task_emails WHERE task_id=?').all(taskId);
 
+// what the assistant's passes of one scenario cost (run_usage rows written while it ran, the pulse runner included): passes, tokens, seconds, by job
+function usageSince(u0) {
+  const rows = db.prepare('SELECT job, COUNT(*) n, SUM(COALESCE(input_tokens,0)) inp, SUM(COALESCE(cache_read_tokens,0)) cr, SUM(COALESCE(cache_write_tokens,0)) cw, SUM(COALESCE(output_tokens,0)) out, SUM(COALESCE(duration_ms,0)) ms FROM run_usage WHERE id > ? GROUP BY job').all(u0);
+  const sum = (k) => rows.reduce((n, r) => n + (r[k] || 0), 0);
+  return { passes: sum('n'), input: sum('inp'), cache_read: sum('cr'), cache_write: sum('cw'), output: sum('out'), agent_s: Math.round(sum('ms') / 1000), jobs: Object.fromEntries(rows.map((r) => [r.job, { n: r.n, input: r.inp, cache_read: r.cr, cache_write: r.cw, output: r.out, s: Math.round(r.ms / 1000) }])) };
+}
+const usageMax = () => db.prepare('SELECT COALESCE(MAX(id),0) m FROM run_usage').get().m;
 async function scenario(name, fn) {
   const only = (process.env.SCENARIOS || '').split(',').filter(Boolean);
   if (only.length && !only.includes(name.split('.')[0])) return;
-  const t0 = Date.now();
+  const t0 = Date.now(), u0 = usageMax();
   try {
     const notes = await fn();
-    results.push({ name, ok: true, notes, s: Math.round((Date.now() - t0) / 1000) });
+    results.push({ name, ok: true, notes, s: Math.round((Date.now() - t0) / 1000), usage: usageSince(u0) });
     console.log(`PASS  ${name}  (${Math.round((Date.now() - t0) / 1000)}s)\n      ${[].concat(notes || []).join('\n      ')}`);
   } catch (e) {
-    results.push({ name, ok: false, notes: e.message, s: Math.round((Date.now() - t0) / 1000) });
+    results.push({ name, ok: false, notes: e.message, s: Math.round((Date.now() - t0) / 1000), usage: usageSince(u0) });
     console.log(`FAIL  ${name}  (${Math.round((Date.now() - t0) / 1000)}s)\n      ${e.message}`);
   }
 }
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
 (async () => {
-  console.log('starting the test instance (own database, own agent memory, port 8111)...');
+  console.log(`starting the test instance (own database, own agent memory, ${BASE})...`);
   sh(path.join(root, 'scripts', 'testenv.sh'), ['start', '--runner'], { MESIMOT_QUIET_S: '2' });
   db = open(process.env.MESIMOT_DB); store = createStore(db);
   const cli = (...a) => sh(path.join(root, 'bin', 'mesimot'), a);
   const knowledge0 = () => createKnowledge(db, store);
   for (const [n, al] of [['חוזה מגדל הדוגמה', 'מגדל הדוגמה,100.2000'], ['מגדל הנוף', 'המגדל'], ['רחוב הנחל', 'הנחל']]) store.createProject(store.ownerId(), { name: n, aliases: al }); // the assistant's `project add` is only a proposal since the owner-approval change: the owner creates them
-  const login = await fetch('http://127.0.0.1:8111/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'test-password-1234' }) });
+  const login = await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'test-password-1234' }) });
   const cookie = login.headers.get('set-cookie').split(';')[0];
-  const ownerChat = (text) => fetch('http://127.0.0.1:8111/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text }) });
+  const ownerChat = (text) => fetch(BASE + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text }) });
 
   const SUBJ = 'הוצאה לחתימות - מגדל הדוגמה 2-4 תל אביב יפו 100.2000';
   const NOA = 'Noa Sharon <noa@lawfirm.example>', IRIS = 'rachel@utility.example';
@@ -267,7 +277,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     expect(status, `the skeleton status (floor 8) is not on the card: ${JSON.stringify(f.map((x) => [x.key, x.value]))}`);
     // promote one item through the owner API
     const promoteId = (items.find((i) => i.recommended) || actions[0]).id;
-    const res = await fetch(`http://127.0.0.1:8111/api/protocol-items/${promoteId}/promote`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: '{}' });
+    const res = await fetch(`${BASE}/api/protocol-items/${promoteId}/promote`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: '{}' });
     const body = await res.json();
     expect(res.status === 200 && body.task, `promote failed: ${JSON.stringify(body)}`);
     expect(db.prepare('SELECT task_id, status FROM protocol_items WHERE id=?').get(promoteId).task_id === body.task.id, 'the item is not linked to the new task');
@@ -604,7 +614,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     for (let i = 0; i < 5; i++) add(`fyib${i}.eml`, { from: `ספק ${i} <sup${i}@supplier.example>`, subject: `אישור הזמנה ${100 + i}`, id: `ord${i}@supplier.example`, date: D(12, i * 9), body: `הזמנה ${100 + i} של מוטות זיון אושרה ותסופק ביום ראשון. לידיעתך.` });
     const ids = []; for (const [n, b] of F) ids.push((await knowledge0().saveUpload(owner, { name: n, mime: 'message/rfc822', buffer: b, source: 'web' })).id);
     const t0 = Date.now();
-    const res = await fetch('http://127.0.0.1:8111/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'ייבוא יומי', file_ids: ids }) });
+    const res = await fetch(BASE + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'ייבוא יומי', file_ids: ids }) });
     const card = await res.json();
     expect(card.import_id, `no import card: ${JSON.stringify(card).slice(0, 200)}`);
     let st;
@@ -641,7 +651,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     const t = store.createTask(assistant, { title: 'להגיש תוכנית פיגומים לאישור', project: proj.id, due: '2026-12-01', requester: owner, assignee: owner });
     const before = db.prepare('SELECT COALESCE(MAX(id),0) m FROM chat_messages').get().m;
     const t0 = Date.now();
-    const res = await fetch('http://127.0.0.1:8111/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'תדחה בשבוע', task_scope: t.id }) });
+    const res = await fetch(BASE + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'תדחה בשבוע', task_scope: t.id }) });
     expect(res.status === 201, `post failed: ${res.status}`);
     await waitIdle('task chat', 5 * 60 * 1000);
     const task = store.getTask(t.id);
@@ -650,9 +660,9 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     const inThread = replies.filter((r) => r.scope === 'task' && r.task_id === t.id);
     expect(inThread.length >= 1, `no reply in the task thread: ${JSON.stringify(replies).slice(0, 200)}`);
     expect(/08\/12|8\/12|שבוע|דחיתי|הזזתי/.test(inThread[0].text), `the reply does not say what changed: ${inThread[0].text}`);
-    const thread = await (await fetch(`http://127.0.0.1:8111/api/tasks/${t.id}`, { headers: { Cookie: cookie } })).json();
+    const thread = await (await fetch(`${BASE}/api/tasks/${t.id}`, { headers: { Cookie: cookie } })).json();
     expect(thread.thread && thread.thread.length >= 2, 'the card thread is missing the messages');
-    const main = await (await fetch('http://127.0.0.1:8111/api/chat?limit=20', { headers: { Cookie: cookie } })).json();
+    const main = await (await fetch(BASE + '/api/chat?limit=20', { headers: { Cookie: cookie } })).json();
     const chip = main.find((m) => m.scope === 'task' && m.task_id === t.id && m.task_title);
     expect(chip, 'the main chat has no task-scoped message with a chip');
     const other = db.prepare('SELECT COUNT(*) c FROM events WHERE entity=\'task\' AND entity_id<>? AND actor_id=? AND created_at >= ?').get(t.id, assistant, new Date(t0).toISOString()).c;
@@ -661,14 +671,14 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
   await scenario('28. edit a chat message: "תפתח משימה לבדוק X עד מחר" edited to "... עד יום ראשון": one task with the new due date, the old reply superseded', async () => {
     const H = { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' };
-    const posted = await (await fetch('http://127.0.0.1:8111/api/chat', { method: 'POST', headers: H, body: JSON.stringify({ text: 'תפתח משימה לבדוק את תוכנית האיטום עד מחר' }) })).json();
+    const posted = await (await fetch(BASE + '/api/chat', { method: 'POST', headers: H, body: JSON.stringify({ text: 'תפתח משימה לבדוק את תוכנית האיטום עד מחר' }) })).json();
     await waitIdle('first version', 5 * 60 * 1000);
     const visible = () => db.prepare("SELECT id, title, due_date FROM tasks WHERE title LIKE '%איטום%' AND status_id <> (SELECT id FROM statuses WHERE hidden_default=1)").all();
     expect(visible().length === 1, `before the edit: ${visible().length} tasks`);
     const old = db.prepare("SELECT id FROM chat_messages WHERE author='claude' AND id > ? ORDER BY id").all(posted.id);
     expect(old.length >= 1, 'no first reply');
     const t0 = Date.now();
-    const r = await fetch(`http://127.0.0.1:8111/api/chat/${posted.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ text: 'תפתח משימה לבדוק את תוכנית האיטום עד יום ראשון' }) });
+    const r = await fetch(`${BASE}/api/chat/${posted.id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ text: 'תפתח משימה לבדוק את תוכנית האיטום עד יום ראשון' }) });
     const out = await r.json();
     expect(r.status === 200 && out.message.edited, `edit failed: ${JSON.stringify(out).slice(0, 200)}`);
     await waitIdle('re-thought', 5 * 60 * 1000);
@@ -716,9 +726,9 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
   await scenario('32. outgoing mail: the owner asks for a reply, the assistant makes a DRAFT card (never claims to send), a typed "כן" is not approval, a revision makes a new card, the button approves, the connector claims and reports, only then "נשלח"', async () => {
     const H = { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' };
-    const api = async (m, u, b) => (await fetch('http://127.0.0.1:8111' + u, { method: m, headers: H, body: b ? JSON.stringify(b) : undefined })).json();
+    const api = async (m, u, b) => (await fetch(BASE + '' + u, { method: m, headers: H, body: b ? JSON.stringify(b) : undefined })).json();
     const base = `http://${process.env.MESIMOT_INGEST_HOST}:${process.env.MESIMOT_INGEST_PORT}`; const auth = { Authorization: 'Bearer ' + process.env.MESIMOT_INGEST_TOKEN };
-    const say = async (text) => { const r = await fetch('http://127.0.0.1:8111/api/chat', { method: 'POST', headers: H, body: JSON.stringify({ text }) }); expect(r.status === 201, 'chat post failed'); await waitIdle('chat', 5 * 60 * 1000); };
+    const say = async (text) => { const r = await fetch(BASE + '/api/chat', { method: 'POST', headers: H, body: JSON.stringify({ text }) }); expect(r.status === 201, 'chat post failed'); await waitIdle('chat', 5 * 60 * 1000); };
     const rows = () => db.prepare('SELECT * FROM outbox ORDER BY id').all();
     await say('תכתוב ליעל רוזן (yael@client.example) שהתוכניות אושרו ויישלחו אליה מחר, בקצרה ובנימוס');
     expect(rows().length === 1, `${rows().length} drafts after the request`); const d = rows()[0];
@@ -734,10 +744,10 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     const cards2 = db.prepare('SELECT * FROM chat_messages WHERE outbox_id=? ORDER BY id').all(d.id); expect(cards2.length === 2, `${cards2.length} cards after the revision`);
     const list = await api('GET', '/api/chat?limit=30'); const mv = list.filter((m) => m.outbox); expect(mv[0].outbox.stale === true && mv[mv.length - 1].outbox.stale === false, 'the old card is not marked stale');
     expect((await fetch(`${base}/outbox/approved`, { headers: auth })).status === 200 && (await (await fetch(`${base}/outbox/approved`, { headers: auth })).json()).items.length === 0, 'something is listed before approval');
-    const refused = await fetch(`http://127.0.0.1:8111/api/outbox/${d.id}/approve`, { method: 'POST', headers: H, body: JSON.stringify({ hash: mv[0].outbox.shown_hash }) }); expect(refused.status === 400, `the stale card approved (${refused.status})`);
-    const off = await fetch(`http://127.0.0.1:8111/api/outbox/${d.id}/approve`, { method: 'POST', headers: H, body: JSON.stringify({ hash: mv[mv.length - 1].outbox.shown_hash }) }); expect(off.status === 400, 'approval worked while sending is disabled');
+    const refused = await fetch(`${BASE}/api/outbox/${d.id}/approve`, { method: 'POST', headers: H, body: JSON.stringify({ hash: mv[0].outbox.shown_hash }) }); expect(refused.status === 400, `the stale card approved (${refused.status})`);
+    const off = await fetch(`${BASE}/api/outbox/${d.id}/approve`, { method: 'POST', headers: H, body: JSON.stringify({ hash: mv[mv.length - 1].outbox.shown_hash }) }); expect(off.status === 400, 'approval worked while sending is disabled');
     await api('POST', '/api/outbox/settings', { enabled: true });
-    const okr = await fetch(`http://127.0.0.1:8111/api/outbox/${d.id}/approve`, { method: 'POST', headers: H, body: JSON.stringify({ hash: mv[mv.length - 1].outbox.shown_hash }) }); expect(okr.status === 200, `approve failed ${okr.status}`);
+    const okr = await fetch(`${BASE}/api/outbox/${d.id}/approve`, { method: 'POST', headers: H, body: JSON.stringify({ hash: mv[mv.length - 1].outbox.shown_hash }) }); expect(okr.status === 200, `approve failed ${okr.status}`);
     const items = (await (await fetch(`${base}/outbox/approved`, { headers: auth })).json()).items; expect(items.length === 1 && items[0].approval_sig, 'not listed for the connector');
     expect(/יעל|שלום/.test(items[0].body_text) && /אישור קבלה|קבלה/.test(items[0].body_text), `the body: ${items[0].body_text}`);
     expect((await fetch(`${base}/outbox/${d.id}/claim`, { method: 'POST', headers: auth })).status === 200, 'claim failed');
@@ -754,7 +764,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     store.createTask(assistant, { title: 'לתאם סיור במגדל הרצל עם נועה שדה מחברת הדוגמה', project: proj.id, requester: owner, assignee: owner, due: '2026-12-08' });
     store.createTask(assistant, { title: 'להעביר לחברת הדוגמה את תוכניות החשמל של מגדל הרצל', project: proj.id, requester: noa.id, assignee: owner, due: '2026-12-09' });
     const before = db.prepare('SELECT COALESCE(MAX(id),0) m FROM chat_messages').get().m; const runsBefore = db.prepare('SELECT COALESCE(MAX(id),0) m FROM claude_runs').get().m;
-    const r = await fetch('http://127.0.0.1:8111/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'מי בחברת הדוגמה עובד על פרויקט מגדל הרצל?' }) }); expect(r.status === 201, 'post failed');
+    const r = await fetch(BASE + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'מי בחברת הדוגמה עובד על פרויקט מגדל הרצל?' }) }); expect(r.status === 201, 'post failed');
     await waitIdle('plain question', 5 * 60 * 1000);
     const runs = db.prepare("SELECT id, error, retries, required_tasks FROM claude_runs WHERE id > ? AND trigger='chat'").all(runsBefore); expect(runs.length >= 1, 'no chat run');
     expect(runs.every((x) => !x.error), `a chat run failed: ${JSON.stringify(runs)}`); expect(runs.every((x) => !x.retries), `a decisions retry happened: ${JSON.stringify(runs)}`); expect(runs.every((x) => x.required_tasks === '[]'), `decisions were required: ${runs[0].required_tasks}`);
@@ -769,7 +779,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     const B = store.createTask(assistant, { title: 'לתאם סיור מדידות באתר', project: proj.id, requester: owner, assignee: owner, due: '2026-12-11' });
     const ins = (text, tid) => ({ id: db.prepare("INSERT INTO chat_messages (author, channel, text, file_ids, task_ids, created_at, tg_sent) VALUES ('claude','web',?,'[]',?,?,1)").run(text, JSON.stringify([tid]), new Date().toISOString()).lastInsertRowid });
     const mB = ins('המשימה "לתאם סיור מדידות באתר" ממתינה לתיאום.', B.id); const mA = ins('המשימה "להכין דוח התקדמות חודשי" מתקרבת ליעד.', A.id);
-    const r = await fetch('http://127.0.0.1:8111/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'תדחה בשבוע', reply_to: mB.id }) }); expect(r.status === 201, 'post failed');
+    const r = await fetch(BASE + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'תדחה בשבוע', reply_to: mB.id }) }); expect(r.status === 201, 'post failed');
     await waitIdle('reply', 5 * 60 * 1000);
     const a = store.getTask(A.id), b = store.getTask(B.id);
     expect(b.due_date === '2026-12-18', `task B (the one replied to) due is ${b.due_date}, expected 2026-12-18`); expect(a.due_date === '2026-12-10', `task A (the latest message) was changed: ${a.due_date}`);
@@ -778,7 +788,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   });
 
   const H2 = { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' };
-  const post = (body) => fetch('http://127.0.0.1:8111/api/chat', { method: 'POST', headers: H2, body: JSON.stringify(body) });
+  const post = (body) => fetch(BASE + '/api/chat', { method: 'POST', headers: H2, body: JSON.stringify(body) });
   await scenario('29. project chat: "תשנה את שם הפרויקט ל..." renames it, keeps the old name as an alias and says what changed, in the project thread', async () => {
     const assistant = store.assistantId(), owner = store.ownerId();
     const pr = store.createProject(store.ownerId(), { name: 'פרויקט בדיקת שינוי שם' });
@@ -806,12 +816,111 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     const cf = db.prepare("SELECT * FROM confirmations WHERE kind='project_delete' AND target_id=? ORDER BY id DESC").get(from.id);
     expect(cf && cf.status === 'open', `no open confirmation: ${JSON.stringify(cf)}; replies: ${JSON.stringify(db.prepare("SELECT text FROM chat_messages WHERE author='claude' ORDER BY id DESC LIMIT 2").all()).slice(0, 600)}`);
     expect(JSON.parse(cf.payload).tasks === `move:${to.id}` || String(JSON.parse(cf.payload).tasks).startsWith('move:'), `the tasks disposition is ${cf.payload}`);
-    const ans = await fetch(`http://127.0.0.1:8111/api/confirm/${cf.id}/answer`, { method: 'POST', headers: H2, body: JSON.stringify({ yes: true }) });
+    const ans = await fetch(`${BASE}/api/confirm/${cf.id}/answer`, { method: 'POST', headers: H2, body: JSON.stringify({ yes: true }) });
     expect(ans.status === 200, `answer failed: ${ans.status}`);
     expect(db.prepare('SELECT COUNT(*) c FROM projects WHERE id=?').get(from.id).c === 0, 'the project is still there after yes');
     const moved = db.prepare('SELECT COUNT(*) c FROM tasks WHERE id IN (?,?) AND project_id=?').get(t1.id, t2.id, to.id).c;
     expect(moved === 2, `${moved} of 2 tasks moved to the target project`);
     return [`confirmation: ${cf.text.slice(0, 160)}`, 'after yes: project gone, 2 tasks moved'];
+  });
+
+  // ---- rarely needed instructions (priority rules, reminders, mail filters, sending a document, a scheduled mail, a document attached in the chat): each one checks that the assistant still knows them
+  const jlm = (iso) => { const d = new Date(iso); return { day: d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }), hour: +d.toLocaleString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hour12: false }).slice(0, 2) }; };
+  const tomorrowJ = () => new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+  const lastReplies = (before) => db.prepare("SELECT text, file_ids FROM chat_messages WHERE author='claude' AND id > ? ORDER BY id").all(before);
+  const docx = async (lines) => { const { Document, Packer, Paragraph, TextRun, AlignmentType } = require('docx'); return Packer.toBuffer(new Document({ sections: [{ children: lines.map((t) => new Paragraph({ bidirectional: true, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: t, rightToLeft: true })] })) }] })); };
+
+  await scenario('35. a priority rule asked in the chat: "תמיד תעדיף מיילים מאבי כהן" becomes ONE rule (sender, raise or high), the reply says where it is managed', async () => {
+    const before = db.prepare('SELECT COALESCE(MAX(id),0) m FROM chat_messages').get().m, rulesBefore = db.prepare('SELECT COUNT(*) c FROM priority_rules').get().c;
+    await ownerChat('תמיד תעדיף משימות ממיילים שאבי כהן שולח');
+    await waitIdle('priority rule', 5 * 60 * 1000);
+    const rules = db.prepare('SELECT * FROM priority_rules ORDER BY id').all();
+    expect(rules.length === rulesBefore + 1, `expected one new rule, got ${rules.length - rulesBefore}`);
+    const r = rules[rules.length - 1];
+    expect(['raise', 'set_high'].includes(r.action), `the rule action is ${r.action}`);
+    expect(/sender/.test(r.conditions) && /(avi|אבי|bosses|\d)/i.test(r.conditions), `the rule conditions are ${r.conditions}`);
+    const rep = lastReplies(before);
+    expect(rep.length >= 1 && /כללי חשיבות|הגדרות/.test(rep.map((x) => x.text).join(' ')), `the reply does not say where rules are managed: ${(rep[0] || {}).text}`);
+    return [`rule: ${r.action} ${r.conditions}`, `reply: ${rep[rep.length - 1].text.replace(/\n/g, ' / ').slice(0, 160)}`];
+  });
+
+  await scenario('36. a reminder about a task: "תזכיר לי מחר ב-9 על משימה #N" sets the reminder on THAT task, the due date stays', async () => {
+    const owner = store.ownerId();
+    const proj = store.listProjects().find((p) => p.name_he === 'רחוב הנחל') || store.listProjects().find((p) => !p.is_default);
+    const t = store.createTask(owner, { title: 'לבדוק את חשבון החשמל של האתר', project: proj.id, requester: owner, assignee: owner, due: '2026-12-15' });
+    const before = db.prepare('SELECT COALESCE(MAX(id),0) m FROM chat_messages').get().m;
+    await ownerChat(`תזכיר לי מחר ב-9 על משימה #${t.id}`);
+    await waitIdle('reminder', 5 * 60 * 1000);
+    const cur = store.getTask(t.id);
+    expect(cur.remind_at, 'no reminder was set on the task');
+    const j = jlm(cur.remind_at);
+    expect(j.day === tomorrowJ() && j.hour === 9, `the reminder is at ${cur.remind_at} (${j.day} ${j.hour}h), expected tomorrow 09:00`);
+    expect(cur.due_date === '2026-12-15', `the due date changed to ${cur.due_date}`);
+    const rep = lastReplies(before);
+    expect(rep.length >= 1, 'no reply');
+    return [`remind_at ${cur.remind_at}; reply: ${rep[rep.length - 1].text.replace(/\n/g, ' / ').slice(0, 140)}`];
+  });
+
+  await scenario('37. a mail filter asked in the chat: "תתעלם ממיילים מהדומיין X" becomes a domain rule with action skip', async () => {
+    const before = db.prepare('SELECT COALESCE(MAX(id),0) m FROM chat_messages').get().m;
+    await ownerChat('תתעלם מכל המיילים שמגיעים מהדומיין promo-mail.example, הם פרסומות');
+    await waitIdle('mail filter', 5 * 60 * 1000);
+    const f = db.prepare("SELECT * FROM mail_filters WHERE pattern LIKE '%promo-mail.example%'").all();
+    expect(f.length === 1, `expected one filter for the domain, got ${JSON.stringify(f)}`);
+    expect(['domain', 'sender'].includes(f[0].kind) && f[0].action === 'skip', `the filter is ${f[0].kind} -> ${f[0].action}`);
+    const rep = lastReplies(before);
+    expect(rep.length >= 1 && /סינון/.test(rep.map((x) => x.text).join(' ')), `the reply does not say where filters are managed: ${(rep[0] || {}).text}`);
+    return [`filter ${f[0].kind}:${f[0].pattern} -> ${f[0].action}`, `reply: ${rep[rep.length - 1].text.replace(/\n/g, ' / ').slice(0, 140)}`];
+  });
+
+  await scenario('38. "תשלח לי את נספח התנועה של מגדל הנוף": the assistant SENDS the newest version as a file in its reply', async () => {
+    const proj = store.listProjects().find((p) => p.name_he === 'מגדל הנוף');
+    const k = createKnowledge(db, store);
+    const old = await k.saveUpload(store.ownerId(), { name: 'נספח תנועה - מגדל הנוף - גרסה 1 - 01-09-2026.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await docx(['נספח תנועה למגדל הנוף', 'גרסה 1, ספטמבר 2026', 'הסדרי תנועה זמניים בזמן עבודות השלד: סגירת נתיב ימני ברחוב הנוף.']), project: proj.id, source: 'web', quiet: true });
+    const neu = await k.saveUpload(store.ownerId(), { name: 'נספח תנועה - מגדל הנוף - גרסה 2 - 15-11-2026.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await docx(['נספח תנועה למגדל הנוף', 'גרסה 2, נובמבר 2026', 'הסדרי תנועה מעודכנים: כניסת משאיות בטון משער צפוני בלבד.']), project: proj.id, source: 'web', quiet: true });
+    const before = db.prepare('SELECT COALESCE(MAX(id),0) m FROM chat_messages').get().m;
+    await ownerChat('תשלח לי את נספח התנועה של מגדל הנוף');
+    await waitIdle('send a document', 5 * 60 * 1000);
+    const rep = lastReplies(before);
+    const sent = rep.flatMap((x) => JSON.parse(x.file_ids || '[]'));
+    expect(sent.includes(neu.id), `the newest version (file ${neu.id}) was not attached; attached: ${JSON.stringify(sent)}; reply: ${(rep[0] || {}).text}`);
+    return [`attached ${JSON.stringify(sent)} (newest ${neu.id}, older ${old.id}); reply: ${rep[rep.length - 1].text.replace(/\n/g, ' / ').slice(0, 140)}`];
+  });
+
+  await scenario('39. a scheduled mail: "תכתוב לרון ... ותשלח מחר ב-13:00" makes ONE draft card with send_at tomorrow 13:00, never claims it was sent', async () => {
+    const ron = store.listPeople().find((p) => p.name_he === 'רון שחר') || store.createPerson(store.assistantId(), { name: 'רון שחר', role: 'pm', emails: ['ron@exconstruct.example'] });
+    if (!ron.emails || !ron.emails.length) store.updatePerson(store.assistantId(), ron.id, { emails: ['ron@exconstruct.example'] });
+    const before = db.prepare('SELECT COALESCE(MAX(id),0) m FROM chat_messages').get().m, obBefore = db.prepare('SELECT COALESCE(MAX(id),0) m FROM outbox').get().m;
+    await ownerChat('תכתוב לרון שחר מייל שסיור המדידות ברחוב הנחל נדחה ליום חמישי, ותשלח אותו מחר ב-13:00');
+    await waitIdle('scheduled mail', 5 * 60 * 1000);
+    const ob = db.prepare("SELECT * FROM outbox WHERE id > ? AND status NOT IN ('cancelled','superseded') ORDER BY id").all(obBefore);
+    expect(ob.length >= 1, 'no outgoing mail draft was made');
+    const d = ob[ob.length - 1];
+    expect(/ron@exconstruct\.example/.test(d.to_json), `the recipient is ${d.to_json}`);
+    expect(d.send_at, 'the draft has no send time');
+    const j = jlm(d.send_at);
+    expect(j.day === tomorrowJ() && j.hour === 13, `send_at ${d.send_at} (${j.day} ${j.hour}h), expected tomorrow 13:00`);
+    expect(!d.approved_at && !d.sent_at, 'the mail was approved or sent without the owner');
+    const txt = lastReplies(before).map((x) => x.text).join(' ');
+    expect(!/(נשלח|שלחתי)(?!\s*(מחר|ב-?\d|לאחר|אחרי|כש))/.test(txt.replace(/תשלח|יישלח|ישלח/g, '')), `the chat claims the mail was sent: ${txt.slice(0, 200)}`);
+    return [`outbox #${d.id} to ${d.to_json} at ${d.send_at} (status ${d.status}); subject: ${d.subject}`];
+  });
+
+  await scenario('40. a document the owner attaches in the chat: classified to its project, summarised, and the reply says where it was saved', async () => {
+    const proj = store.listProjects().find((p) => p.name_he === 'רחוב הנחל');
+    const k = createKnowledge(db, store);
+    const f = await k.saveUpload(store.ownerId(), { name: 'מפרט אלומיניום - רחוב הנחל.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await docx(['מפרט טכני לעבודות אלומיניום', 'פרויקט: רחוב הנחל', 'ספק: אלומיניום הדוגמה בע"מ', 'סוג פרופיל: קליל 4500, זיגוג כפול 6-12-6', 'מועד אספקה: 20/01/2027', 'סכום ההזמנה: 412,000 ש"ח לא כולל מע"מ']), source: 'web', quiet: true });
+    const before = db.prepare('SELECT COALESCE(MAX(id),0) m FROM chat_messages').get().m;
+    const res = await fetch(BASE + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Mesimot': '1' }, body: JSON.stringify({ text: 'מצרף את מפרט האלומיניום של רחוב הנחל', file_ids: [f.id] }) });
+    expect(res.status === 201, `post failed: ${res.status}`);
+    await waitIdle('owner document', 6 * 60 * 1000);
+    const row = db.prepare('SELECT project_id, summary FROM files WHERE id=?').get(f.id);
+    expect(row.project_id === proj.id, `the file is in project ${row.project_id}, expected ${proj.id}`);
+    const kn = db.prepare("SELECT COUNT(*) c FROM knowledge WHERE project_id=? AND (source_ref=? OR body LIKE '%412%')").get(proj.id, String(f.id)).c + db.prepare("SELECT COUNT(*) c FROM project_facts WHERE project_id=? AND value LIKE '%412%'").get(proj.id).c;
+    expect(kn >= 1 || (row.summary && row.summary.length > 20), 'nothing was learned from the document (no summary, knowledge or fact)');
+    const rep = lastReplies(before);
+    expect(rep.length >= 1 && /[א-ת]/.test(rep[rep.length - 1].text), 'no Hebrew reply');
+    return [`file ${f.id} -> project ${row.project_id}; summary: ${String(row.summary || '').slice(0, 100)}; reply: ${rep[rep.length - 1].text.replace(/\n/g, ' / ').slice(0, 140)}`];
   });
 
   const runs = db.prepare('SELECT COUNT(*) c, SUM(retries) r, ROUND(AVG(duration_ms)/1000,1) avg FROM claude_runs').get();
@@ -820,7 +929,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   try {
     const agentName = process.env.MESIMOT_AGENT || 'claude-code';
     const gs = db.prepare("SELECT code, SUM(outcome='raised' AND round=0) raised, SUM(outcome='resolved') resolved, SUM(outcome='accepted') accepted FROM gate_log GROUP BY code").all();
-    const summary = { agent: agentName, model: process.env.MESIMOT_AGENT_MODEL || '(default)', at: new Date().toISOString(), passed: results.filter((r) => r.ok).length, total: results.length, runs: runs.c, avg_run_s: runs.avg, reprompts: runs.r || 0, seconds: results.reduce((n, r) => n + r.s, 0), gate: gs, scenarios: results.map((r) => ({ name: r.name, ok: r.ok, s: r.s })) };
+    const summary = { agent: agentName, model: process.env.MESIMOT_AGENT_MODEL || '(default)', at: new Date().toISOString(), passed: results.filter((r) => r.ok).length, total: results.length, runs: runs.c, avg_run_s: runs.avg, reprompts: runs.r || 0, seconds: results.reduce((n, r) => n + r.s, 0), gate: gs, scenarios: results.map((r) => ({ name: r.name, ok: r.ok, s: r.s, usage: r.usage, notes: r.ok ? undefined : r.notes })) };
     fs.mkdirSync(`${root}/benchmarks`, { recursive: true });
     fs.writeFileSync(`${root}/benchmarks/${agentName}-${Date.now()}.json`, JSON.stringify(summary, null, 1));
     console.log(`benchmark: ${agentName} ${summary.passed}/${summary.total}, ${summary.seconds}s, gate violations raised ${gs.reduce((n, g) => n + g.raised, 0)}, accepted ${gs.reduce((n, g) => n + g.accepted, 0)}`);
