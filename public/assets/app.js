@@ -564,6 +564,7 @@ function app() {
       try {
         const r = await this.api('PATCH', '/api/chat/' + e.id, { text });
         this.editing = null; this.awaitingId = e.id; this._awaitSince = Date.now();
+        { const em = (this.chatMsgs || []).find((x) => x.id === e.id) || {}; this.sc.waiting = em.scope === 'entity' ? em.scope_ref : em.scope === 'task' ? 'task:' + em.task_id : 'main'; }
         this.toast(r.undone ? `נערך. ביטלתי ${r.undone} פעולות קודמות ואלכס חושב מחדש` + (r.skipped && r.skipped.length ? ` (${r.skipped.length} לא ניתנו לביטול)` : '') : 'נערך. אלכס חושב מחדש');
         await this.refreshAfterEdit();
       } catch (err) { this.fail(err); }
@@ -639,7 +640,18 @@ function app() {
     },
     cpMode() { return !!this.cpCtx() && this.cpSel === 'ctx'; },
     cpMsgs() { const c = this.cpCtx(); if (!c) return []; return c.kind === 'task' ? ((this.detail && this.detail.thread) || []) : this.scMsgs(c.ref); },
-    cpThinking() { const c = this.cpCtx(); return !!c && this.busy() && (c.kind === 'task' || this.sc.waiting === c.ref); },
+    cpThinking() { const c = this.cpCtx(); return !!c && this.awaitIn(c.ref); },
+    // the three dots show ONLY in the chat where the owner's own question waits for an answer ('main' = the main chat, else 'task:N', 'project:N', 'email:N'...).
+    // Background work (mail runs, the curator) shows nothing anywhere. A question sent from another device: the newest message of that chat is the owner's.
+    awaitIn(ref) {
+      if (!this.busy()) return false;
+      if (this.awaitingId) return (this.sc.waiting || 'main') === ref;
+      const st = this.status || {};
+      if (!(st.pending_chat > 0 || (st.working && ['chat', 'web'].includes(st.trigger)))) return false;
+      const list = ref === 'main' ? (this.chatMsgs || []).filter((m) => m && !m.scope) : /^task:/.test(ref) ? ((this.detail && 'task:' + this.detail.id === ref && this.detail.thread) || []) : this.scMsgs(ref);
+      const last = list[list.length - 1];
+      return !!last && last.author === 'owner' && Date.now() - Date.parse(last.created_at) < 15 * 60000;
+    },
     cpTitle() { const c = this.cpMode() ? this.cpCtx() : null; return c ? 'צ׳אט עם אלכס · ' + c.name : 'צ׳אט עם אלכס'; },
     cpSwitch(v) { this.cpSel = v; if (v === 'ctx') this.scScroll(); else this.scrollFeed(); },
     async scLoad(ref) {
@@ -1117,7 +1129,8 @@ function app() {
         const pj = this.cpMode() ? this.cpCtx() : null;
         const m = await this.api('POST', '/api/chat', { text, file_ids: this.chatFiles.map((f) => f.id), ...(pj ? (pj.kind === 'task' ? { task_scope: pj.id } : { entity_scope: pj.ref }) : {}), ...(this.chatTask ? { task: this.chatTask } : {}), ...(this.replyTo ? { reply_to: this.replyTo.id } : {}) });
         this.chatText = ''; this.chatFiles = []; this.chatTask = null; this.replyTo = null;
-        if (pj) { this.normMsg(m); this.sc.waiting = pj.ref; if (pj.kind === 'task' && this.detail && this.detail.id === pj.id && !(this.detail.thread || []).some((x) => x.id === m.id)) this.detail.thread = [...(this.detail.thread || []), m]; }
+        this.sc.waiting = pj ? pj.ref : 'main';
+        if (pj) { this.normMsg(m); if (pj.kind === 'task' && this.detail && this.detail.id === pj.id && !(this.detail.thread || []).some((x) => x.id === m.id)) this.detail.thread = [...(this.detail.thread || []), m]; }
         document.querySelectorAll('.comp-input').forEach((el) => { el.style.height = 'auto'; });
         this.awaitingId = m.id; this._awaitSince = Date.now();
         if (m.id > this.lastMsgId && !this.chatMsgs.some((x) => x.id === m.id)) { this.chatMsgs.push(m); this.lastMsgId = m.id; }

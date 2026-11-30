@@ -704,7 +704,7 @@
               <div class="b-text" x-html="chatHtml(m.text, m.refs)" @click="chatClick($event)"></div>
             </div></div>
           </template>
-          <div class="bubble claude thinking-b" x-show="busy() && sc.waiting===('email:'+emailView.id)"><span class="dots"><i></i><i></i><i></i></span> <span x-text="assistantName()+' חושב…'"></span></div>
+          <div class="bubble claude thinking-b" x-show="awaitIn('email:'+emailView.id)" aria-label="אלכס כותב"><span class="dots"><i></i><i></i><i></i></span></div>
         </div>
         <form class="tc-form" @submit.prevent="scSend('email:'+emailView.id)">
           <textarea x-model="sc.text" rows="1" class="tc-in comp-input" :placeholder="'כתוב ל'+assistantName()+' על המייל…'" :aria-label="'כתוב ל'+assistantName()+' על המייל'" enterkeyhint="send" @input="autosize($event.target)"
@@ -1040,7 +1040,7 @@
         </div>
       </div></div>
     </template>
-    <div class="bubble claude thinking-b" x-show="busy() && sc.waiting===('protocol:'+proto.id)"><span class="dots"><i></i><i></i><i></i></span> <span x-text="assistantName()+' חושב…'"></span></div>
+    <div class="bubble claude thinking-b" x-show="awaitIn('protocol:'+proto.id)" aria-label="אלכס כותב"><span class="dots"><i></i><i></i><i></i></span></div>
   </div>
   <form class="tc-form" @submit.prevent="scSend('protocol:'+proto.id)">
     <textarea x-model="sc.text" rows="1" class="tc-in comp-input" :placeholder="'כתוב ל'+assistantName()+' על הפרוטוקול…'" :aria-label="'כתוב ל'+assistantName()+' על הפרוטוקול'" enterkeyhint="send" @input="autosize($event.target)"
@@ -1158,7 +1158,7 @@
         </div>
       </div></div>
     </template>
-    <div class="bubble claude thinking-b" x-show="busy() && sc.waiting===('day:'+calSel)"><span class="dots"><i></i><i></i><i></i></span> <span x-text="assistantName()+' חושב…'"></span></div>
+    <div class="bubble claude thinking-b" x-show="awaitIn('day:'+calSel)" aria-label="אלכס כותב"><span class="dots"><i></i><i></i><i></i></span></div>
   </div>
   <form class="tc-form" @submit.prevent="scSend('day:'+calSel)">
     <textarea x-model="sc.text" rows="1" class="tc-in comp-input" :placeholder="'כתוב ל'+assistantName()+' על היום הזה…'" :aria-label="'כתוב ל'+assistantName()+' על היום הזה'" enterkeyhint="send" @input="autosize($event.target)"
@@ -1849,7 +1849,7 @@
         </div>
       </div></div>
     </template>
-    <div class="bubble claude thinking-b" x-show="busy() && sc.waiting===('person:'+p.id)"><span class="dots"><i></i><i></i><i></i></span> <span x-text="assistantName()+' חושב…'"></span></div>
+    <div class="bubble claude thinking-b" x-show="awaitIn('person:'+p.id)" aria-label="אלכס כותב"><span class="dots"><i></i><i></i><i></i></span></div>
   </div>
   <form class="tc-form" @submit.prevent="scSend('person:'+p.id)">
     <textarea x-model="sc.text" rows="1" class="tc-in comp-input" :placeholder="'כתוב ל'+assistantName()+' על איש הקשר…'" :aria-label="'כתוב ל'+assistantName()+' על איש הקשר'" enterkeyhint="send" @input="autosize($event.target)"
@@ -1921,7 +1921,7 @@
 </button>
 <button class="chat-pin" x-show="(route.name==='home' || !!cpCtx()) && !chatOpen" @click="openChat(true)" aria-label="כתוב לי">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
-  <span class="pin-text" x-text="searching() ? 'אלכס מחפש באינטרנט…' : busy() ? 'אלכס חושב…' : 'כתוב לי…'"></span>
+  <span class="pin-text" x-text="'כתוב לי…'"></span>
   <span class="badge" x-show="unread()>0" x-text="unread()"></span>
 </button>
 <div class="divider divider-chat" data-pane="chat" role="separator" aria-orientation="vertical" aria-label="שינוי רוחב הצ׳אט" tabindex="0" title="גרירה לשינוי הרוחב, לחיצה כפולה לאיפוס"><span class="grip"><i></i><i></i><i></i></span></div>
@@ -1930,7 +1930,7 @@
   <div class="cp-head">
     <span class="grab" aria-hidden="true"></span>
     <b class="cp-title" x-text="cpTitle()">צ׳אט עם אלכס</b>
-    <span class="muted cp-status" x-text="searching() ? 'מחפש באינטרנט…' : busy() ? 'חושב…' : ''"></span>
+    
     <span class="spacer"></span>
     <label class="cp-tog" x-show="!cpMode()" title="הצג גם שיחות מפרויקטים ומשימות"><input type="checkbox" :checked="chatTaskMsgs" @change="setChatTaskMsgs($event.target.checked)"><span class="cp-tog-long">הצג גם שיחות מפרויקטים ומשימות</span><span class="cp-tog-short">גם שיחות</span></label>
     <button class="icon-btn cp-collapse" @click="MesimotLayout.setCollapsed(true)" aria-label="כיווץ הצ׳אט" title="כיווץ הצ׳אט"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -2090,7 +2090,7 @@
         <div class="b-tasks" x-show="m.tasks.length"><template x-for="t in m.tasks" :key="t.id"><span class="tchip-w"><button class="tchip" @click="openTask(t.id)" :title="t.title" x-text="'#'+t.id+' '+t.title"></button><button type="button" class="fbq" @click="fbQuick(t.id, 'up')" aria-label="מועיל" title="מועיל">👍</button><button type="button" class="fbq" @click="openTask(t.id)" aria-label="לא מועיל (פתיחת המשימה)" title="לא מועיל: פתיחת המשימה לתיקון">👎</button></span></template></div>
       </div>
     </template>
-    <div class="bubble claude thinking-b" x-show="busy()"><span class="dots"><i></i><i></i><i></i></span> <span x-text="searching() ? 'אלכס מחפש באינטרנט…' : 'אלכס חושב…'"></span></div>
+    <div class="bubble claude thinking-b" x-show="awaitIn('main')" aria-label="אלכס כותב"><span class="dots"><i></i><i></i><i></i></span></div>
     <button type="button" class="newmsg-btn" x-show="newBelow>0" x-cloak @click="scrollFeed()"><span>↓ הודעות חדשות</span> <b x-text="newBelow"></b></button>
   </div>
   <div class="feed sc-feed cp-pfeed" x-show="cpMode()" x-effect="cpMsgs().length && scScroll()">
@@ -2117,7 +2117,7 @@
         </div>
       </div></div>
     </template>
-    <div class="bubble claude thinking-b" x-show="cpThinking()"><span class="dots"><i></i><i></i><i></i></span> <span x-text="assistantName()+' חושב…'"></span></div>
+    <div class="bubble claude thinking-b" x-show="cpThinking()" aria-label="אלכס כותב"><span class="dots"><i></i><i></i><i></i></span></div>
   </div>
   <div class="cp-composer"><div class="composer">
       <div class="chips-files" x-show="chatFiles.length">
