@@ -26,6 +26,19 @@ When the role changes, the app shows one notification:
 
 A server that sends no role is treated as `active`.
 
+## Mail presence
+
+After each mail push, at most every 10 minutes, the app tells the server which mails of the last 14 days are still in Outlook (`POST /ingest/mail-presence`). The server uses this to mark mails as deleted or moved.
+
+- For each ordinary mail folder it sends the `entry_id` and `internet_message_id` of every mail. Inbox and its subfolders are `inbox/...`, Sent Items and its subfolders are `sent/...`, other folders use their own name.
+- Ids found in Deleted Items go in `deleted_items`.
+- Junk, Drafts, Outbox, Sync Issues and search folders are skipped. Empty folders are left out.
+- The list starts one day before `since`, so a mail at the edge of the window never looks deleted.
+- It reads folder tables only; no mail is opened. If any folder fails to read, nothing is sent.
+- Bodies over 32 KB are sent gzipped.
+- Nothing is sent while Outlook is closed or in standby.
+- A 404 means the server does not support it yet: the app tries again in an hour and shows no error.
+
 ## Install
 
 Run `AlexLink-Setup-<version>.exe`. No admin rights are needed.
@@ -57,7 +70,13 @@ AlexLink.exe --import-state <old data folder>
 
 ## Updates
 
-Once a day the app asks `GET /ingest/connector/latest` for `{version, download, sha256, size, signature}`.
+The app asks `GET /ingest/connector/latest` for `{version, download, sha256, size, signature}`:
+
+- at start, as soon as it is connected;
+- every 6 hours (by the wall clock, so time asleep counts);
+- when the computer wakes from sleep.
+
+Every check is written to the log, also when there is no update.
 
 It installs a newer version only when all of these hold:
 
