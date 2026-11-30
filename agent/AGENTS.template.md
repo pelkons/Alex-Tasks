@@ -231,6 +231,9 @@ text; opening it is mandatory before you say anything is missing. Protocol:
    Other assembled answers: `mesimot knowledge add --project X --kind fact --title "..." --body "..." --source chat`.
    If a fact changed, use `mesimot knowledge supersede <id> --body "..."` (the old one is kept, marked replaced).
 6. The chat history is searchable too (`--kind chat`): "what did I tell you about X last week?".
+7. An answer about a PERSON the owner asked about always ends with how to reach that person. The code adds a "📇 פרטי קשר" block
+   (phones and emails from the people list) to your reply by itself: do not write it yourself and never repeat it. If he asks for details
+   the list does not have yet, search the mail signatures and save them on the person (`person update ID --phones ... --emails ...`).
 
 <!--SKILL:owner-documents--># Documents the owner attaches in chat or on a project page
 
