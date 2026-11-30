@@ -22,7 +22,7 @@ If you only want to install it, read [SETUP.md](SETUP.md). If you are a coding a
                                   | HTTP API, the assistant's own token
  +--------------------------------+---------------------------------------------+
  | bin/mesimot-runner: Telegram bot, batching, jobs, push delivery             |
- |    starts  the user's agent CLI  (claude -p / codex exec / gemini -p)        |
+ |    starts  the user's agent CLI  (claude -p / codex exec / agy -p)           |
  |             with built-in MCP tools (bin/mesimot-mcp) or the mesimot CLI     |
  |    then    the validation gate checks what the agent did                     |
  +------------------------------------------------------------------------------+
@@ -114,9 +114,10 @@ the answer is posted in the chat and, once the run has finished, to Telegram
 |---|---|---|
 | `claude-code` | `claude -p` with an allow list: the built-in tool server, the `mesimot` command, reading `agent/` and `files/`, writing `agent/memory` and `agent/tmp`; a deny list for redirects and substitutions; permission mode `dontAsk`; the user's personal CLAUDE.md files are excluded | The reference adapter, tested against a real agent end to end |
 | `codex` | `codex exec` in the `workspace-write` sandbox in `agent/`, approvals off, network allowed because the tools talk to `127.0.0.1` | No per-command allow list: the model could run other shell commands inside the sandbox. Tested with a stand-in model, not a real login |
-| `gemini` | `gemini -p` with a per-run settings file that limits the core tools; tools are auto-approved because nobody can answer | File tools are not limited to directories. A real model call is unverified |
+| `antigravity` | `agy -p` (Antigravity CLI, Google's successor of Gemini CLI) with a per-run settings overlay (`--settings`, never saved): permission mode `default` with `request-review`, so whatever is not allowed is refused without a question; allowed are the `mesimot` command, reading `agent/` and `files/`, writing `agent/memory` and `agent/tmp`, and the built-in tool server; denied are our instruction and skill files, the env file and web pages. The tool server goes to `agent/.agents/mcp_config.json` for the run. It reads `agent/AGENTS.md` and the skills in `agent/.agents/skills` | It also reads the account's personal `~/.gemini` customizations and the parent folders' AGENTS.md/GEMINI.md; the account's own permission rules are added to ours; a plain `>` redirect is not refused. Tested with a stand-in program and against the real CLI up to the sign-in, not with a real login |
+| `gemini` | The old Gemini CLI (`gemini -p`) with a per-run settings file that limits the core tools; tools are auto-approved because nobody can answer. Since 2026-06-18 it serves only paid Gemini keys and Code Assist Standard/Enterprise licenses. A setting or `MESIMOT_AGENT` that says `gemini` runs Antigravity CLI when `agy` is installed, and this adapter only when it is not and `gemini` is | File tools are not limited to directories. A real model call is unverified |
 
-The code-side checks (context, apply, the gate) apply to all three.
+The code-side checks (context, apply, the gate) apply to all of them.
 
 **Built-in tools (MCP).** `bin/mesimot-mcp` is a small MCP server in this repository, started per run, without dependencies. Its tools (`lib/mcp/tools.js`) call the same HTTP API as the web app with the assistant's token. The switch has four values: `off` (the `mesimot` CLI only), `chat` (tools for chat and the main jobs), `all` (tools for every job that runs commands) and `only` (tools and no shell). A new installation starts on `all`; an installation that already has runs starts on `off`. Change it in Settings, "מודלים ועלויות", or with `MESIMOT_MCP`. Each job gets a **profile**: `full` for chat, batch, reconcile, curator, pulse and gate; `import` for import jobs; `apply_only` for names, facts and profile backfill. Jobs without commands (triage, audit, style, web) get no tools. Everything is in [MCP.md](MCP.md).
 
@@ -130,7 +131,7 @@ Owner-only commands are not tools, and the assistant is refused them: `sql`, `we
 
 Every kind of run is a **job**: `chat`, `batch`, `import`, `import_lite`, `import_fyi`, `triage`, `reconcile`, `curator`, `pulse`, `names`, `gate`, `facts`, `profile`, `audit`, `style`, `web`. Each has a model and an effort per adapter. `lib/agents/models.js` resolves them in this order, the last one winning:
 
-1. built-in defaults (Claude Code: `sonnet`/`medium`; `triage`, `import_fyi`, `audit` and `style` on `haiku`/`low` with a `sonnet` fallback; `import_lite` on `haiku`/`medium`; Codex and Gemini: their own default model);
+1. built-in defaults (Claude Code: `sonnet`/`medium`; `triage`, `import_fyi`, `audit` and `style` on `haiku`/`low` with a `sonnet` fallback; `import_lite` on `haiku`/`medium`; Codex and Gemini CLI: their own default model; Antigravity CLI: its default model, and `gemini-4-hydrogen-low` for the small jobs);
 2. `agent_models` in `config/mesimot.config.json`;
 3. the table in Settings, "מודלים ועלויות";
 4. `MESIMOT_JOB_MODELS="pulse=haiku:low:sonnet"` (used by benchmarks).

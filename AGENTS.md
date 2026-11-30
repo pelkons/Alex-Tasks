@@ -12,7 +12,7 @@ Two different agents use this repository. Do not mix them up:
 1. Linux server, Node (20+), Fastify, one SQLite file encrypted with SQLCipher, files encrypted with AES-GCM.
 2. `bin/mesimot-server` runs the site and API on `127.0.0.1:8110` and a second listener for Alex Link on the Tailscale address, port 8130.
 3. `bin/mesimot-runner` polls Telegram, batches events, starts the assistant, and runs the scheduled jobs.
-4. The assistant is the owner's own Claude Code, Codex or Gemini CLI, run headless (`lib/agents/`). No model and no vendor key is in the code.
+4. The assistant is the owner's own Claude Code, Codex or Antigravity CLI (the successor of Gemini CLI), run headless (`lib/agents/`). No model and no vendor key is in the code.
 5. The assistant works through built-in MCP tools (`bin/mesimot-mcp`) or the `mesimot` CLI. Both call the server's HTTP API.
 6. Correctness is enforced in code, not by instructions: `lib/context.js`, `lib/apply.js`, `lib/gate.js`, `lib/entities.js`.
 7. Every change is an event and can be undone. Deleted things go to a recycle bin.
@@ -26,7 +26,7 @@ Two different agents use this repository. Do not mix them up:
 bin/        entry points: mesimot (CLI), mesimot-server, mesimot-runner, mesimot-mcp, mesimot-archive,
             mesimot-health, mesimot-watchdog, mesimot-extract
 lib/        server and logic (one file per concern; see the flow table below)
-  agents/   adapters for claude-code, codex, gemini; models.js = per-job model routing
+  agents/   adapters for claude-code, codex, antigravity, gemini (the old Gemini CLI); models.js = per-job model routing
   mcp/      the built-in tool server: tools.js (every tool), mode.js (switch, profiles), validate.js, api.js
 public/     the web app: index.html, assets/, partials/ (shared blocks, setup wizard), sw.js, manifest
 agent/      AGENTS.template.md (the assistant's rules), memory.example/, memory/ (the owner's, untracked)

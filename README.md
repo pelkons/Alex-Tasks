@@ -8,7 +8,7 @@ Your Outlook mail arrives through Alex Link; you also write or speak in a chat (
 
 **Name.** The product is called *Alex Tasks*. The code, the npm package, the command line tool and the systemd units keep the older name `mesimot` ("tasks" in Hebrew). Both names mean the same thing.
 
-**It is a toolkit, not an AI service.** The repository contains no model, no API keys and no vendor credentials. When the assistant has work to do, the server starts the official command line program of a coding agent that **you** installed and logged in to (Claude Code, Codex CLI or Gemini CLI), without a screen, as you would from a terminal.
+**It is a toolkit, not an AI service.** The repository contains no model, no API keys and no vendor credentials. When the assistant has work to do, the server starts the official command line program of a coding agent that **you** installed and logged in to (Claude Code, Codex CLI or Antigravity CLI, which replaced Gemini CLI), without a screen, as you would from a terminal.
 
 > Each person must run the system with their own agent account and follow that vendor's terms of use. The code never reads, proxies or shares an agent's login, and never calls a vendor's private endpoints.
 
@@ -29,7 +29,7 @@ Your Outlook mail arrives through Alex Link; you also write or speak in a chat (
  |  runner: Telegram bot, timers, jobs                                       |
  |        |                                                                        |
  |        v                                                                        |
- |  the assistant = your own Claude Code / Codex / Gemini CLI                      |
+ |  the assistant = your own Claude Code / Codex / Antigravity CLI                 |
  |        uses built-in tools (MCP) that call the server's API                     |
  |        every answer passes the validation gate in code                          |
  +----------------------------------+----------------------------------------------+
@@ -67,7 +67,7 @@ node bin/mesimot web-password --generate     # prints where the password file is
 cat ~/.config/mesimot/web-password.txt       # your site password
 ```
 
-The installer asks a few questions, installs the Node and Python parts, writes your configuration and starts the services. It installs no agent for you: it shows which of the three it finds and where the official install instructions are. After logging in to your agent, check it with `deploy/check-agent.sh claude-code` (or `codex`, `gemini`).
+The installer asks a few questions, installs the Node and Python parts, writes your configuration and starts the services. It installs no agent for you: it shows which of the three it finds and where the official install instructions are. After logging in to your agent, check it with `deploy/check-agent.sh claude-code` (or `codex`, `antigravity`).
 
 For a site address, use a Cloudflare Tunnel, Tailscale, or only `http://127.0.0.1:8110` on the server itself. Full steps, requirements and choices: [docs/SETUP.md](docs/SETUP.md).
 
@@ -106,7 +106,7 @@ Every night at 04:20 the server looks for a newer release on GitHub. By default 
 * One owner and one server (a single SQLite database).
 * The interface is Hebrew only. The assistant's instructions are written for a construction project manager and can be changed in `agent/AGENTS.template.md`.
 * Some schedules assume Israel: the work week is Sunday to Thursday, and quiet hours, Shabbat and the 07:30 morning digest use Jerusalem time.
-* Claude Code is the adapter tested against a real agent end to end. Codex and Gemini are covered by tests with stand-in programs and have fewer restrictions (see [docs/MCP.md](docs/MCP.md) and the table in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)).
+* Claude Code is the adapter tested against a real agent end to end. Codex and Antigravity CLI are covered by tests with stand-in programs and have fewer restrictions (see [docs/MCP.md](docs/MCP.md) and the table in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)).
 * Alex Link needs Windows with classic Outlook, and Tailscale on both sides.
 * The health check that guards every deploy and update opens the site in headless Chrome or Chromium (found automatically, or set `MESIMOT_CHROME`). Without a browser that check is only a warning. See [docs/SETUP.md](docs/SETUP.md).
 * Voice and semantic search download models of a few GB on first use.
