@@ -37,19 +37,19 @@ test('1. project: a task in "לא משויך" is questioned, quoting the source 
   void t;
 });
 
-test('1. project: known aliases, plot and project numbers are offered as candidates; an explicit reason plus a question for the owner is accepted', async () => {
+test('1. project: known aliases, plot and project numbers are offered as candidates; an explicit reason is accepted', async () => {
   const { store, gate, a, run, inRun, db } = setup();
   const alt = store.createProject(store.ownerId(), { name: 'מגדל הדוגמה 2-4', aliases: ['מגדל הדוגמה', '100.2000'] });
   const lod = store.createProject(store.ownerId(), { name: 'דוגמית', aliases: ['מגרש 212'], partial: true });
   const r = run();
-  const t = inRun(r, () => store.createTask(a, { title: 'דבר', due: '2026-12-01', requester: store.ownerId(), unassigned_reason: 'לא ברור' }));
+  const t = inRun(r, () => store.createTask(a, { title: 'דבר', due: '2026-12-01', requester: store.ownerId() }));
   const src = { chats: [{ id: 2, text: 'לבדוק את חוזה 100.2000 ובנוסף מגרש 212', created_at: new Date().toISOString() }] };
   let v = await gate.check(r, src);
   const q1 = v.find((x) => x.code === 'project').question;
   assert.ok(q1.includes(`${alt.id} "מגדל הדוגמה 2-4"`) && q1.includes(`${lod.id} "דוגמית"`), q1);
-  store.addAttention(a, { kind: 'question', task: t.id, text: 'לאיזה פרויקט?' });
+  db.prepare('UPDATE tasks SET unassigned_reason=? WHERE id=?').run('לא ברור', t.id);
   v = await gate.check(r, src);
-  assert.ok(!codes(v).includes('project'), 'reason + question for the owner satisfies the gate');
+  assert.ok(!codes(v).includes('project'), 'the written reason satisfies the gate (the assistant decided)');
   void db;
 });
 
@@ -77,20 +77,20 @@ test('2. requester: missing; wrong for an email; wrong or unknown for a chat', a
   assert.ok(v.some((x) => x.code === 'requester' && /גלעד/.test(x.question) && /person add/.test(x.question)), JSON.stringify(v.map((x) => x.question)));
 });
 
-test('3. dates: source_date and due_source are filled by code (logged), a missing due date is questioned', async () => {
+test('3. dates: source_date is filled by code (logged), a missing due date is fine (never invented)', async () => {
   const { store, gate, a, run, inRun, db } = setup();
   const p = store.createProject(store.ownerId(), { name: 'דוגמית' });
   const r = run();
   const t = inRun(r, () => store.createTask(a, { title: 'ד', project: p.id, requester: store.ownerId() }));
   const v = await gate.check(r, { chats: [CHAT] });
-  assert.ok(v.some((x) => x.code === 'dates' && /אין תאריך יעד/.test(x.question)));
+  assert.ok(!v.some((x) => x.code === 'dates'), 'no due date is not a violation');
   assert.equal(store.getTask(t.id).source_date, CHAT.created_at, 'source_date taken from the chat message');
   assert.ok(db.prepare("SELECT 1 FROM gate_log WHERE code='dates' AND outcome='autofixed'").get());
   store.updateTask(a, t.id, { due: '2026-12-02' });
   db.prepare("UPDATE tasks SET due_source=NULL WHERE id=?").run(t.id);
   const v2 = await gate.check(r, { chats: [CHAT] });
   assert.ok(!v2.some((x) => x.code === 'dates'));
-  assert.equal(store.getTask(t.id).due_source, 'estimated');
+  assert.notEqual(store.getTask(t.id).due_source, 'estimated');
 });
 
 test('4. people: a named known person must be linked or dismissed; unknown "<name> מפרויקט ..." must be created as a partial person', async () => {

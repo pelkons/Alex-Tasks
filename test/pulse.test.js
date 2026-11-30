@@ -80,14 +80,14 @@ test('rule 3: waiting (ממתין) with no email or note for more than 3 working
   assert.deepEqual(keys(pulse.collect(AT).filter((i) => i.kind === 'waiting')), [`waiting:${stale.id}`]);
 });
 
-test('rule 5: questions unanswered for more than 24h', () => {
+test('rule 5 is gone: an old question is already a chat message, the pulse does not nag about it', () => {
   const { db, store, pulse, a } = setup();
   const old = store.addAttention(a, { kind: 'question', text: 'האם לסגור?' });
   db.prepare('UPDATE attention SET created_at=? WHERE id=?').run(hoursAgo(30), old.id);
   store.addAttention(a, { kind: 'question', text: 'שאלה חדשה' });
   const sug = store.addAttention(a, { kind: 'suggestion', text: 'הצעה ישנה' });
   db.prepare('UPDATE attention SET created_at=? WHERE id=?').run(hoursAgo(90), sug.id);
-  assert.deepEqual(keys(pulse.collect(AT).filter((i) => i.kind === 'question')), [`question:${old.id}`]);
+  assert.deepEqual(keys(pulse.collect(AT).filter((i) => i.kind === 'question')), []);
 });
 
 test('each item is reported at most once a day; the next day it may come back', () => {

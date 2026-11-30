@@ -156,12 +156,15 @@ test('requester, source date and due source', async () => {
   assert.equal(w.due_source, 'manual');
   assert.equal(w.requester_id, null);
 
-  // assistant task with requester by name, original email date (Jerusalem time), estimated due date
-  r = await app.inject({ method: 'POST', url: '/api/tasks', headers: bearer, payload: { title: 'מאבי', requester: 'אבי כהן', source_date: '23/11/2026 09:30', due: '30/11/2026', due_source: 'estimated' } });
+  // assistant task with requester by name, original email date (Jerusalem time), an explicit due date
+  r = await app.inject({ method: 'POST', url: '/api/tasks', headers: bearer, payload: { title: 'מאבי', requester: 'אבי כהן', source_date: '23/11/2026 09:30', due: '30/11/2026', due_source: 'explicit' } });
   assert.equal(r.statusCode, 201);
   const t = r.json();
   assert.equal(t.requester, 'אבי כהן');
-  assert.equal(t.due_source, 'estimated');
+  assert.equal(t.due_source, 'explicit');
+  // the assistant never invents a due date: an estimated one is dropped
+  const g = (await app.inject({ method: 'POST', url: '/api/tasks', headers: bearer, payload: { title: 'ניחוש', requester: 'אבי כהן', due: '30/11/2026', due_source: 'estimated' } })).json();
+  assert.equal(g.due_date, null); assert.equal(g.due_source, null);
   assert.equal(t.source_date, '2026-11-23T07:30:00.000Z'); // UTC+2 in November
   assert.equal(t.created_by, 4);
 

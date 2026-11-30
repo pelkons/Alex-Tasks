@@ -18,7 +18,7 @@ function setup() {
 test('calendar feed: secret token, no login, RFC 5545 structure with a Jerusalem VTIMEZONE', async () => {
   const { app, h } = setup();
   const p = (await app.inject({ method: 'POST', url: '/api/projects', headers: await app.ownerH(), payload: { name: 'מגדל' } })).json();
-  const t1 = (await app.inject({ method: 'POST', url: '/api/tasks', headers: h, payload: { title: 'לבדוק, חוזה; עם ספק', project: p.id, requester: 'יעל רוזן', due: '02/12/2026', due_source: 'estimated', description: 'שורה ראשונה\nשורה שנייה' } })).json();
+  const t1 = (await app.inject({ method: 'POST', url: '/api/tasks', headers: h, payload: { title: 'לבדוק, חוזה; עם ספק', project: p.id, requester: 'יעל רוזן', due: '02/12/2026', due_source: 'explicit', description: 'שורה ראשונה\nשורה שנייה' } })).json();
   const t2 = (await app.inject({ method: 'POST', url: '/api/tasks', headers: h, payload: { title: 'משימה שנסגרה', due: '03/12/2026' } })).json();
   await app.inject({ method: 'PATCH', url: `/api/tasks/${t2.id}`, headers: h, payload: { status: 'הושלם' } });
   await app.inject({ method: 'POST', url: '/api/tasks', headers: h, payload: { title: 'ללא תאריך' } });
@@ -53,7 +53,7 @@ test('calendar feed: secret token, no login, RFC 5545 structure with a Jerusalem
   assert.ok(byUid[`task-${t1.id}@mesimot`]); assert.ok(!byUid[`task-${t2.id}@mesimot`], 'closed tasks drop out');
   assert.equal(events.filter((e) => e.uid.startsWith('task-')).length, 1, 'tasks without a due date are not listed');
   const te = byUid[`task-${t1.id}@mesimot`];
-  assert.match(te.summary, /\(משוער\)/); assert.match(te.summary, /לבדוק, חוזה; עם ספק/);
+  assert.doesNotMatch(te.summary, /\(משוער\)/); assert.match(te.summary, /לבדוק, חוזה; עם ספק/);
   assert.ok(te.startDate.isDate, 'a task is an all-day event');
   assert.equal(te.startDate.toString(), '2026-12-02'); assert.equal(te.endDate.toString(), '2026-12-03');
   assert.match(te.description, /שורה ראשונה\nשורה שנייה/);

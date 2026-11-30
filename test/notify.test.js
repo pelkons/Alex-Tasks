@@ -90,7 +90,7 @@ test('the assistant keeps at most 5 open questions: same task replaces, near-dup
   assert.equal(open().length, 6, 'the cap is only for the assistant');
 });
 
-test('a question about a boss request is posted to the chat at once, but only outside quiet hours', async () => {
+test('every question or suggestion of the assistant is posted to the chat (no attention list), but only outside quiet hours', async () => {
   const { db, store, notify, sent } = setup();
   const a = store.assistantId();
   const t = store.createTask(a, { title: 'בקשה של הממונה', requester: 'אבי כהן' });
@@ -98,9 +98,9 @@ test('a question about a boss request is posted to the chat at once, but only ou
   store.addAttention(a, { kind: 'question', text: 'מתי צריך לסיים?', task: t.id });
   store.addAttention(a, { kind: 'suggestion', text: 'הצעה', task: other.id });
   db.prepare("UPDATE people SET name_he='נועה', notes='', name_en=NULL WHERE name_he='יעל רוזן'").run();
-  assert.equal(db.prepare("SELECT COUNT(*) c FROM notifications WHERE urgency='urgent'").get().c, 1, 'only the question about a boss is urgent');
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM notifications WHERE urgency='urgent'").get().c, 2, 'both go to the chat');
   assert.equal(await notify.flush(iso('2026-11-25T23:30:00+02:00')), 0, 'held during quiet hours');
-  assert.equal(await notify.flush(iso('2026-11-26T07:05:00+02:00')), 1);
+  assert.equal(await notify.flush(iso('2026-11-26T07:05:00+02:00')), 2);
   assert.match(sent[0].subject, /שאלה של אלכס/);
 });
 

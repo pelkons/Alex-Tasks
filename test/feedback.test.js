@@ -68,13 +68,13 @@ test('few-shot: the most similar earlier feedback becomes short examples for the
   void db;
 });
 
-test('digest questions: at most 3, on an FYI call with attachments or a long thread and on a task with a guessed due date', () => {
+test('digest questions: at most 3, on an FYI call with attachments or a long thread; never about a guessed due date', () => {
   const { db, store, a, owner, proj } = setup();
   const imp = createImporter({ db, store, knowledge: createKnowledge(db, store), chat: null });
   const id = db.prepare("INSERT INTO imports (created_at, status, stats) VALUES (?, 'digest', '{}')").run(new Date().toISOString()).lastInsertRowid;
   const e = db.prepare("INSERT INTO emails (message_id, from_addr, subject, received_at, body_text, forwarded_from, import_id, import_state, triage, thread_no) VALUES ('q1','x@y.example','סטטוס עם קובץ',?, 'x','x@y.example',?, 'done','fyi',1)").run(new Date().toISOString(), id).lastInsertRowid;
   db.prepare("INSERT INTO files (original_name, path, source, created_at, email_id) VALUES ('a.pdf','/x','email',?,?)").run(new Date().toISOString(), e);
   const t = store.createTask(a, { title: 'משימה עם יעד משוער', project: proj.id, due: '2026-12-02', due_source: 'estimated', requester: owner, email: e });
-  const qs = imp.questions(id); assert.ok(qs.length >= 2 && qs.length <= 3); assert.ok(qs.every((x) => x.kind === 'question'));
-  assert.ok(qs.some((x) => /לידיעה בלבד/.test(x.text))); assert.ok(qs.some((x) => x.target_id === t.id));
+  const qs = imp.questions(id); assert.ok(qs.length >= 1 && qs.length <= 3); assert.ok(qs.every((x) => x.kind === 'question'));
+  assert.ok(qs.some((x) => /לידיעה בלבד/.test(x.text))); assert.ok(!qs.some((x) => x.target_id === t.id));
 });

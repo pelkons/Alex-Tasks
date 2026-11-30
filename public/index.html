@@ -63,36 +63,6 @@
 
   <section class="pane-list" aria-label="רשימת משימות">
 
-    <div class="attn">
-      <button class="attn-line" type="button" @click="showAttn=!showAttn" :aria-expanded="showAttn">
-        <span class="attn-t">תשומת לב</span><span class="badge" :class="{zero: attnCount()===0}" x-text="attnCount()"></span>
-        <span class="plus-btn" role="button" tabindex="0" @click.stop="showManual=!showManual" @keydown.enter.stop="showManual=!showManual" aria-label="הוספת משימה ידנית" title="הוספת משימה ידנית">+</span>
-        <svg class="chev" :class="{up: showAttn}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <div class="attn-body" x-show="showAttn" x-transition.opacity>
-        <p class="muted" style="margin:6px 0" x-show="attnCount()===0">אין כרגע דבר שדורש תשומת לב</p>
-        <template x-for="t in overdue" :key="'o'+t.id">
-          <div class="attn-item">
-            <button class="grow" @click="openTask(t.id)">
-              <span class="t" x-text="t.title"></span>
-              <span class="s"><span class="late">באיחור: <span x-text="fmtDate(t.due_date)"></span></span><span x-text="t.project"></span></span>
-            </button>
-          </div>
-        </template>
-        <template x-for="a in attention" :key="'a'+a.id">
-          <div class="attn-item">
-            <div class="grow">
-              <span class="t" x-text="a.text"></span>
-              <span class="s" x-text="kindLabel(a.kind)"></span>
-            </div>
-            <template x-if="a.kind==='question'"><span class="attn-btns"><button class="btn small primary" @click="answerAttention(a)">לענות</button><button class="btn small" @click="setAttention(a,'dismissed')">לא רלוונטי</button></span></template>
-            <template x-if="a.kind==='suggestion'"><span class="attn-btns"><button class="btn small primary" @click="setAttention(a,'accepted')">לבצע</button><button class="btn small" @click="setAttention(a,'dismissed')">לא</button></span></template>
-            <template x-if="a.kind==='reminder'"><span class="attn-btns"><button class="btn small" @click="setAttention(a,'dismissed')">הבנתי</button></span></template>
-          </div>
-        </template>
-      </div>
-    </div>
-
     <div class="manual" x-show="showManual">
       <form class="add-row" @submit.prevent="quickAdd()" style="margin:0 0 10px">
         <input type="text" x-model="quickTitle" placeholder="כותרת המשימה" aria-label="כותרת המשימה" autocomplete="off">
@@ -102,6 +72,7 @@
 
     <div class="searchbar">
       <input type="search" x-model="filters.q" @input.debounce.300ms="loadTasks()" placeholder="חיפוש משימות" aria-label="חיפוש משימות">
+      <button type="button" class="plus-btn" @click="showManual=!showManual" :aria-expanded="showManual" aria-label="הוספת משימה ידנית" title="הוספת משימה ידנית" data-test="add-task">+</button>
       <button class="btn filter-btn" :class="{on: showFilters || activeChips().length}" @click="showFilters=!showFilters" :aria-expanded="showFilters">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>
         סינון<span class="badge sm" x-show="activeChips().length" x-text="activeChips().length"></span>
@@ -179,7 +150,6 @@
               <span class="dt dt-recv"><span class="k">התקבל</span> <b x-text="fmtReceived(t)"></b></span>
               <span class="dt" :class="{late: isLate(t), none: !t.due_date}">
                 <template x-if="t.due_date"><span><span class="k">עד</span> <em class="est" x-show="t.due_source==='estimated'" title="יעד משוער">~</em><b x-text="fmtDate(t.due_date)"></b></span></template>
-                <template x-if="!t.due_date"><span class="nodue">ללא יעד — אלכס יקבע</span></template>
               </span>
               <span class="tno" dir="ltr" x-text="'#'+t.id" title="מספר המשימה"></span>
             </span>

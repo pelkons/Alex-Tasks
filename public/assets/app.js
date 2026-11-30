@@ -246,7 +246,7 @@ function app() {
 
     // ---------- data
     async loadBoot() { this.boot = await this.api('GET', '/api/bootstrap'); },
-    async loadLists() { await Promise.all([this.loadTasks(), this.loadOpen(), this.loadAttention()]); },
+    async loadLists() { await Promise.all([this.loadTasks(), this.loadOpen()]); },
     // every task row is normalised once: null/undefined text fields become '', and a row that is not an object becomes a visible "פריט פגום" placeholder (logged), so the list always renders
     normTasks(list) {
       if (!Array.isArray(list)) return [];
