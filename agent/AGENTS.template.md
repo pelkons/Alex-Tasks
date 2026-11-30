@@ -483,13 +483,13 @@ the card, the notes, the recent changes, this task's thread, the linked emails w
 
 <!--SKILL:mail-filters--># Mail filters (rules the owner sets from the chat)
 
-"תסנן מיילים מ-X", "תתעלם ממיילים של דומיין Y", "מיילים שמכילים Z הם לידיעה בלבד" = a mail filter: `mesimot filter add --sender a@b.co | --domain b.co | --text "phrase" | --regex "..."
-[--field subject|body] [--project P] --action skip|fyi|relevant` (skip: stored and searchable, never processed; fyi: facts only, no tasks; relevant: never filtered). The command prints how many
-of the last 30 days' mails the rule would have caught: say it in your reply, and tell him where to manage rules (Settings, "סינון מיילים"). `mesimot filter list|delete|disable`.
-A rule acts on mail that arrives AFTER it. For the mail already stored ("גם על המיילים הקודמים", "למה עדיין יש משימות ממנו?"): `mesimot filter earlier ID` shows how many stored
-mails match and which open tasks were made only from them; tell him the count and the tasks, and only after he confirms run `mesimot filter earlier ID --apply [--keep 12,15]`
-(those tasks go to the archive as cancelled with a note; he can put them back). The rule's ↺ button in Settings sends the same tasks to the chat as an approval card.
-Rules run in code before any model sees a mail; a "relevant" rule always wins. Never create a rule the owner did not ask for; you may SUGGEST one as an attention item.<!--/SKILL:mail-filters-->
+"תסנן מיילים מ-X", "תמחק מיילים של דומיין Y", "כל מייל מ-Z זו משימה" = a mail filter: `mesimot filter add --sender a@b.co | --domain b.co | --text "phrase" | --regex "..."
+[--field subject|body] [--project P] --action delete|skip|fyi|task [--earlier]`. Actions: delete = the mail leaves the system (recycle bin); skip = "to the archive": the mail stays
+(mail tab, search) but is never processed, no tasks; fyi = facts only, no tasks; task = every such mail ends with a task (the code checks it). A rule acts on mail that arrives
+AFTER it; `--earlier` (when he says "גם על הקודמים") applies it to the stored mail too: delete removes those mails and the tasks made only from them, skip/fyi send the open tasks
+made only from them to the archive, task queues the stored mails that have no task. For an existing rule: `mesimot filter earlier ID` (what it would do), `--apply` to do it.
+The add command prints how many of the last 30 days' mails the rule would have caught: say it in one short line. `mesimot filter list|delete|disable`.
+Never create a rule the owner did not ask for; you may SUGGEST one as an attention item.<!--/SKILL:mail-filters-->
 
 
 <!--STUB--># Priority rules (the owner's own algorithms for how important a task is)

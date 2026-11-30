@@ -107,7 +107,7 @@ const USAGE = `mesimot <command>
   drive status [job] | save <fileid,..> [--project P --subfolder S --name N] | list [path] [--project P] | mkdir <path> | move <path> --to <folder> | rename <path> --name N | delete <path> | cancel <job>   (the owner's work folder (OneDrive...): ONLY when he asks; delete asks him with a card)
   confirm task-delete <id> | project-delete <project> --tasks move:<project>|unassign|delete | person-delete <id> | protocol-delete <id>   (asks the owner with two buttons; his "yes" moves it to the recycle bin)
   trash list [--kind task|project|person|protocol|calendar|chat|filter] | restore <trash id> | delete <trash id> | empty   (recycle bin; delete and empty are PERMANENT: they ask the owner like confirm)
-  filter list|add|preview|delete|enable|disable   (owner mail filters: --sender/--domain/--text/--regex --action skip|fyi|relevant [--project P])
+  filter list|add|preview|delete|enable|disable   (owner mail filters: --sender/--domain/--text/--regex --action delete|skip|fyi|task [--project P] [--earlier])  filter earlier <id> [--apply]
   priority-rule list|add|preview|update|delete   (the owner's rules for how important a task made from a mail is: --action set_high|set_medium|set_low|raise|lower plus conditions --sender bosses|team|external|ADDR|DOMAIN|PERSON --place to|cc|only|none --addressed name|question --contains "w1,w2" --project P --thread unanswered|answered --attachment yes|no; only when the owner asks; he locks a level by setting it himself, never change a locked one)
   ask "<question>" [--project P]   (Q&A retrieval: synonyms + keyword + semantic, with file/page)
   search "<query>" [--archive 1 (closed tasks too)] [--mail_archive 0|only (old Outlook mail: excluded / only; default included)] [--project --person --kind --from --to --limit --mode keyword|semantic|hybrid]
@@ -425,18 +425,16 @@ async function main() {
       if (sub === 'list') return out(await api('GET', '/api/filters'));
       if (sub === 'add') {
         const kind = opt.sender ? 'sender' : opt.domain ? 'domain' : opt.regex ? 'regex' : opt.text ? 'text' : null;
-        if (!kind) fail('usage: filter add --sender a@b | --domain b.com | --text "phrase" | --regex "..." [--field subject|body] [--project P] --action skip|fyi|relevant');
-        const body = { kind, pattern: opt[kind === 'regex' ? 'regex' : kind], action: opt.action || 'skip', field: opt.field, project: opt.project, note: opt.note };
+        if (!kind) fail('usage: filter add --sender a@b | --domain b.com | --text "phrase" | --regex "..." [--field subject|body] [--project P] --action delete|skip|fyi|task [--earlier]');
+        const body = { kind, pattern: opt[kind === 'regex' ? 'regex' : kind], action: opt.action || 'skip', field: opt.field, project: opt.project, note: opt.note, earlier: !!opt.earlier };
         const prev = await api('POST', '/api/filters/preview', body);
         const rule = await api('POST', '/api/filters', body);
         return out({ rule, last_30_days: { total_mails: prev.total, would_match: prev.matches, examples: prev.examples } });
       }
       if (sub === 'preview') { const kind = opt.sender ? 'sender' : opt.domain ? 'domain' : opt.regex ? 'regex' : 'text'; return out(await api('POST', '/api/filters/preview', { kind, pattern: opt[kind === 'regex' ? 'regex' : kind] || opt.text, action: opt.action || 'skip', field: opt.field, project: opt.project })); }
-      if (sub === 'earlier') { // the rule on mail already stored: without --apply only the preview; --apply ONLY after the owner confirmed in the chat
-        if (!arg) fail('usage: filter earlier <id> [--apply [--keep 12,15]]');
-        if (!opt.apply) return out(await api('GET', `/api/filters/${arg}/earlier`));
-        const prev = await api('GET', `/api/filters/${arg}/earlier`); const keep = new Set(String(opt.keep || '').split(',').map(Number).filter(Boolean));
-        return out(await api('POST', `/api/filters/${arg}/earlier`, { task_ids: prev.tasks.map((t) => t.id).filter((id) => !keep.has(id)) }));
+      if (sub === 'earlier') { // the rule on mail already stored: without --apply only what it would do
+        if (!arg) fail('usage: filter earlier <id> [--apply]');
+        return out(opt.apply ? await api('POST', `/api/filters/${arg}/earlier`, {}) : await api('GET', `/api/filters/${arg}/earlier`));
       }
       if (sub === 'delete') { if (!arg) fail('missing filter id'); return out(await api('DELETE', `/api/filters/${arg}`)); }
       if (sub === 'disable' || sub === 'enable') { if (!arg) fail('missing filter id'); return out(await api('PATCH', `/api/filters/${arg}`, { enabled: sub === 'enable' })); }

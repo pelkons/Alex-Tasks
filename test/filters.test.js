@@ -18,18 +18,18 @@ function setup() {
 const mail = (db, o) => db.prepare("INSERT INTO emails (message_id, from_addr, subject, received_at, body_text, forwarded_from, mail_date, import_state) VALUES (?,?,?,?,?,?,?,?)")
   .run(o.id, o.from, o.subject, o.date || new Date().toISOString(), o.body || 'גוף', o.from, o.date || new Date().toISOString(), o.state ?? null).lastInsertRowid;
 
-test('rules: sender, domain, phrase and regex match in code; "relevant" beats skip; a project scope limits a rule; bad input is refused', () => {
+test('rules: sender, domain, phrase and regex match in code; "task" beats skip; a project scope limits a rule; bad input is refused', () => {
   const { db, store, f, a, owner } = setup();
   const proj = store.createProject(store.ownerId(), { name: 'מגדל הדוגמה' });
   f.add(owner, { kind: 'domain', pattern: '@vendor.example', action: 'skip' });
-  f.add(owner, { kind: 'sender', pattern: 'boss@vendor.example', action: 'relevant' });
+  assert.equal(f.add(owner, { kind: 'sender', pattern: 'boss@vendor.example', action: 'relevant' }).action, 'task', 'the old "relevant" is now "task"');
   f.add(owner, { kind: 'text', pattern: 'out of office', field: 'subject', action: 'skip' });
   f.add(owner, { kind: 'regex', pattern: '^(RE|FW): weekly', action: 'fyi' });
   f.add(owner, { kind: 'text', pattern: 'חשבונית', action: 'fyi', project: proj.id });
   assert.equal(f.add(owner, { kind: 'domain', pattern: 'vendor.example', action: 'skip' }).kind, 'domain', 'a duplicate is not added twice'); assert.equal(f.list().length, 5);
   const m = (o) => f.match({ from_addr: o.from, subject: o.subject, body_text: o.body || '' });
   assert.equal(m({ from: 'Sales <sales@vendor.example>', subject: 'מבצע' }).action, 'skip');
-  assert.equal(m({ from: 'boss@vendor.example', subject: 'מבצע' }).action, 'relevant', 'relevant beats skip');
+  assert.equal(m({ from: 'boss@vendor.example', subject: 'מבצע' }).action, 'task', 'task beats skip');
   assert.equal(m({ from: 'x@y.example', subject: 'Out of Office: back Sunday' }).action, 'skip');
   assert.equal(m({ from: 'x@y.example', subject: 'FW: weekly report' }).action, 'fyi');
   assert.equal(m({ from: 'x@y.example', subject: 'חשבונית', body: 'שלום' }), null, 'the project-scoped rule needs the project in the mail');
@@ -64,17 +64,17 @@ test('live mail: a skip rule finishes the mail in code (stored, never queued for
 test('daily import: rules run before the code noise filter and the model triage; the digest reports how many were filtered', () => {
   const { db, store, knowledge, f, owner } = setup();
   const imp = createImporter({ db, store, knowledge, chat: null });
-  f.add(owner, { kind: 'domain', pattern: 'vendor.example', action: 'skip' }); f.add(owner, { kind: 'sender', pattern: 'site@x.example', action: 'fyi' }); f.add(owner, { kind: 'sender', pattern: 'rescue@news.example', action: 'relevant' });
+  f.add(owner, { kind: 'domain', pattern: 'vendor.example', action: 'skip' }); f.add(owner, { kind: 'sender', pattern: 'site@x.example', action: 'fyi' }); f.add(owner, { kind: 'sender', pattern: 'rescue@news.example', action: 'task' });
   const id = db.prepare("INSERT INTO imports (created_at, status, stats) VALUES (?, 'parsed', '{}')").run(new Date().toISOString()).lastInsertRowid;
   const mk = (mid, from, subj, noise) => { const e = mail(db, { id: mid, from, subject: subj, state: 'parsed' }); db.prepare('UPDATE emails SET import_id=?, direction=\'received\', thread_key=?, noise_reason=? WHERE id=?').run(id, subj, noise || null, e); return e; };
   const e1 = mk('i1', 'a@vendor.example', 'מבצע'); const e2 = mk('i2', 'site@x.example', 'סטטוס שבועי'); const e3 = mk('i3', 'rescue@news.example', 'חשוב', 'ידיעון (List-Unsubscribe)'); const e4 = mk('i4', 'p@q.example', 'ענייני');
   imp.applyNoise(id); imp.buildThreads(id);
   const st = (e) => db.prepare('SELECT import_state s FROM emails WHERE id=?').get(e).s;
-  assert.equal(st(e1), 'noise', 'skipped by the owner rule'); assert.equal(st(e3), 'parsed', 'a relevant rule rescues a mail the code filter would drop');
+  assert.equal(st(e1), 'noise', 'skipped by the owner rule'); assert.equal(st(e3), 'parsed', 'a task rule rescues a mail the code filter would drop');
   const items = imp.triageItems(id); assert.deepEqual(items.map((t) => t.subject).sort(), ['ענייני'], 'forced threads are not sent to the triage model');
   imp.applyTriage(id, {});
   assert.equal(st(e2), 'fyi'); assert.equal(st(e3), 'relevant'); assert.equal(st(e4), 'relevant');
-  assert.match(imp.digest(id), /סוננו 2 לפי כללים שלך \(1 דולגו, 1 לידיעה בלבד, 1 סומנו תמיד-רלוונטי\)/);
+  assert.match(imp.digest(id), /סוננו 2 לפי כללים שלך \(1 לארכיון, 1 לידיעה בלבד, 1 תמיד משימה\)/);
 });
 
 test('meeting invitations in an imported mail become calendar items in code (no model): UTC converted to Jerusalem time, cancellations ignored', async () => {
@@ -91,7 +91,7 @@ test('meeting invitations in an imported mail become calendar items in code (no 
   assert.equal(db.prepare("SELECT import_state s FROM emails WHERE msgid='inv1@x'").get().s, 'noise', 'the invitation needs no model');
 });
 
-test('earlier mail: a rule applied to mail already stored stamps it and archives the open tasks made only from it (owner confirms, can put them back)', () => {
+test('earlier mail, archive: the mails are stamped, the OPEN tasks made only from them go to the archive; a task another mail feeds or the owner made stays', () => {
   const { db, store, f, a, owner } = setup();
   const old1 = mail(db, { id: 'e1@x', from: 'alerts@system.example', subject: 'התראה 1' });
   const old2 = mail(db, { id: 'e2@x', from: 'alerts@system.example', subject: 'התראה 2' });
@@ -101,43 +101,55 @@ test('earlier mail: a rule applied to mail already stored stamps it and archives
   const mixed = store.createTask(a, { title: 'משימה משני מיילים', source_email_id: old1 });
   db.prepare("INSERT INTO task_emails (task_id, email_id, relation, created_at) VALUES (?,?,'updated',?)").run(mixed.id, other, new Date().toISOString());
   const mine = store.createTask(owner, { title: 'משימה שלי', source_email_id: old2 });
-  const unrelated = store.createTask(a, { title: 'משימה אחרת', source_email_id: other });
   const rule = f.add(owner, { kind: 'sender', pattern: 'alerts@system.example', action: 'skip' });
   assert.equal(db.prepare('SELECT COUNT(*) n FROM emails WHERE filter_rule IS NOT NULL').get().n, 0, 'a new rule alone does not touch stored mail');
-
-  const p = f.earlierPreview(rule.id);
-  assert.equal(p.mails, 2);
-  assert.deepEqual(p.tasks.map((t) => t.id), [t1.id, t2.id], 'only tasks made from these mails alone; not one another mail feeds, not one the owner created');
-
-  const r = f.applyEarlier(owner, rule.id, { task_ids: [t1.id] });
-  assert.equal(r.mails, 2); assert.deepEqual(r.tasks.map((t) => t.id), [t1.id], 'the owner unticked t2');
+  const p = f.earlierPreview(rule.id); assert.equal(p.mails, 2); assert.deepEqual(p.tasks.map((t) => t.id), [t1.id, t2.id]);
+  const r = f.applyEarlier(owner, rule.id);
+  assert.deepEqual({ mails: r.mails, archived: r.archived, deleted: r.deleted }, { mails: 2, archived: 2, deleted: 0 });
   const st = (id) => db.prepare('SELECT s.is_closed c, s.is_done d FROM tasks t JOIN statuses s ON s.id=t.status_id WHERE t.id=?').get(id);
   assert.deepEqual({ ...st(t1.id) }, { c: 1, d: 0 }, 'archived as cancelled, not done');
-  for (const id of [t2.id, mixed.id, mine.id, unrelated.id]) assert.equal(st(id).c, 0);
+  for (const id of [mixed.id, mine.id]) assert.equal(st(id).c, 0);
   assert.ok(db.prepare('SELECT 1 FROM notes WHERE task_id=? AND text LIKE ?').get(t1.id, '%alerts@system.example%'), 'a note says why');
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM emails WHERE filter_rule=? AND triage='noise'").get(rule.id).n, 2);
-  assert.equal(f.list()[0].hits, 2);
-  assert.equal(f.applyEarlier(owner, rule.id, { task_ids: [] }).mails, 2); assert.equal(f.list()[0].hits, 2, 'applying again does not count the same mails twice');
-  store.updateTask(owner, t1.id, { status: r.tasks[0].status_before }); assert.equal(st(t1.id).c, 0, 'put back');
-
-  const rel = f.add(owner, { kind: 'domain', pattern: 'system.example', action: 'relevant' });
-  const fyi = f.add(owner, { kind: 'text', pattern: 'התראה', field: 'subject', action: 'fyi' });
-  assert.equal(f.earlierPreview(fyi.id).mails, 0, 'a "relevant" rule protects its mail here too'); void rel;
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM emails WHERE filter_rule=? AND triage='noise'").get(rule.id).n, 2, 'the mails stay, as archive');
+  assert.equal(f.list()[0].hits, 2); f.applyEarlier(owner, rule.id); assert.equal(f.list()[0].hits, 2, 'applying again does not count the same mails twice');
 });
 
-test('earlier mail from the Settings button: the mails are stamped, the tasks become one approval card in the chat; approving archives them', () => {
+test('delete: new mail goes to the recycle bin in code; earlier mail and the tasks made only from it too; a "task" rule keeps its mail', () => {
   const { db, store, f, a, owner } = setup();
-  const chat = require('../lib/chat').createChat(db, store, createKnowledge(db, store));
-  const proposals = require('../lib/proposals').createProposals({ db, store, chat });
-  const e1 = mail(db, { id: 'c1@x', from: 'alerts@system.example', subject: 'התראה' });
-  const t = store.createTask(a, { title: 'משימה מהתראה', source_email_id: e1 });
-  const rule = f.add(owner, { kind: 'sender', pattern: 'alerts@system.example', action: 'skip' });
-  const r = f.earlierToChat(owner, rule.id, proposals);
-  assert.equal(r.mails, 1); assert.equal(r.tasks, 1); assert.ok(r.batch);
-  assert.equal(db.prepare('SELECT filter_rule r FROM emails WHERE id=?').get(e1).r, rule.id);
-  assert.ok(db.prepare('SELECT 1 FROM chat_messages WHERE proposal_batch=?').get(r.batch), 'one card in the chat');
-  assert.equal(store.getTask(t.id).status_closed, 0, 'nothing archived before the owner approves');
-  assert.equal(f.earlierToChat(owner, rule.id, proposals).tasks, 0, 'pressing again does not ask about the same task twice');
-  proposals.approveBatch(r.batch);
-  const st = store.getTask(t.id); assert.equal(st.status_closed, 1); assert.equal(st.status_done, 0);
+  const keep = mail(db, { id: 'k@x', from: 'boss@vendor.example', subject: 'חשוב' });
+  const old = mail(db, { id: 'o@x', from: 'ads@vendor.example', subject: 'מבצע' });
+  const t = store.createTask(a, { title: 'משימה ממבצע', source_email_id: old });
+  f.add(owner, { kind: 'sender', pattern: 'boss@vendor.example', action: 'task' });
+  const rule = f.add(owner, { kind: 'domain', pattern: 'vendor.example', action: 'delete' });
+  const r = f.applyEarlier(owner, rule.id);
+  assert.deepEqual({ mails: r.mails, deleted: r.deleted }, { mails: 1, deleted: 1 });
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM emails WHERE id=?').get(old).n, 0); assert.ok(db.prepare('SELECT 1 FROM emails WHERE id=?').get(keep), 'the task rule wins');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM tasks WHERE id=?').get(t.id).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM trash WHERE kind IN ('email','task')").get().n, 2, 'both in the recycle bin');
+  const msg = { message_id: '<n1>', from: 'news@vendor.example', to: ['x@y'], subject: 'עוד מבצע', text: 'גוף', timestamp: new Date().toISOString(), labels: ['received'] };
+  const n = ingestMessage(db, store, msg); assert.equal(f.apply(n.id).deleted, true);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM emails WHERE id=?').get(n.id).n, 0, 'new mail is deleted on arrival');
+});
+
+test('always a task: earlier mails with no task go back to the assistant; the gate demands a task and, after the last round, the code opens one', async () => {
+  const { db, store, f, a, owner, knowledge } = setup();
+  const e1 = mail(db, { id: 't1@x', from: 'client@site.example', subject: 'RE: בקשה לתיקון' });
+  const e2 = mail(db, { id: 't2@x', from: 'client@site.example', subject: 'עדכון' });
+  store.createTask(a, { title: 'קיימת', source_email_id: e2 });
+  db.prepare("UPDATE emails SET processed_at=?, import_state='noise', triage='noise' WHERE id=?").run(new Date().toISOString(), e1);
+  const rule = f.add(owner, { kind: 'sender', pattern: 'client@site.example', action: 'task' });
+  assert.equal(f.earlierPreview(rule.id).to_queue, 1);
+  const r = f.applyEarlier(owner, rule.id); assert.equal(r.queued, 1);
+  const row = db.prepare('SELECT processed_at, import_state, filter_action FROM emails WHERE id=?').get(e1);
+  assert.equal(row.processed_at, null); assert.equal(row.import_state, null); assert.equal(row.filter_action, 'task');
+  assert.ok(db.prepare("SELECT 1 FROM events WHERE entity='email' AND entity_id=? AND action='received' AND processed_at IS NULL").get(e1), 'queued as new mail');
+  const gate = require('../lib/gate').createGate({ db, store, knowledge });
+  const runId = db.prepare("INSERT INTO claude_runs (trigger, started_at) VALUES ('events', ?)").run(new Date().toISOString()).lastInsertRowid;
+  const email = db.prepare('SELECT * FROM emails WHERE id=?').get(e1);
+  const v = (await gate.check(runId, { emails: [email] })).filter((x) => x.code === 'always_task');
+  assert.equal(v.length, 1); assert.match(v[0].question, /תמיד משימה/);
+  gate.accept(runId, v, 2);
+  const t = db.prepare('SELECT title, needs_review FROM tasks WHERE source_email_id=?').get(e1);
+  assert.equal(t.title, 'בקשה לתיקון'); assert.equal(t.needs_review, 1);
+  assert.equal((await gate.check(runId, { emails: [email] })).filter((x) => x.code === 'always_task').length, 0);
 });

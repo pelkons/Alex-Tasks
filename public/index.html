@@ -1346,7 +1346,7 @@
                 <span class="set-l fr-l"><span><span class="fk" x-text="{sender:'שולח', domain:'דומיין', text:'טקסט', regex:'ביטוי'}[f.kind]"></span> <b dir="auto" x-text="f.pattern"></b></span>
                   <small><span class="fa" x-text="f.action_he"></span><span x-show="f.project" x-text="' · '+f.project"></span><span x-text="' · '+f.hits+' פגיעות'"></span></small></span>
                 <input type="checkbox" class="tgl" :checked="f.enabled" @change="toggleFilter(f)" :aria-label="f.enabled ? 'השבתת הכלל' : 'הפעלת הכלל'">
-                <button class="icon-btn" x-show="f.action!=='relevant'" @click="openEarlier(f)" :data-test="'f-earlier-btn-'+f.id" aria-label="גם על מיילים קודמים" title="גם על מיילים קודמים">↺</button>
+                <button class="icon-btn" @click="openEarlier(f)" :data-test="'f-earlier-btn-'+f.id" aria-label="גם על מיילים קודמים" title="גם על מיילים קודמים">↺</button>
                 <button class="icon-btn" @click="deleteFilter(f)" aria-label="מחיקת כלל" title="מחיקה">✕</button>
               </div>
             </template>
@@ -1355,15 +1355,15 @@
               <div class="fform-g">
                 <select x-model="fform.kind" aria-label="סוג כלל"><option value="sender">כתובת שולח</option><option value="domain">דומיין השולח</option><option value="text">מכיל טקסט</option><option value="regex">ביטוי רגולרי (מתקדם)</option></select>
                 <input type="text" x-model="fform.pattern" :placeholder="{sender:'name@example.com', domain:'example.com', text:'למשל: Out of office', regex:'^(RE|FW):'}[fform.kind]" dir="auto" aria-label="תבנית">
-                <select x-model="fform.action" aria-label="פעולה"><option value="skip">לדלג (רק לשמור)</option><option value="fyi">לידיעה בלבד</option><option value="relevant">תמיד רלוונטי</option></select>
+                <select x-model="fform.action" aria-label="פעולה"><option value="skip">לארכיון</option><option value="delete">למחוק</option><option value="fyi">לידיעה בלבד</option><option value="task">תמיד משימה</option></select>
                 <select x-model="fform.project" aria-label="היקף פרויקט"><option value="">כל הפרויקטים</option><template x-for="p in boot.projects.filter(p=>!p.is_default)" :key="p.id"><option :value="p.id" x-text="p.name_he"></option></template></select>
               </div>
-              <label class="fe-chk" x-show="fform.action!=='relevant'"><input type="checkbox" x-model="fform.earlier" data-test="f-earlier-chk"> גם על מיילים קודמים</label>
+              <label class="fe-chk"><input type="checkbox" x-model="fform.earlier" data-test="f-earlier-chk"> גם על מיילים קודמים</label>
               <div class="set-foot"><button type="button" class="btn small" @click="previewFilter()">בדוק את הכלל</button><button type="submit" class="btn small primary" :disabled="!fform.pattern.trim()">הוספת כלל</button></div>
               <small x-show="fprev" x-text="fprev ? 'הכלל היה תופס '+fprev.matches+' מתוך '+fprev.total+' המיילים של '+fprev.days+' הימים האחרונים'+(fprev.examples.length ? ': '+fprev.examples.map(e=>e.subject).join(' · ') : '') : ''"></small>
             </form>
             <details class="set-row set-col set-more"><summary>פרטים</summary>
-              <p>הכללים פועלים לפני שמודל רואה את המייל, בייבוא היומי ובדואר השוטף. ↺: גם על מיילים קודמים. "לדלג": המייל נשמר וניתן לחיפוש אבל לא מעובד. "לידיעה": רק עובדות, בלי משימות. "תמיד רלוונטי": לעולם לא מסוננים. אפשר גם בצ׳אט: "תסנן מיילים מ-X".</p></details>
+              <p>למחוק: המייל יוצא מהמערכת. לארכיון: המייל נשאר, בלי משימות. לידיעה בלבד: רק עובדות. תמיד משימה: כל מייל הופך למשימה. ↺: גם על מיילים קודמים.</p></details>
           </div>
           <h3 class="set-h">ייבוא יומי ידני</h3>
           <div class="set-group">

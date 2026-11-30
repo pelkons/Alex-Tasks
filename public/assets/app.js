@@ -1761,15 +1761,15 @@ function app() {
     async previewFilter() { try { this.fprev = await this.api('POST', '/api/filters/preview', { ...this.fform, project: this.fform.project || null }); } catch (e) { this.fail(e); } },
     async addFilter() {
       try {
-        const { earlier, ...b } = this.fform;
-        const r = await this.api('POST', '/api/filters', { ...b, project: b.project || null });
-        this.fform.pattern = ''; this.fprev = null; this.toast('הכלל נוסף'); await this.loadFilters();
-        if (earlier && r && r.action !== 'relevant') await this.openEarlier(r); // "apply to earlier mails too": show what it catches, the owner confirms
+        const r = await this.api('POST', '/api/filters', { ...this.fform, project: this.fform.project || null });
+        this.fform.pattern = ''; this.fprev = null; this.toast(r.earlier ? this.earlierText(r.earlier) : 'הכלל נוסף');
+        await Promise.all([this.loadFilters(), r.earlier ? this.loadLists() : null, r.earlier ? this.loadBoot() : null]);
       } catch (e) { this.fail(e); }
     },
-    // the rule on the mail already stored: the mails are stamped, the open tasks made only from them come as one approval card in the chat
+    earlierText(r) { return [`${r.mails} מיילים`, r.deleted && `${r.deleted} משימות נמחקו`, r.archived && `${r.archived} משימות לארכיון`, r.queued && `${r.queued} לטיפול אלכס`].filter(Boolean).join(' · '); },
+    // ↺: the rule on the mail already stored too (lib/filters.js applyEarlier)
     async openEarlier(f) {
-      try { const r = await this.api('POST', '/api/filters/' + f.id + '/earlier/chat'); this.toast(r.tasks ? `${r.tasks} משימות לאישור בצ׳אט` : 'אין משימות'); await Promise.all([this.loadFilters(), r.tasks ? this.loadChat() : null]); } catch (e) { this.fail(e); }
+      try { const r = await this.api('POST', '/api/filters/' + f.id + '/earlier'); this.toast(this.earlierText(r)); await Promise.all([this.loadFilters(), this.loadLists(), this.loadBoot()]); } catch (e) { this.fail(e); }
     },
     async toggleFilter(f) { try { await this.api('PATCH', '/api/filters/' + f.id, { enabled: !f.enabled }); await this.loadFilters(); } catch (e) { this.fail(e); } },
     async deleteFilter(f) { try { const r = await this.api('DELETE', '/api/filters/' + f.id); this.showBinBar(r); await Promise.all([this.loadFilters(), this.loadBoot()]); } catch (e) { this.fail(e); } },

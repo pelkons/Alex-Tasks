@@ -91,7 +91,7 @@ const CASES = {
   filter_add: [{ sender: 'a@spam.example' }, [{ m: 'POST', url: '/api/filters/preview', body: { kind: 'sender', pattern: 'a@spam.example', action: 'skip' } }, { m: 'POST', url: '/api/filters', body: { kind: 'sender', pattern: 'a@spam.example', action: 'skip' } }]],
   filter_preview: [{ domain: 'spam.example', action: 'fyi' }, [{ m: 'POST', url: '/api/filters/preview', body: { kind: 'domain', pattern: 'spam.example', action: 'fyi' } }]],
   filter_delete: [{ id: 2 }, [{ m: 'DELETE', url: '/api/filters/2' }]],
-  filter_earlier: [{ id: 2, apply: true, task_ids: [5] }, [{ m: 'POST', url: '/api/filters/2/earlier', body: { task_ids: [5] } }]],
+  filter_earlier: [{ id: 2, apply: true }, [{ m: 'POST', url: '/api/filters/2/earlier', body: {} }]],
   filter_update: [{ id: 2, enabled: false }, [{ m: 'PATCH', url: '/api/filters/2', body: { enabled: false } }]],
   priority_rule_list: [{}, [{ m: 'GET', url: '/api/priority-rules' }]],
   priority_rule_add: [{ sender: 'bosses', place: 'cc', contains: ['a', 'b'], action: 'raise', name: 'N' }, [{ m: 'POST', url: '/api/priority-rules', body: { name: 'N', action: 'raise', sender: 'bosses', place: 'cc', contains: ['a', 'b'] } }]],
