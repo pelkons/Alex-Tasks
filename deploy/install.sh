@@ -69,11 +69,13 @@ node bin/mesimot render-agent >/dev/null && echo "Rendered the assistant's instr
 
 say "5. Which coding agent will be the brain? (it must already be installed and logged in by you)"
 echo "Automatic mode calls one of these CLIs headless with YOUR OWN login. This script installs none of them."
-for pair in "claude-code|claude|https://docs.claude.com/en/docs/claude-code/setup" "codex|codex|https://github.com/openai/codex" "gemini|gemini|https://github.com/google-gemini/gemini-cli"; do
+for pair in "claude-code|claude|https://docs.claude.com/en/docs/claude-code/setup" "codex|codex|https://github.com/openai/codex" "antigravity|agy|https://antigravity.google/docs/getting-started"; do
   IFS='|' read -r name bin link <<<"$pair"
+  [ "$bin" = agy ] && ! have agy && [ -x "$HOME/.local/bin/agy" ] && bin="$HOME/.local/bin/agy"
   if have "$bin"; then echo "  [found]   $name ($(command -v "$bin"))  - check the login with: deploy/check-agent.sh $name"; else echo "  [missing] $name - official install instructions: $link"; fi
 done
-echo "Choose with MESIMOT_AGENT=claude-code|codex|gemini in ~/.config/mesimot/env, or later in Settings (המוח של אלכס)."
+have gemini && echo "  [found]   the old Gemini CLI ($(command -v gemini)): replaced by Antigravity CLI, it works only with a paid Gemini key or a Code Assist Standard/Enterprise license"
+echo "Choose with MESIMOT_AGENT=claude-code|codex|antigravity in ~/.config/mesimot/env, or later in Settings (המוח של אלכס). The old value gemini still works."
 
 say "6. Services"
 if [ "$NO_SYSTEMD" = 1 ] || ! have systemctl; then echo "skipped (start by hand: node bin/mesimot-server and node bin/mesimot-runner)"; exit 0; fi

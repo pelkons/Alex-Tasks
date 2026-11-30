@@ -29,7 +29,7 @@ Start with the [README](../README.md) in the root. A coding agent should start w
 | [CONNECTOR-APP.md](CONNECTOR-APP.md) | Technical spec of Alex Link and its pairing and roles. |
 | [OUTLOOK-INGEST.md](OUTLOOK-INGEST.md) | The ingest API for mail and calendar, the archive mode and the mail presence check. |
 | [OUTBOX-CONNECTOR.md](OUTBOX-CONNECTOR.md) | The contract for sending approved mail: signature, hash, claim, result. |
-| [COMPARING_AGENTS.md](COMPARING_AGENTS.md) | How to compare Claude Code, Codex and Gemini with the scenario suite. |
+| [COMPARING_AGENTS.md](COMPARING_AGENTS.md) | How to compare Claude Code, Codex and Antigravity CLI with the scenario suite. |
 
 ## Plans, history and measurements
 

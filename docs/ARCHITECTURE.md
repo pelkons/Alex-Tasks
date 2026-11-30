@@ -1,6 +1,6 @@
 # Architecture
 
-Alex Tasks (the code, the CLI and the services keep the older name `mesimot`) is a task board whose work is done by a **terminal coding agent** (Claude Code, Codex CLI or Gemini CLI) that the user has installed and
+Alex Tasks (the code, the CLI and the services keep the older name `mesimot`) is a task board whose work is done by a **terminal coding agent** (Claude Code, Codex CLI or Antigravity CLI, the successor of Gemini CLI) that the user has installed and
 logged in to with their own account. The code contains no model and no vendor credentials. Its job is everything around the agent: intake, context,
 a small CLI the agent works through, validation, scheduling, storage and the web app.
 
@@ -16,7 +16,7 @@ a small CLI the agent works through, validation, scheduling, storage and the web
                      runner (lib/runner.js) ──┘                  │
               context ─> agent adapter ─> `mesimot apply` ─> validation gate (re-prompt <= 2) ─> attention + badge
                                  │
-        lib/agents/: claude-code | codex | gemini   (the user's own CLI, headless, own login)
+        lib/agents/: claude-code | codex | antigravity (old: gemini)   (the user's own CLI, headless, own login)
 ```
 
 ## Principles

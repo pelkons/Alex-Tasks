@@ -48,7 +48,7 @@ Optional extras:
 
 * A Windows PC with **classic Outlook** and Tailscale, if you want live mail (Alex Link).
 * A Telegram account, if you want the bot.
-* An account with one coding agent: Claude Code, Codex CLI or Gemini CLI. You pay for it under that vendor's plan and terms.
+* An account with one coding agent: Claude Code, Codex CLI or Antigravity CLI (Google's successor of Gemini CLI). You pay for it under that vendor's plan and terms.
 
 ## 2. Install the system
 
@@ -125,12 +125,12 @@ The system calls the official CLI of **one** of these. Install it as your server
 |---|---|---|---|
 | Claude Code | `npm i -g @anthropic-ai/claude-code` | run `claude` once | <https://docs.claude.com/en/docs/claude-code/setup> |
 | Codex CLI | `npm i -g @openai/codex` | `codex login` | <https://github.com/openai/codex> |
-| Gemini CLI | `npm i -g @google/gemini-cli` | run `gemini` once | <https://github.com/google-gemini/gemini-cli> |
+| Antigravity CLI (replaced Gemini CLI) | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` | run `agy` once and sign in with Google | <https://antigravity.google/docs/getting-started> |
 
 These are the same commands the setup wizard shows. Then check:
 
 ```bash
-deploy/check-agent.sh claude-code     # or codex, gemini
+deploy/check-agent.sh claude-code     # or codex, antigravity
 ```
 
 It makes one tiny call with your own login and prints `installed and logged in`, or the reason it failed.
@@ -150,10 +150,12 @@ When the file exists, every assistant run passes the token to Claude Code (`CLAU
 ```
 MESIMOT_CLAUDE_BIN=/full/path/to/claude
 MESIMOT_CODEX_BIN=/full/path/to/codex
-MESIMOT_GEMINI_BIN=/full/path/to/gemini
+MESIMOT_AGY_BIN=/full/path/to/agy       # default: agy on the PATH, else ~/.local/bin/agy
 ```
 
-**Choosing the agent.** The default is Claude Code. Choose another in the wizard (step 2), in Settings, "מודלים ועלויות", or with `MESIMOT_AGENT=codex` in the env file. Differences between the three are in [HOW-IT-WORKS.md](HOW-IT-WORKS.md#the-assistant-and-its-tools).
+**Gemini CLI.** Google replaced Gemini CLI with Antigravity CLI. Since 2026-06-18 Gemini CLI no longer serves personal Google accounts (it still works with a paid Gemini key or a Code Assist Standard/Enterprise license). An installation set to `gemini` keeps working: it uses Antigravity CLI when `agy` is installed, and the old `gemini` program (`MESIMOT_GEMINI_BIN`) only when it is not. Antigravity CLI updates itself.
+
+**Choosing the agent.** The default is Claude Code. Choose another in the wizard (step 2), in Settings, "מודלים ועלויות", or with `MESIMOT_AGENT=codex` in the env file. Differences between them are in [HOW-IT-WORKS.md](HOW-IT-WORKS.md#the-assistant-and-its-tools).
 
 ## 4. Choose how to reach the site
 
@@ -305,7 +307,7 @@ First look at three places:
 |---|---|---|---|
 | 1 | The site does not open | `systemctl --user status mesimot`; `curl -s http://127.0.0.1:8110/healthz` | Read the journal for the error. `systemctl --user restart mesimot`. If it never ran: `loginctl enable-linger $USER`, log in again, run `deploy/install.sh`. |
 | 2 | Services stop when you log out | `loginctl show-user $USER -p Linger` shows `no` | `loginctl enable-linger $USER` |
-| 3 | The agent is "not installed" or "not logged in" | Wizard step 2, or `deploy/check-agent.sh <agent>` | Install and log in as in section 3. If the services cannot find it, set `MESIMOT_CLAUDE_BIN` (or the Codex or Gemini variable) in the env file and restart the runner: `systemctl --user restart mesimot-runner`. |
+| 3 | The agent is "not installed" or "not logged in" | Wizard step 2, or `deploy/check-agent.sh <agent>` | Install and log in as in section 3. If the services cannot find it, set `MESIMOT_CLAUDE_BIN` (or `MESIMOT_CODEX_BIN`, `MESIMOT_AGY_BIN`) in the env file and restart the runner: `systemctl --user restart mesimot-runner`. |
 | 4 | Alex does not answer | Settings, "מצב המערכת", and the activity screen; `journalctl --user -u mesimot-runner -n 100 --no-pager`; `mesimot usage` | The runner must be active. A usage limit of your agent plan pauses the assistant: it resumes by itself. A run log: `mesimot vault cat data/runs/<id>.prompt.txt`. |
 | 5 | Mail from Outlook does not arrive | The Alex Link tray icon; Settings, "מחשב Outlook"; `journalctl --user -u mesimot -n 50 --no-pager \| grep -i ingest` | "ingest listener not started: MESIMOT_INGEST_TOKEN is not set": run `deploy/install.sh` again, it adds the token (section 6, step 2). "no Tailscale address": Tailscale is not up on the server. Both computers must be in the same tailnet. |
 | 6 | The connection code fails | The app says the code is wrong or expired | Codes live 15 minutes and work once. Make a new one. The PC must reach the server's Tailscale address on port 8130. |

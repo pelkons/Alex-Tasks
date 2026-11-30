@@ -42,8 +42,8 @@ Each run logs `skills injected [...] opened [...]`, and `run_usage.skills` recor
   commands (closure, triage, audit, style, signature) get no Skill tool: their prompts carry everything.
 * **Codex** reads `agent/.agents/skills` by itself and lists the skills with their paths. It opens a skill through its shell; with the switch
   `only` (no shell) it relies on the injected skills.
-* **Gemini / Antigravity** reads `.agents/skills` as well; the adapter must allow its skill activation tool in its tool policy and keep the
-  workspace trusted.
+* **Antigravity** (`lib/agents/antigravity.js`) reads `.agents/skills` as well and already denies writing there. If its skill activation
+  is a tool of its own, the adapter's allow list must name it; the workspace stays trusted.
 
 ## Rendering and the switch
 

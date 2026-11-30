@@ -9,8 +9,9 @@
 <meta name="apple-mobile-web-app-title" content="Alex Tasks">
 <title>Alex Tasks</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2">
-<link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=2">
+<link rel="icon" href="/favicon.ico?v=3" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=3">
+<link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=3">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=5">
 <link rel="stylesheet" href="/assets/app.css">
 <script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
@@ -24,7 +25,7 @@
 
 <header class="topbar">
   <div class="topbar-in">
-    <a class="brand" href="/" @click.prevent="go('/')" aria-label="מסך ראשי" title="מסך ראשי" data-test="brand-home"><img class="logo" src="/assets/logo-64.png?v=2" width="34" height="34" alt="" aria-hidden="true"><span dir="ltr">Alex Tasks</span></a>
+    <a class="brand" href="/" @click.prevent="go('/')" aria-label="מסך ראשי" title="מסך ראשי" data-test="brand-home"><img class="logo" src="/assets/logo-64.png?v=3" width="34" height="34" alt="" aria-hidden="true"><span dir="ltr">Alex Tasks</span></a>
     <nav class="tabs" aria-label="ניווט ראשי">
       <button class="tab" :class="{on: route.name==='home'||route.name==='task'}" @click="go('/')">ראשי</button>
       <button class="tab" :class="{on: route.name==='mail'||route.name==='email'}" @click="go('/mail')" data-test="tab-mail">דואר</button>
@@ -1465,7 +1466,7 @@
             <div class="set-row"><span class="set-l"><b>שימוש ועלויות</b><small>פירוט לפי יום, סוג עבודה ומודל</small></span><button class="btn small" @click="go('/activity')">פתיחה</button></div>
             <details class="set-row set-col set-more"><summary>פרטים</summary>
               <p>הערכים שווה ערך API. כשהתקרה מושגת נדחית רק עבודה לא דחופה (סיכום זיכרון שבועי, השלמות, חילוץ עובדות מלידיעה בלבד), עד 24 שעות. משימות, דואר שוטף, שרשורי ייבוא, צ׳אט ותזכורות לעולם לא נדחים. בנוסף תקבלו התראה אם ההוצאה היומית גבוהה פי 2 מהממוצע.</p>
-              <p>אלכס עובד דרך תוכנת סוכן שכבר מותקנת אצלך ומחוברת לחשבון שלך (Claude Code, Codex או Gemini CLI). המערכת רק מפעילה את התוכנה הרשמית, בלי לגעת בפרטי ההתחברות. ערכי המודל והמאמץ מועברים לסוכן כמו שהם.</p></details>
+              <p>אלכס עובד דרך תוכנת סוכן שכבר מותקנת אצלך ומחוברת לחשבון שלך (Claude Code, Codex או Antigravity CLI, לשעבר Gemini CLI). המערכת רק מפעילה את התוכנה הרשמית, בלי לגעת בפרטי ההתחברות. ערכי המודל והמאמץ מועברים לסוכן כמו שהם.</p></details>
           </div>
           <h3 class="set-h" data-test="cg-h">לפני עבודה גדולה</h3>
           <div class="set-group cg-set" data-test="cg-settings" x-show="cg">

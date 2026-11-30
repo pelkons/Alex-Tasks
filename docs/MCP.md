@@ -43,7 +43,7 @@ The runner chooses the profile from the job name (`JOB_PROFILE` in `lib/mcp/mode
 ## The instruction files
 
 `agent/AGENTS.template.md` has marked blocks: `<!--CLI-->` (shell wording), `<!--MCP-->` (tool wording), `<!--SHELL-->` (inside MCP: the shell fallback) and `<!--ONLY-->`. The rules are written once, outside the blocks. The runner renders the file that the
-current adapter reads (`CLAUDE.md`, `AGENTS.md` for Codex, `GEMINI.md`) with the wording of the switch and records the state in `agent/tmp/.instructions`; the other files stay CLI. In `only` every `` `mesimot <command> ...` `` is written as the tool name.
+current adapter reads (`CLAUDE.md`, `AGENTS.md` for Codex and Antigravity CLI, `GEMINI.md`; with Antigravity CLI there is no `GEMINI.md`, because it reads both files) with the wording of the switch and records the state in `agent/tmp/.instructions`; the other files stay CLI. In `only` every `` `mesimot <command> ...` `` is written as the tool name.
 The prompts that explain how to call `apply` and `run-summary` use `howTo()` from `lib/mcp/mode.js`. A table "if it says `mesimot X Y`, call the tool" keeps the many CLI mentions in gate questions and system messages valid.
 
 ## How each adapter attaches the server (phase 0, proven on the maintainers' server)
@@ -70,7 +70,9 @@ a temporary `CODEX_HOME`); Codex started the server from `-c` overrides, listed 
 
 `only`: `-c features.shell_tool=false -c features.unified_exec=false` removes `exec_command` and `write_stdin` from the model's tools (89 tools become 87: the MCP tools, `update_plan`, `view_image`, the MCP resource readers and the sub-agent tools stay). Codex still edits files with its own patch tool in the `workspace-write` sandbox, as before.
 
-**Gemini CLI 0.71.1: the server loads (`gemini mcp list`: "mesimot ... Connected"); a model call is UNVERIFIED** (no Google login on the maintainers' server; check it once with `deploy/check-agent.sh gemini` after signing in). The adapter writes `mcpServers.mesimot` (with `trust: true`) and the tool allowlist into the per-run system settings file. **Finding:** Gemini 0.71 skips a system settings file whose directory is not owned by root ("Security Warning: Skipping system settings file ... is insecure"), so the restrictions of the existing adapter were not applied on this version; the adapter now also writes the same settings to `agent/.gemini/settings.json` (project settings, git-ignored) and sets `GEMINI_CLI_TRUST_WORKSPACE=true` (without it the project's MCP servers are disabled). In `only` the allowlist has no `run_shell_command`.
+**Antigravity CLI 1.5.20 (replaced Gemini CLI): the configuration is accepted by the real CLI; a model call is UNVERIFIED** (no Google login on the maintainers' server: the run stops at the sign-in and the adapter reports "not signed in"). The CLI has no per-run MCP option, so the adapter writes `agent/.agents/mcp_config.json` (git-ignored) for the run and empties it afterwards. The tools are registered eagerly (`tools.<name>.eager`), so the model sees them as `mcp_mesimot_<tool>`; lazy ones would go through `call_mcp_tool`. Both are reported as `mcp__mesimot__<tool>`. The settings overlay allows `mcp(mesimot/*)`; in `only` it denies `command(*)`. No secret is in the file: the server reads the token itself.
+
+**The old Gemini CLI 0.71.1: the server loads (`gemini mcp list`: "mesimot ... Connected"); a model call is UNVERIFIED** (no Google login on the maintainers' server; check it once with `deploy/check-agent.sh gemini` after signing in). The adapter writes `mcpServers.mesimot` (with `trust: true`) and the tool allowlist into the per-run system settings file. **Finding:** Gemini 0.71 skips a system settings file whose directory is not owned by root ("Security Warning: Skipping system settings file ... is insecure"), so the restrictions of the existing adapter were not applied on this version; the adapter now also writes the same settings to `agent/.gemini/settings.json` (project settings, git-ignored) and sets `GEMINI_CLI_TRUST_WORKSPACE=true` (without it the project's MCP servers are disabled). In `only` the allowlist has no `run_shell_command`.
 The names of MCP tools in Gemini's `stats.tools` are normalised to `mcp__mesimot__<tool>` when they contain the server name (the exact prefix of this version is unverified).
 
 ## The tools
@@ -174,6 +176,6 @@ Deviations from the CLI worth knowing: `health` returns the stored result of the
 
 ## Known gaps
 
-* A model call through Gemini is unverified (see above); Codex was verified with a stand-in model only.
+* A model call through Antigravity CLI or Gemini CLI is unverified (see above); Codex was verified with a stand-in model only.
 * Codex cannot be limited to particular directories or commands (as before); `only` removes its shell tools.
 * In `only`, a few `mesimot` words remain in the tool-vocabulary instructions where a command was written across lines.

@@ -7,7 +7,7 @@ they slip, how many gate rounds they need, how long they take.
 ```bash
 npm run scenarios -- --agent=claude-code
 npm run scenarios -- --agent=codex  --model=<model name your CLI accepts>
-npm run scenarios -- --agent=gemini
+npm run scenarios -- --agent=antigravity
 SCENARIOS=18,19,20 npm run scenarios -- --agent=codex     # a subset
 ```
 

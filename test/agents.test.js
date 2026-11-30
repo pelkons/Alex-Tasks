@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createAgent, configured, describe, NAMES } = require('../lib/agents');
+const { createAgent, configured, describe, resolveName, NAMES, KNOWN } = require('../lib/agents');
 const { open } = require('../lib/db');
 
 const fx = (n) => path.join(__dirname, 'fixtures', n);
@@ -34,7 +34,7 @@ test('codex: workspace-write sandbox in the working directory, no approvals, the
   assert.ok(args.trim().endsWith('שלום'));
 });
 
-test('gemini: a per-run settings file limits the core tools to the mesimot command and file tools; the JSON answer is parsed', async () => {
+test('gemini (the old Gemini CLI): a per-run settings file limits the core tools to the mesimot command and file tools; the JSON answer is parsed', async () => {
   const argsFile = tmp('args'), settings = tmp('settings.json');
   const a = createAgent('gemini', { bin: fx('fake-gemini.sh') });
   const r = await a.run({ ...base, model: 'gemini-2.5-pro', env: { FAKE_ARGS_FILE: argsFile, FAKE_SETTINGS_COPY: settings } });
@@ -46,7 +46,7 @@ test('gemini: a per-run settings file limits the core tools to the mesimot comma
 });
 
 test('a missing binary or a failing CLI becomes an error result, never an exception', async () => {
-  for (const n of ['claude-code', 'codex', 'gemini']) {
+  for (const n of ['claude-code', 'codex', 'antigravity', 'gemini']) {
     const r = await createAgent(n, { bin: '/nonexistent/binary' }).run({ ...base, timeoutMs: 5000 });
     assert.ok(r.error && r.text === null, n);
   }
@@ -54,15 +54,98 @@ test('a missing binary or a failing CLI becomes an error result, never an except
 
 test('the provider is chosen by the database setting first, then the environment; the list shows what is installed', () => {
   const db = open(':memory:');
-  assert.deepEqual(configured(db, {}), { name: 'claude-code', model: '' });
-  assert.deepEqual(configured(db, { MESIMOT_AGENT: 'codex', MESIMOT_AGENT_MODEL: 'gpt-5' }), { name: 'codex', model: 'gpt-5' });
-  assert.equal(configured(db, { MESIMOT_AGENT: 'nonsense' }).name, 'claude-code');
-  db.prepare("INSERT INTO settings (key,value) VALUES ('agent_provider','gemini'), ('agent_model','gemini-2.5-flash')").run();
-  assert.deepEqual(configured(db, { MESIMOT_AGENT: 'codex' }), { name: 'gemini', model: 'gemini-2.5-flash' });
-  const d = describe(db, {});
+  const has = (n) => n === 'antigravity'; // as on a server with agy installed (the real PATH must not decide the test)
+  assert.deepEqual(configured(db, {}, { has }), { name: 'claude-code', model: '' });
+  assert.deepEqual(configured(db, { MESIMOT_AGENT: 'codex', MESIMOT_AGENT_MODEL: 'gpt-5' }, { has }), { name: 'codex', model: 'gpt-5' });
+  assert.equal(configured(db, { MESIMOT_AGENT: 'nonsense' }, { has }).name, 'claude-code');
+  db.prepare("INSERT INTO settings (key,value) VALUES ('agent_provider','antigravity'), ('agent_model','gemini-4-neon-medium')").run();
+  assert.deepEqual(configured(db, { MESIMOT_AGENT: 'codex' }, { has }), { name: 'antigravity', model: 'gemini-4-neon-medium' });
+  const d = describe(db, {}, { has });
   assert.deepEqual(d.options.map((o) => o.name), NAMES);
-  assert.deepEqual(NAMES, ['claude-code', 'codex', 'gemini']);
+  assert.deepEqual(NAMES, ['claude-code', 'codex', 'antigravity']);
+  assert.deepEqual(KNOWN, ['claude-code', 'codex', 'antigravity', 'gemini']);
+  db.prepare("UPDATE settings SET value='bogus' WHERE key='agent_provider'").run();
+  assert.equal(configured(db, { MESIMOT_AGENT: 'codex' }, { has }).name, 'codex', 'an unknown stored value falls back to the environment');
   assert.throws(() => createAgent('api'), /unknown agent/);
+});
+
+test('the old name `gemini` (a stored setting or MESIMOT_AGENT) keeps working: Antigravity CLI, or the old Gemini CLI when only that is installed', () => {
+  const only = (...names) => (n) => names.includes(n);
+  assert.equal(resolveName('gemini', only('antigravity', 'gemini')), 'antigravity');
+  assert.equal(resolveName('gemini', only('antigravity')), 'antigravity');
+  assert.equal(resolveName('gemini', only('gemini')), 'gemini');
+  assert.equal(resolveName('gemini', only()), 'antigravity', 'nothing installed: the setup help points to the new CLI');
+  assert.equal(resolveName('codex', only()), 'codex');
+  const db = open(':memory:');
+  db.prepare("INSERT INTO settings (key,value) VALUES ('agent_provider','gemini'), ('agent_model','gemini-2.5-flash')").run();
+  assert.deepEqual(configured(db, {}, { has: only('antigravity', 'gemini') }), { name: 'antigravity', model: '', requested: 'gemini' }, 'an old Gemini CLI model is dropped');
+  assert.deepEqual(configured(db, {}, { has: only('gemini') }), { name: 'gemini', model: 'gemini-2.5-flash' });
+  db.prepare("UPDATE settings SET value='gemini-4-hydrogen-high' WHERE key='agent_model'").run();
+  assert.equal(configured(db, {}, { has: only('antigravity') }).model, 'gemini-4-hydrogen-high', 'an Antigravity model is kept');
+  assert.deepEqual(configured(open(':memory:'), { MESIMOT_AGENT: 'gemini' }, { has: only('antigravity') }), { name: 'antigravity', model: '', requested: 'gemini' });
+  // the old CLI is offered in the list only while it is the one in use
+  assert.deepEqual(describe(db, {}, { has: only('gemini') }).options.map((o) => o.name), [...NAMES, 'gemini']);
+  assert.equal(createAgent('gemini').name, 'gemini', 'createAgent itself does not resolve');
+});
+
+test('antigravity: a per-run settings overlay allows only the mesimot command, the given folders and the mesimot MCP server; the stream is parsed', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-agy-'));
+  const argsFile = tmp('args'), settings = tmp('settings.json'), mcpCopy = tmp('mcp.json');
+  const a = createAgent('antigravity', { bin: fx('fake-agy.sh') });
+  assert.equal(a.instructionsFile, 'AGENTS.md');
+  const mcp = { command: process.execPath, args: ['/x/bin/mesimot-mcp'], env: { MESIMOT_MCP_PROFILE: 'full', MESIMOT_DB: '/x/db' } };
+  const r = await a.run({ ...base, workdir: work, model: 'gemini-4-hydrogen-medium', effort: 'low', mcp, env: { FAKE_ARGS_FILE: argsFile, FAKE_SETTINGS_COPY: settings, FAKE_MCP_COPY: mcpCopy } });
+  assert.equal(r.error, null); assert.equal(r.text, 'סיימתי');
+  assert.deepEqual(r.toolCalls, [{ name: 'shell', input: { command: 'mesimot task list' } }, { name: 'mcp__mesimot__task_list', input: { open: true } }]);
+  assert.equal(r.usage.input_tokens, 10418); assert.equal(r.usage.output_tokens, 589); assert.equal(r.usage.thinking_tokens, 551); assert.equal(r.usage.model, 'gemini-4-hydrogen-low');
+  assert.deepEqual(r.mcpServers, [{ name: 'mesimot', status: 'connected' }]); assert.deepEqual(r.deniedActions, ['command(ls)']);
+  const args = fs.readFileSync(argsFile, 'utf8').split('\n');
+  assert.equal(args[0], '-p=שלום');
+  for (const want of ['--output-format', 'stream-json', '--disable-slash-commands', 'gemini-4-hydrogen-low']) assert.ok(args.includes(want), want);
+  assert.ok(!args.includes('--dangerously-skip-permissions') && !args.includes('--sandbox'));
+  assert.equal(args[args.indexOf('--print-timeout') + 1], '60s');
+  const cfg = JSON.parse(fs.readFileSync(settings, 'utf8'));
+  assert.equal(cfg.agentMode, ''); assert.equal(cfg.toolPermission, 'request-review'); assert.equal(cfg.allowNonWorkspaceAccess, false);
+  for (const want of ['command(mesimot)', 'read_file(/x/agent)', 'write_file(/x/agent/memory)', 'mcp(mesimot/*)']) assert.ok(cfg.permissions.allow.includes(want), want);
+  for (const want of [`write_file(${work}/AGENTS.md)`, `write_file(${work}/.agents)`, 'read_url(*)', `read_file(${path.join(os.homedir(), '.config', 'mesimot')})`]) assert.ok(cfg.permissions.deny.includes(want), want);
+  assert.ok(!cfg.permissions.allow.some((x) => /^command\(\*?\)$/.test(x)), 'no unrestricted shell');
+  const m = JSON.parse(fs.readFileSync(mcpCopy, 'utf8')).mcpServers.mesimot;
+  assert.equal(m.command, process.execPath); assert.equal(m.env.MESIMOT_MCP_PROFILE, 'full'); assert.ok(m.tools.task_list?.eager, 'the tools are registered up front');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(work, '.agents', 'mcp_config.json'), 'utf8')), { mcpServers: {} }, 'emptied after the run');
+});
+
+test('antigravity: no shell under MCP only, secrets refused in the MCP config, model and effort, a big prompt through stdin, the not-signed-in error', async () => {
+  const ag = require('../lib/agents/antigravity');
+  const only = ag.settingsFor({ workdir: '/w', mcp: {}, noShell: true });
+  assert.ok(only.permissions.deny.includes('command(*)')); assert.ok(!only.permissions.allow.some((x) => x.startsWith('command(')));
+  assert.throws(() => ag.mcpConfig({ command: 'x', env: { MESIMOT_TOKEN: 'abc' } }), /secret/);
+  assert.deepEqual(ag.modelArgs('gemini-4-neon-medium', 'high'), ['--model', 'gemini-4-neon-high']);
+  assert.deepEqual(ag.modelArgs('gemini-4-neon-medium', ''), ['--model', 'gemini-4-neon-medium']);
+  assert.deepEqual(ag.modelArgs('Gemini 4 Neon', 'low'), ['--model', 'Gemini 4 Neon', '--effort', 'low']);
+  assert.deepEqual(ag.modelArgs('', ''), []);
+  assert.deepEqual(ag.buildArgs({ prompt: '-x', timeoutMs: 600000 }, '/s.json'), ['-p=-x', '--output-format', 'stream-json', '--settings', '/s.json', '--disable-slash-commands', '--print-timeout', '570s']);
+  assert.deepEqual(ag.toolCall({ name: 'call_mcp_tool', parameters: { ServerName: 'mesimot', ToolName: 'task_add', Arguments: { title: 't' } } }), { name: 'mcp__mesimot__task_add', input: { title: 't' } });
+  const a = ag.create({ bin: fx('fake-agy.sh') });
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-agy-'));
+  const argsFile = tmp('args'), stdinCopy = tmp('stdin');
+  const big = 'א'.repeat(60000); // 120 KB: over the argv limit of one argument
+  const r = await a.run({ ...base, workdir: work, prompt: big, env: { FAKE_ARGS_FILE: argsFile, FAKE_STDIN_COPY: stdinCopy } });
+  assert.equal(r.error, null);
+  const args = fs.readFileSync(argsFile, 'utf8').split('\n');
+  assert.ok(args.includes('--input-format') && !args.some((x) => x.startsWith('-p=')));
+  assert.equal(JSON.parse(fs.readFileSync(stdinCopy, 'utf8')).message.content, big);
+  const auth = await a.run({ ...base, workdir: work, env: { FAKE_ARGS_FILE: argsFile, FAKE_AGY_MODE: 'auth' } });
+  assert.equal(auth.text, null); assert.equal(auth.error, ag.LOGIN_HELP); assert.equal(auth.exitCode, 1);
+});
+
+test('antigravity: the instruction files are AGENTS.md only (GEMINI.md would load the same rules twice); the skills stay in .agents/skills', () => {
+  const agentdoc = require('../lib/agentdoc');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-agy-doc-'));
+  const cfg = require('./fixtures/config.json');
+  agentdoc.install(dir, { adapter: 'antigravity', mode: 'mcp', cfg });
+  assert.ok(fs.existsSync(path.join(dir, 'AGENTS.md')) && !fs.existsSync(path.join(dir, 'GEMINI.md')));
+  agentdoc.sync(dir, 'gemini', 'cli', { cfg });
+  assert.ok(fs.existsSync(path.join(dir, 'GEMINI.md')), 'the old Gemini CLI gets it back');
 });
 
 test('license hygiene: the adapters only invoke the official CLI; no credentials, tokens, API keys or vendor endpoints in our code', () => {

@@ -36,7 +36,7 @@ agent/AGENTS.md
 agent/CLAUDE.md
 agent/GEMINI.md
 agent/.gemini/
-# the generated Agent Skills (docs/SKILLS.md)
+# the generated Agent Skills (docs/SKILLS.md) and the per-run MCP server of the Antigravity CLI adapter (lib/agents/antigravity.js)
 agent/.agents/
 agent/.claude/
 
