@@ -28,7 +28,7 @@ self.addEventListener('push', (e) => {
   const url = typeof d.u === 'string' && d.u.startsWith('/') && !d.u.startsWith('//') ? d.u : '/';
   e.waitUntil(self.registration.showNotification(d.t || 'Alex Tasks', {
     body: d.b || '', dir: 'rtl', lang: 'he', tag: d.g || 'alex', renotify: d.c === 'waiting' || d.c === 'system',
-    icon: '/assets/icon-192.png', badge: '/assets/badge-96.png', data: { url }, timestamp: Date.now(),
+    icon: '/assets/notify-192.png', badge: '/assets/badge-96.png', data: { url }, timestamp: Date.now(),
   }));
 });
 // a tap opens the right page: an open window of the app is focused and moved there, otherwise a new one opens.
