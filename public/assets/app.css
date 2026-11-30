@@ -244,6 +244,7 @@ main.page { max-width: 1400px; margin: 0 auto; padding: 14px 12px calc(var(--nav
 .sort-menu button.on { color: var(--primary); font-weight: 600; }
 .sort-menu .ck { width: 14px; display: inline-block; }
 @container list (max-width: 560px) { .sort-btn .sort-txt { display: none; } .sort-btn { padding: 0 11px; } }
+@media (max-width: 560px) { .sort-btn .sort-txt { display: none; } .sort-btn { padding: 0 11px; } }
 .filter-panel { margin-bottom: 10px; display: grid; gap: 8px 10px; grid-template-columns: 1fr 1fr; padding: 10px 12px; }
 .filter-panel select { min-height: 44px; font-size: .92rem; }
 .filter-panel .fp-actions { grid-column: 1 / -1; }
