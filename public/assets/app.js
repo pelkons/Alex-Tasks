@@ -1775,12 +1775,12 @@ function app() {
     mbOpts(cur) { return this.withCur([[25, '25 מ״ב'], [50, '50 מ״ב'], [100, '100 מ״ב'], [250, '250 מ״ב'], [500, '500 מ״ב'], [1024, '1 ג״ב'], [2048, '2 ג״ב'], [4096, '4 ג״ב']], cur); },
     modelOpts(cur) {
       const ag = this.st && this.st.agent && this.st.agent.name;
-      const base = [['', 'ברירת מחדל']].concat(ag === 'claude-code' ? [['sonnet', 'Sonnet'], ['opus', 'Opus'], ['haiku', 'Haiku']] : []);
+      const base = [['', 'ברירת מחדל']].concat(ag === 'claude-code' ? [['sonnet', 'Sonnet'], ['opus', 'Opus'], ['haiku', 'Haiku']] : ag === 'antigravity' ? [['gemini-4-neon-medium', 'Gemini 4 Neon'], ['gemini-4-carbon-medium', 'Gemini 4 Carbon'], ['gemini-4-hydrogen-medium', 'Gemini 4 Hydrogen'], ['gemini-4-hydrogen-low', 'Gemini 4 Hydrogen (מהיר)']] : []);
       return [...this.withCur(base, cur), ['__other', 'אחר…']];
     },
     effortOpts(cur) {
       const ag = this.st && this.st.agent && this.st.agent.name;
-      const lv = ag === 'codex' ? ['minimal', 'low', 'medium', 'high'] : ag === 'claude-code' ? ['low', 'medium', 'high', 'xhigh', 'max'] : [];
+      const lv = ag === 'codex' ? ['minimal', 'low', 'medium', 'high'] : ag === 'claude-code' ? ['low', 'medium', 'high', 'xhigh', 'max'] : ag === 'antigravity' ? ['low', 'medium', 'high', 'xhigh'] : [];
       const he = { minimal: 'מינימלי', low: 'נמוך', medium: 'בינוני', high: 'גבוה', xhigh: 'גבוה מאוד', max: 'מרבי' };
       return [...this.withCur([['', 'ברירת מחדל'], ...lv.map((x) => [x, he[x]])], cur), ['__other', 'אחר…']];
     },

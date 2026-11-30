@@ -60,7 +60,7 @@
                         <small x-text="(o.ready ? 'מותקן בשרת' : 'לא מותקן בשרת') + (o.name === wz.st.agent.name ? ' · נבחר' : '')"></small></span>
                       <span class="btnrow">
                         <button class="btn small" x-show="o.name !== wz.st.agent.name" @click="wzPickAgent(o.name)" :disabled="!!wz.busy">בחירה</button>
-                        <button class="btn small primary" x-show="o.name === wz.st.agent.name && o.ready" @click="wzCheckAgent(o.name)" :disabled="!!wz.busy" data-test="wz-agent-check" x-text="wz.busy === 'agent-check' ? 'בודק… (עד דקה)' : (wz.st.agent.check && wz.st.agent.check.agent === o.name ? 'בדוק שוב' : 'בדוק')"></button></span></div>
+                        <button class="btn small primary" x-show="o.name === wz.st.agent.name && o.ready" @click="wzCheckAgent(o.name)" :disabled="!!wz.busy" data-test="wz-agent-check" x-text="wz.busy === 'agent-check' ? (o.name === 'antigravity' ? 'בודק… (עד דקה וחצי)' : 'בודק… (עד דקה)') : (wz.st.agent.check && wz.st.agent.check.agent === o.name ? 'בדוק שוב' : 'בדוק')"></button></span></div>
                     <template x-if="o.name === wz.st.agent.name && !o.ready || (o.name === wz.st.agent.name && wz.st.agent.check && wz.st.agent.check.agent === o.name && !wz.st.agent.check.ok)">
                       <div class="wz-cmds">
                         <small>פותחים מסוף בשרת ומריצים:</small>

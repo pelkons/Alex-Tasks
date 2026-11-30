@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const T = '/tmp/mesimot-test';
-// npm run scenarios -- --agent=claude-code|codex|gemini [--model=...]: the suite is the benchmark for comparing agents
+// npm run scenarios -- --agent=claude-code|codex|antigravity [--model=...]: the suite is the benchmark for comparing agents
 for (const a of process.argv.slice(2)) { const m = /^--(agent|model)=(.+)$/.exec(a); if (m) process.env[m[1] === 'agent' ? 'MESIMOT_AGENT' : 'MESIMOT_AGENT_MODEL'] = m[2]; }
 process.env.MESIMOT_DB = `${T}/test.db`; process.env.MESIMOT_FILES = `${T}/files`; process.env.MESIMOT_LOCK = `${T}/runner.lock`;
 process.env.MESIMOT_INGEST_TOKEN = 'test-ingest-token-1234'; process.env.MESIMOT_INGEST_PORT = '8131'; process.env.MESIMOT_INGEST_HOST = process.env.MESIMOT_INGEST_HOST || require('child_process').execSync("ip -4 -o addr show tailscale0 | awk '{print $4}' | cut -d/ -f1", { encoding: 'utf8' }).trim();

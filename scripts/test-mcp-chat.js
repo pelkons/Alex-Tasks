@@ -1,7 +1,7 @@
 'use strict';
 // The chat checklist for the built-in tools, with the REAL assistant on the TEST instance (port 8111, own database): ten requests through the normal paths, and for each one
 // the tools it used (from the run's tools log), any shell call, any refused call, and what changed in the data.
-//   MESIMOT_MCP=all|only|chat node scripts/test-mcp-chat.js [--agent=claude-code|codex|gemini]
+//   MESIMOT_MCP=all|only|chat node scripts/test-mcp-chat.js [--agent=claude-code|codex|antigravity]
 // Never touches the live instance. Fictional data only.
 const { execFileSync } = require('child_process');
 const fs = require('fs');

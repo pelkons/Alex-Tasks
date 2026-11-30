@@ -36,6 +36,8 @@ agent/AGENTS.md
 agent/CLAUDE.md
 agent/GEMINI.md
 agent/.gemini/
+# the per-run MCP server of the Antigravity CLI adapter (lib/agents/antigravity.js)
+agent/.agents/mcp_config.json
 
 # Alex Link build output
 connector/windows/build/
