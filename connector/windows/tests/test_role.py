@@ -190,7 +190,7 @@ class Heartbeat(Base):
         e = self.paired_engine()
         e._heartbeat()
         body = [b for m, p, b in self.srv.calls if p == "/ingest/heartbeat"][-1]
-        self.assertEqual(body["app_version"], "1.1.0")
+        self.assertEqual(body["app_version"], "1.2.0")
         self.assertIn("outlook_ok", body)
 
 
@@ -242,6 +242,9 @@ class Standby(Base):
         orig_run, orig_ob = worker.oc.run, worker.ob.run
         worker.oc.run = lambda *a, **k: calls.append("mail")
         worker.ob.run = lambda *a, **k: calls.append("outbox")
+        from alexconn import presence
+        orig_pr = presence.run
+        presence.run = lambda *a, **k: calls.append("presence")
         orig_sleep = worker.time.sleep
         worker.time.sleep = lambda s: None
         orig_check = e._check_outlook
@@ -263,9 +266,10 @@ class Standby(Base):
                 e.stop.clear()
                 e._wait = lambda ev, s: (e.stop.set(), False)[1]
                 loop()
-            self.assertEqual(calls, ["mail", "outbox"])
+            self.assertEqual(calls, ["mail", "presence", "outbox"])
         finally:
             worker.oc.run, worker.ob.run, worker.time.sleep = orig_run, orig_ob, orig_sleep
+            presence.run = orig_pr
             e._check_outlook = orig_check
 
 
