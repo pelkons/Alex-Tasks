@@ -1578,10 +1578,6 @@ label.set-row { cursor: pointer; }
 .frule .fa { color: var(--primary); }
 .fform-g { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
 .fe-chk { display: flex; gap: 8px; align-items: center; font-size: .85rem; color: var(--muted); }
-.fearlier { background: var(--surface-2); }
-.fe-tasks { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; margin: 6px 0; }
-.fe-t { display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; padding: 3px 0; overflow-wrap: anywhere; }
-.fe-t input { margin-top: 3px; flex: none; }
 .fform-g select { width: 100%; }
 .hc-row, .hrow { flex-wrap: nowrap; align-items: center; }
 .hc-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: #16a34a; flex: none; }

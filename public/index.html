@@ -1346,27 +1346,10 @@
                 <span class="set-l fr-l"><span><span class="fk" x-text="{sender:'שולח', domain:'דומיין', text:'טקסט', regex:'ביטוי'}[f.kind]"></span> <b dir="auto" x-text="f.pattern"></b></span>
                   <small><span class="fa" x-text="f.action_he"></span><span x-show="f.project" x-text="' · '+f.project"></span><span x-text="' · '+f.hits+' פגיעות'"></span></small></span>
                 <input type="checkbox" class="tgl" :checked="f.enabled" @change="toggleFilter(f)" :aria-label="f.enabled ? 'השבתת הכלל' : 'הפעלת הכלל'">
-                <button class="icon-btn" x-show="f.action!=='relevant'" @click="openEarlier(f)" :data-test="'f-earlier-btn-'+f.id" aria-label="החלה על מיילים קודמים" title="החלה על מיילים קודמים">↺</button>
+                <button class="icon-btn" x-show="f.action!=='relevant'" @click="openEarlier(f)" :data-test="'f-earlier-btn-'+f.id" aria-label="גם על מיילים קודמים" title="גם על מיילים קודמים">↺</button>
                 <button class="icon-btn" @click="deleteFilter(f)" aria-label="מחיקת כלל" title="מחיקה">✕</button>
               </div>
             </template>
-            <div class="set-row set-col fearlier" x-show="fe.id" data-test="f-earlier">
-              <small x-show="fe.busy && !fe.prev">…</small>
-              <template x-if="fe.prev && !fe.done">
-                <div class="fe-body">
-                  <b x-text="fe.prev.mails+' מיילים קודמים'+(fe.prev.tasks.length ? ' · לארכיון:' : '')"></b>
-                  <div class="fe-tasks" x-show="fe.prev.tasks.length">
-                    <template x-for="t in fe.prev.tasks" :key="t.id">
-                      <label class="fe-t"><input type="checkbox" x-model="fe.sel[t.id]"><span dir="auto"><bdi x-text="'#'+t.id"></bdi> <span x-text="t.title"></span></span></label>
-                    </template>
-                  </div>
-                  <div class="set-foot"><button type="button" class="btn small" @click="closeEarlier()">ביטול</button><button type="button" class="btn small primary" data-test="f-earlier-ok" :disabled="fe.busy || !fe.prev.mails" @click="applyEarlier()">אישור</button></div>
-                </div>
-              </template>
-              <template x-if="fe.done">
-                <div class="set-foot"><b>בוצע</b><button type="button" class="btn small" x-show="fe.done.tasks.length" :disabled="fe.busy" @click="undoEarlier()" data-test="f-earlier-undo">החזרה</button><button type="button" class="btn small" @click="closeEarlier()">✕</button></div>
-              </template>
-            </div>
             <div class="set-row" x-show="mailFilters.length===0"><span class="set-l"><small>אין כללים עדיין</small></span></div>
             <form class="set-row set-col fform" @submit.prevent="addFilter()">
               <div class="fform-g">

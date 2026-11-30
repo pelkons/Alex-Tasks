@@ -124,3 +124,20 @@ test('earlier mail: a rule applied to mail already stored stamps it and archives
   const fyi = f.add(owner, { kind: 'text', pattern: 'התראה', field: 'subject', action: 'fyi' });
   assert.equal(f.earlierPreview(fyi.id).mails, 0, 'a "relevant" rule protects its mail here too'); void rel;
 });
+
+test('earlier mail from the Settings button: the mails are stamped, the tasks become one approval card in the chat; approving archives them', () => {
+  const { db, store, f, a, owner } = setup();
+  const chat = require('../lib/chat').createChat(db, store, createKnowledge(db, store));
+  const proposals = require('../lib/proposals').createProposals({ db, store, chat });
+  const e1 = mail(db, { id: 'c1@x', from: 'alerts@system.example', subject: 'התראה' });
+  const t = store.createTask(a, { title: 'משימה מהתראה', source_email_id: e1 });
+  const rule = f.add(owner, { kind: 'sender', pattern: 'alerts@system.example', action: 'skip' });
+  const r = f.earlierToChat(owner, rule.id, proposals);
+  assert.equal(r.mails, 1); assert.equal(r.tasks, 1); assert.ok(r.batch);
+  assert.equal(db.prepare('SELECT filter_rule r FROM emails WHERE id=?').get(e1).r, rule.id);
+  assert.ok(db.prepare('SELECT 1 FROM chat_messages WHERE proposal_batch=?').get(r.batch), 'one card in the chat');
+  assert.equal(store.getTask(t.id).status_closed, 0, 'nothing archived before the owner approves');
+  assert.equal(f.earlierToChat(owner, rule.id, proposals).tasks, 0, 'pressing again does not ask about the same task twice');
+  proposals.approveBatch(r.batch);
+  const st = store.getTask(t.id); assert.equal(st.status_closed, 1); assert.equal(st.status_done, 0);
+});

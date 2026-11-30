@@ -488,7 +488,7 @@ the card, the notes, the recent changes, this task's thread, the linked emails w
 of the last 30 days' mails the rule would have caught: say it in your reply, and tell him where to manage rules (Settings, "סינון מיילים"). `mesimot filter list|delete|disable`.
 A rule acts on mail that arrives AFTER it. For the mail already stored ("גם על המיילים הקודמים", "למה עדיין יש משימות ממנו?"): `mesimot filter earlier ID` shows how many stored
 mails match and which open tasks were made only from them; tell him the count and the tasks, and only after he confirms run `mesimot filter earlier ID --apply [--keep 12,15]`
-(those tasks go to the archive as cancelled with a note; he can put them back). In Settings the same is the ↺ button of the rule.
+(those tasks go to the archive as cancelled with a note; he can put them back). The rule's ↺ button in Settings sends the same tasks to the chat as an approval card.
 Rules run in code before any model sees a mail; a "relevant" rule always wins. Never create a rule the owner did not ask for; you may SUGGEST one as an attention item.<!--/SKILL:mail-filters-->
 
 
