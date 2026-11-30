@@ -36,6 +36,9 @@ agent/AGENTS.md
 agent/CLAUDE.md
 agent/GEMINI.md
 agent/.gemini/
+# the generated Agent Skills (docs/SKILLS.md)
+agent/.agents/
+agent/.claude/
 
 # Alex Link build output
 connector/windows/build/

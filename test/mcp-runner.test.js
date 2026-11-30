@@ -194,7 +194,7 @@ test('runner, switch only: no shell for the job, the tools-only instruction file
   assert.equal(await chatRun(db, store, runner), true);
   const { text, cfg } = argv();
   assert.ok(cfg.mcpServers.mesimot);
-  assert.match(text, /--tools Read,Edit,Write /); assert.ok(!text.includes('Bash(mesimot'));
+  assert.match(text, /--tools Read,Edit,Write,Skill /); assert.ok(!text.includes('Bash(mesimot')); // Skill: the model may open a skill (docs/SKILLS.md)
   const md = fs.readFileSync(path.join(process.env.MESIMOT_AGENT_DIR, 'CLAUDE.md'), 'utf8');
   assert.ok(md.includes('you have no shell') && !md.includes('# CLI cheat sheet'));
   assert.ok((md.match(/`mesimot [a-z]/g) || []).length <= 3, 'no CLI vocabulary left in the tools-only instructions apart from the table');
@@ -205,7 +205,7 @@ test('runner, switch only: no shell for the job, the tools-only instruction file
   const dir = process.env.MESIMOT_AGENT_DIR;
   assert.match(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), /# Tools \(mesimot MCP\)/);
   assert.ok(!fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8').includes('# Tools (mesimot MCP)'));
-  assert.equal(agentdoc.state(dir), 'codex:mcp');
+  assert.equal(agentdoc.state(dir), 'codex:mcp:skills');
   assert.equal(agentdoc.sync(dir, 'codex', 'mcp'), false, 'nothing to do twice');
   agentdoc.sync(dir, 'claude-code', 'cli', { cfg: require('./fixtures/config.json') });
   assert.ok(fs.lstatSync(path.join(dir, 'CLAUDE.md')).isSymbolicLink());
@@ -222,4 +222,22 @@ test('the default: a fresh install starts on `all`, an install that already has 
   mode.setSwitch(used, 'chat');
   assert.equal(mode.ensureDefault(used), 'chat', 'an existing choice stays');
   assert.equal(mode.getSwitch(used, { MESIMOT_MCP: 'only' }).value, 'only', 'the env override still wins');
+});
+
+test('skills (docs/SKILLS.md): the runner injects the skill for what the owner asked; MESIMOT_SKILLS=off injects nothing and renders the old file', async () => {
+  const { db, store, runner } = world();
+  assert.equal(await chatRun(db, store, runner, 'תזכיר לי מחר ב-9 על המשימה'), true);
+  let { text } = argv();
+  assert.match(text, /== INSTRUCTIONS FOR THIS RUN \(skills the code matched to this run: reminders\./);
+  assert.ok(text.includes('--tools Bash,Read,Edit,Write,Skill ') || /--tools [^ ]*Skill /.test(text));
+  assert.ok(fs.existsSync(path.join(process.env.MESIMOT_AGENT_DIR, '.claude', 'skills', 'reminders', 'SKILL.md')));
+  assert.ok(!fs.readFileSync(path.join(process.env.MESIMOT_AGENT_DIR, 'CLAUDE.md'), 'utf8').includes('# Reminders\n'), 'the core does not carry the skill');
+  process.env.MESIMOT_SKILLS = 'off';
+  try {
+    assert.equal(await chatRun(db, store, runner, 'תזכיר לי שוב'), true);
+    ({ text } = argv());
+    assert.ok(!text.includes('INSTRUCTIONS FOR THIS RUN') && !/--tools [^ ]*Skill/.test(text));
+    assert.ok(fs.readFileSync(path.join(process.env.MESIMOT_AGENT_DIR, 'CLAUDE.md'), 'utf8').includes('# Reminders'));
+    assert.ok(!fs.existsSync(path.join(process.env.MESIMOT_AGENT_DIR, '.claude', 'skills')));
+  } finally { delete process.env.MESIMOT_SKILLS; }
 });

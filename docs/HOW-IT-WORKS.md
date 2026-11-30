@@ -122,7 +122,7 @@ The code-side checks (context, apply, the gate) apply to all three.
 
 Owner-only commands are not tools, and the assistant is refused them: `sql`, `web-password`, `rekey`, `backup`, `vault`, `connector publish`, `update`, `health`, `style analyse`, and similar.
 
-**Instructions.** `agent/AGENTS.template.md` holds the assistant's rules, written once, with blocks for the three vocabularies (CLI, MCP, MCP-only). `lib/agentdoc.js` renders it with your names, bosses and team from the configuration into the file your agent reads (`agent/AGENTS.md` and links). It is rendered at install, in the wizard, on update and when the runner starts. `agent/memory/` holds what the assistant knows about you and your projects; it is yours, plain files, never committed.
+**Instructions.** `agent/AGENTS.template.md` holds the assistant's rules, written once, with blocks for the three vocabularies (CLI, MCP, MCP-only). `lib/agentdoc.js` renders it with your names, bosses and team from the configuration into the file your agent reads (`agent/AGENTS.md` and links). It is rendered at install, in the wizard, on update and when the runner starts. The rarer parts (protocols, voice, mail filters, the daily import...) are skills: the code puts the right one into the prompt when it sees the situation, and the model opens the others when needed ([SKILLS.md](SKILLS.md)). `agent/memory/` holds what the assistant knows about you and your projects; it is yours, plain files, never committed.
 
 **Interactive mode.** Open your agent in the repository root. It reads `AGENTS.md` and `agent/AGENTS.md` and operates the system through the `mesimot` CLI. The same code-side checks apply.
 
