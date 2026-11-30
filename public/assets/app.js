@@ -329,7 +329,19 @@ function app() {
       return out;
     },
     async clearFilters() { Object.assign(this.filters, { project: null, assignee: null, status: null, requester: null, priority: null }); await this.loadTasks(); },
-    openList() { return this.tasks.filter((t) => !t.status_closed); },
+    openList() { return this.sortTasks(this.tasks.filter((t) => !t.status_closed)); },
+    // the owner's sort choice for the task list, remembered on this device. 'due' keeps the server's order (due date, then importance).
+    sortOpts: [{ k: 'due', label: 'לפי תאריך יעד' }, { k: 'new', label: 'חדשות למעלה (לפי מספר)' }, { k: 'recv', label: 'לפי תאריך קבלה' }, { k: 'prio', label: 'לפי חשיבות' }],
+    taskSort: (() => { try { const v = localStorage.getItem('mesimot.sort'); return ['due', 'new', 'recv', 'prio'].includes(v) ? v : 'due'; } catch (e) { return 'due'; } })(),
+    setSort(k) { this.taskSort = k; try { localStorage.setItem('mesimot.sort', k); } catch (e) { /* private window */ } },
+    sortLabel() { const o = this.sortOpts.find((x) => x.k === this.taskSort); return o ? o.label : ''; },
+    sortTasks(list) {
+      const k = this.taskSort; if (k === 'due' || !k) return list;
+      const due = (t) => t.due_date || '9999';
+      const recv = (t) => String(t.source_date || t.created_at || '');
+      const cmp = { new: (a, b) => b.id - a.id, recv: (a, b) => recv(b).localeCompare(recv(a)) || b.id - a.id, prio: (a, b) => ((a.priority_sort ?? 99) - (b.priority_sort ?? 99)) || due(a).localeCompare(due(b)) || b.id - a.id }[k];
+      return cmp ? [...list].sort(cmp) : list;
+    },
     closedList() { return this.tasks.filter((t) => t.status_closed); },
     attnCount() { return this.overdue.length + this.attention.length; },
         describe(e) {

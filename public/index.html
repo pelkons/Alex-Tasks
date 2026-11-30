@@ -106,6 +106,15 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>
         סינון<span class="badge sm" x-show="activeChips().length" x-text="activeChips().length"></span>
       </button>
+      <div class="sort-w" x-data="{o: false}" @click.outside="o=false" @keydown.escape="o=false">
+        <button type="button" class="btn filter-btn sort-btn" :class="{on: taskSort!=='due'}" @click="o=!o" :aria-expanded="o" aria-haspopup="menu" :title="'מיון: '+sortLabel()" data-test="sort-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>
+          מיון
+        </button>
+        <div class="sort-menu" role="menu" x-show="o" x-cloak x-transition.opacity>
+          <template x-for="s in sortOpts" :key="s.k"><button type="button" role="menuitemradio" :aria-checked="taskSort===s.k" :class="{on: taskSort===s.k}" @click="setSort(s.k); o=false" :data-test="'sort-'+s.k"><span class="ck" x-text="taskSort===s.k ? '✓' : ''"></span><span x-text="s.label"></span></button></template>
+        </div>
+      </div>
       <div class="density" role="group" aria-label="גודל השורות">
         <button type="button" :class="{on: density==='compact'}" @click="setDensity('compact')" aria-label="קטן" title="שורות קטנות" :aria-pressed="density==='compact'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button>
         <button type="button" :class="{on: density==='regular'}" @click="setDensity('regular')" aria-label="רגיל" title="שורות רגילות" :aria-pressed="density==='regular'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button>
