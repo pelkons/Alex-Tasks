@@ -15,7 +15,7 @@ const todayISO = () => { const p = jerusalemParts(new Date()); return `${p.year}
 
 // the settings categories (order = the order on the screen) and their icons
 const SET_CATS = [
-  { id: 'notify', title: 'התראות וטלגרם' }, { id: 'outlook', title: 'מחשב Outlook' }, { id: 'mail', title: 'דואר' }, { id: 'priority', title: 'כללי חשיבות' }, { id: 'styles', title: 'סגנונות כתיבה' },
+  { id: 'notify', title: 'התראות וטלגרם' }, { id: 'outlook', title: 'מחשב Outlook' }, { id: 'drive', title: 'תיקיית עבודה' }, { id: 'mail', title: 'דואר' }, { id: 'priority', title: 'כללי חשיבות' }, { id: 'styles', title: 'סגנונות כתיבה' },
   { id: 'calendar', title: 'יומן באאוטלוק' }, { id: 'ai', title: 'מודלים ועלויות' }, { id: 'tasks', title: 'סטטוסים ודחיפויות' },
   { id: 'trash', title: 'סל מחזור ושמירה' }, { id: 'backup', title: 'גיבוי והצפנה' }, { id: 'updates', title: 'עדכונים' }, { id: 'account', title: 'חשבון ואבטחה' }, { id: 'system', title: 'מצב המערכת' },
   { id: 'setup', title: 'אשף הגדרה ראשונית' },
@@ -35,6 +35,7 @@ const WZ_STEPS = [
 const SET_ICONS = {
   notify: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   outlook: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  drive: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   priority: '<path d="M4 21V4"/><path d="M4 4h13l-2.5 4L17 12H4"/>',
   styles: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -61,7 +62,7 @@ function app() {
     toastMsg: '', toastErr: false, _toastT: null, dlg: null,
     // stage 2
     chatMsgs: [], cpSel: 'ctx', lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
-    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any' }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
+    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any' }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, drv: { st: null, edit: null, val: '', busy: false, err: '' }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
     sq: { q: '', kind: '', project: '', person: '', from: '', to: '', archive: false, mailArchive: true }, arc: { q: '', project: '', person: '', from: '', to: '', items: [], total: 0, loading: false },  sres: null, sErr: '',
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
@@ -1642,6 +1643,36 @@ function app() {
     obStartEdit(o) { const j = (l) => (l || []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', '); this.obEdit = { id: o.id, to: j(o.to), cc: j(o.cc), bcc: j(o.bcc), subject: o.subject, body: o.body_text, send_at: this.ilLocalInput(o.send_at), send_at0: this.ilLocalInput(o.send_at) }; },
     async obSaveEdit(o) { try { const b = { to: this.obEdit.to, cc: this.obEdit.cc, bcc: this.obEdit.bcc, subject: this.obEdit.subject, body: this.obEdit.body }; if (this.obEdit.send_at !== this.obEdit.send_at0) b.send_at = this.obEdit.send_at ? this.obEdit.send_at.replace('T', ' ') : null; await this.api('PATCH', `/api/outbox/${o.id}`, b); this.obEdit = null; this.toast('נוצר כרטיס חדש לאישור'); } catch (e) { this.fail(e); } await this.obRefresh(); },
     async loadSysHealth() { try { this.sysHealth = await this.api('GET', '/api/system-health'); } catch (e) { /* optional */ } },
+    // THE WORK FOLDER (lib/drive.js): the folder, the project <-> folder mapping (the owner may change it) and the last jobs
+    async loadDrive() { try { this.drv.st = await this.api('GET', '/api/drive'); } catch (e) { /* optional */ } },
+    drvState() {
+      const s = this.drv.st; if (!s) return '';
+      const parts = [];
+      if (s.device) parts.push((s.device.name || 'מחשב') + ': ' + (s.device.online ? 'מחובר' : 'לא מחובר') + (s.device.last_contact_at ? ' (קשר אחרון ' + this.fmtDateTime(s.device.last_contact_at) + ')' : ''));
+      if (s.folder && s.folder.reported_at) parts.push('עודכן ' + this.fmtDateTime(s.folder.reported_at));
+      return parts.join(' · ');
+    },
+    drvMapNote(m) {
+      if (!m.folder) return 'בשמירה הראשונה תיווצר התיקייה "' + m.will_create + '"';
+      const by = { auto: 'נמצאה לפי השם', owner: 'נבחרה ידנית', created: 'נוצרה בשמירה הראשונה' }[m.by] || '';
+      return [by, m.found ? '' : 'לא נמצאה כרגע בתיקיית העבודה'].filter(Boolean).join(' · ');
+    },
+    drvEdit(m) { this.drv.edit = m.project_id; this.drv.val = m.folder || ''; this.drv.err = ''; },
+    async drvSave(m, clear) {
+      if (this.drv.busy) return; this.drv.busy = true; this.drv.err = '';
+      try { await this.api('POST', '/api/drive/mapping', { project: m.project_id, folder: clear ? null : this.drv.val.trim() || null }); this.drv.edit = null; await this.loadDrive(); }
+      catch (e) { this.drv.err = (e && e.message) || 'השמירה נכשלה'; }
+      finally { this.drv.busy = false; }
+    },
+    drvJobLine(j) {
+      const kind = { save: 'שמירה', list: 'הצגה', mkdir: 'תיקייה חדשה', move: 'העברה', rename: 'שינוי שם', delete: 'מחיקה' }[j.kind] || j.kind;
+      const st = { pending: 'ממתינה', claimed: 'בביצוע', done: 'בוצעה', failed: 'נכשלה', cancelled: 'בוטלה' }[j.status] || j.status;
+      return kind + ' · ' + st;
+    },
+    pjDriveLine() {
+      const d = this.pp && this.pp.drive; if (!d || !d.label) return '';
+      return d.folder ? 'תיקיית עבודה (' + d.kind_he + '): ' + d.folder : 'תיקיית עבודה (' + d.kind_he + '): בשמירה הראשונה תיווצר התיקייה "' + d.will_create + '"';
+    },
     async loadConnector() { try { this.cn.devices = await this.api('GET', '/api/connector/devices'); this.cn.latest = await this.api('GET', '/api/connector/latest'); } catch (e) { /* optional */ } },
     // ---- updates (lib/updater.js, /api/update/*)
     updWord(u) { return { up_to_date: 'מעודכן', available: 'גרסה ' + u.latest + ' זמינה', development: 'גרסת פיתוח', blocked: 'חסום: יש שינויים מקומיים', no_release: 'עוד לא יצאה גרסה', error: 'הבדיקה נכשלה', unknown: 'עוד לא נבדק' }[u.state] || ''; },
@@ -1778,6 +1809,7 @@ function app() {
       switch (id) {
         case 'notify': return 'טלגרם ' + on(st.notify_telegram) + ' · שקט ' + st.quiet_start + '–' + st.quiet_end;
         case 'outlook': { const act = this.cn.devices.filter((d) => !d.revoked).length; return (this.ingest ? this.ingestState() : '') + (act ? ' · ' + act + ' מחשבים' : ''); }
+        case 'drive': { const s = this.drv.st; if (!s) return ''; return s.folder && s.folder.configured ? s.folder.label + ' · ' + s.folder.kind_he + (s.available ? '' : ' · ' + (s.reason_he || '')) : (s.reason_he || 'לא נבחרה תיקייה'); }
         case 'mail': return (this.obSet ? (this.obSet.enabled ? 'שליחה פעילה' : 'שליחה מושבתת') + ' · ' : '') + this.mailFilters.length + ' כללי סינון';
         case 'priority': { const on = this.pr.rules.filter((r) => r.enabled).length; return this.pr.rules.length ? on + ' כללים פעילים' + (this.pr.rules.length > on ? ' מתוך ' + this.pr.rules.length : '') : 'אין כללים: אלכס קובע לבד'; }
         case 'styles': { const a = this.sty.list.filter((x) => x.status === 'active').length, pr = this.sty.list.filter((x) => x.status === 'proposed').length; return a + ' פעילים' + (pr ? ' · ' + pr + ' הצעות' : '') + (this.sty.sugg.length ? ' · ' + this.sty.sugg.length + ' לעדכון' : ''); }
@@ -1811,7 +1843,7 @@ function app() {
     },
     setOther: null,
     pickModel(key, v, save) { if (v === '__other') { this.setOther = key; this.$nextTick(() => { const el = document.querySelector('[data-other="' + key + '"]'); if (el) el.focus(); }); return; } this.setOther = null; save(v); },
-    async loadSettings() { this.loadCostgate(); this.loadStyles(); this.loadSysHealth(); this.loadOutbox(); this.loadIngest(); this.loadConnector(); this.loadBackup(); this.loadUpdates(); this.loadSetupBrief(); this.loadFilters(); this.loadPrio(); this.api('GET', '/api/health').then((h) => { this.health = h; }).catch(() => {}); this.api('GET', '/api/storage').then((s) => { this.storage = s; }).catch(() => {}); this.st = await this.api('GET', '/api/settings'); },
+    async loadSettings() { this.loadDrive(); this.loadCostgate(); this.loadStyles(); this.loadSysHealth(); this.loadOutbox(); this.loadIngest(); this.loadConnector(); this.loadBackup(); this.loadUpdates(); this.loadSetupBrief(); this.loadFilters(); this.loadPrio(); this.api('GET', '/api/health').then((h) => { this.health = h; }).catch(() => {}); this.api('GET', '/api/storage').then((s) => { this.storage = s; }).catch(() => {}); this.st = await this.api('GET', '/api/settings'); },
     async saveSet(b) { try { await this.api('PATCH', '/api/settings', b); this.toast('נשמר'); await this.loadSettings(); } catch (e) { this.fail(e); await this.loadSettings(); } },
     async renameItem(table, s, name) { try { await this.api('PATCH', `/api/${table}/${s.id}`, { name_he: name }); this.toast('נשמר'); await Promise.all([this.loadSettings(), this.loadBoot()]); } catch (e) { this.fail(e); await this.loadSettings(); } },
     async copyText(t) {

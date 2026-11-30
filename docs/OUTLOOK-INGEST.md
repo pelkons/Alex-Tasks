@@ -143,3 +143,97 @@ Server code: `lib/presence.js` (the decision), `lib/trash.js` (bin kind `email`)
 * Size: ids only; about 60 bytes a mail, 200 bytes with Exchange entry ids (a full year is a few MB, a few hundred KB gzipped); one request per run.
 
 Schedule in the program: only `scope: "recent"` with `since` = now minus 14 days, every 10 minutes right after the normal mail push (enumerating 14 days is cheap, Outlook is queried by date with `Restrict`), and once right after start/update. No year-long pass is needed: the whole mailbox was synchronised on 2026-11-27, so everything deleted before that is already absent from the server and everything deleted since falls inside the 14-day window. Never while Outlook is closed.
+
+## Work folder (drive jobs) (implemented, Alex Link 1.3.0)
+
+The owner picks ONE folder on his PC in Alex Link ("תיקיית עבודה": usually his OneDrive; Google Drive, Dropbox or a plain folder work the same way). Inside it each project has its own folder.
+The cloud client on the PC syncs whatever lands there: the server never talks to Microsoft, Google or Dropbox. Every action is a JOB that Alex Link fetches, checks and does inside that folder.
+Server code: `lib/drive.js` is the core and assumes no particular executor (the job queue, the project mapping, the assistant's tools, the deletion card, the owner's line, the site
+routes in `lib/server.js`). The jobs are done by an EXECUTOR registered on the core: today only Alex Link (`lib/drive-device.js`: the folder state of the active computer, availability,
+the job signature, the Tailscale routes in `lib/ingest.js`). Each job row remembers its executor (`drive_jobs.executor`, `device` for Alex Link); the setting `drive_executor` picks the
+executor for new jobs (default: the first registered). An executor is `{name, title_he, trash_he, errors?, availability(), state(), onCreate(row)?, kick(id)?}`; a server-side one (for
+example Google Drive through its API) claims a job with `drive.claimJob(id)` and ends it with `drive.complete(id, {ok, result | code, error})`, exactly like Alex Link's result route.
+Deletion card in `lib/confirm.js` (kind `drive_delete`), tests in `test/drive.test.js`. Alex Link: `connector/windows/src/alexconn/drive.py`, the loop in `worker.py`, tests in
+`connector/windows/tests/test_drive.py`.
+
+The rest of this section is the Alex Link executor's contract.
+
+All routes below need a DEVICE token (the legacy token is not a computer: `400`). A server older than this answers `404` on every `/drive/...` route: Alex Link then waits an hour before it tries again and shows no error.
+
+### POST /drive/state
+What the folder is. Sent when Alex Link starts, when the folder setting changes, when the list of top-level folders changes (checked every minute) and at least every 30 minutes.
+```
+{ "configured": true, "label": "OneDrive - Example Ltd", "kind": "onedrive_business" | "onedrive_personal" | "google_drive" | "dropbox" | "local",
+  "exists": true, "writable": true, "folders": ["top-level folder names", "... at most 500"], "truncated": false }
+```
+* The full local path is never sent: `label` is the folder's own name (or the OneDrive display name).
+* `folders` are only the names directly under the root (no files, no deeper levels). Names that are not valid Windows names are dropped by the server.
+* Answer `200 {"ok": true, "mapped": {"changed": N} | null}`. Any device may report; only the ACTIVE device's report is used and moves the project mapping.
+
+**Project mapping.** `projects.drive_folder` (+ `drive_folder_by`: `auto` | `owner` | `created`). After each report of the active device, every project the owner did not set himself is matched to a
+top-level folder by its Hebrew name or one of its aliases: exact after a normalisation (NFC, niqqud removed, quotes and geresh removed, `-` `_` `.` and the maqaf become spaces, spaces collapsed,
+lower case). Never fuzzy. Only one-to-one matches are taken (two projects that match the same folder get none; a project that matches two folders gets none). When the list is complete
+(`truncated: false`) an automatic match whose folder disappeared is cleared. A project without a folder gets one named after its Hebrew name (made safe for Windows) on its first save
+(`created`). The owner sets or clears a project's folder in Settings → "תיקיית עבודה" (`POST /api/drive/mapping {project, folder}`, his web session only; clearing goes back to automatic).
+The mapping itself is the core's: it follows whatever folder list the current executor reports.
+
+### GET /drive/jobs
+`200 {"items": [job, ...]}` (pending jobs, oldest first, at most 20). A STANDBY device gets `{"standby": true, "items": []}`. Poll every 10 seconds, only while active, not paused and a folder is set.
+```
+{ "id": 17, "kind": "save" | "list" | "mkdir" | "move" | "rename" | "delete",
+  "args": { ... see below ... }, "created_at": "ISO", "expires_at": "ISO (created + 3 days)",
+  "approval": null | { "confirm_id": 42, "approved_at": "ISO" },
+  "sig": "hex", "sig_format": "...", "download": "/drive/jobs/17/file" (save only) }
+```
+**Signature.** HMAC-SHA256 (hex) with the pairing key (`outbox_sign_key` from `/ingest/pair`, the same key as outgoing mail) over
+`mesimot-drive-v1|<id>|<kind>|<sha256 hex of canonical JSON of args>|<created_at>|<expires_at>|<confirm_id or empty>|<approved_at or empty>`.
+Canonical JSON = sorted keys, no whitespace, raw UTF-8 (Python: `json.dumps(args, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`).
+Alex Link refuses (and reports `ok: false, code: "refused"`) a job whose signature does not match, that has expired, whose kind is unknown, or a `delete` without `approval`.
+The server itself never lists or lets anyone claim a job whose stored signature no longer matches its row.
+
+| kind | args | result on success |
+|---|---|---|
+| `save` | `{dir, name, size, sha256}`: write the downloaded bytes to `dir/name` (folders are created) | `{path, name, size, sha256, web_url}` (`web_url` = the OneDrive link or `null`) |
+| `list` | `{path, limit}`: one level of `path` (`""` = the root) | `{path, entries: [{name, dir, size, modified}], total, truncated}` (at most 300 entries) |
+| `mkdir` | `{path}` | `{path, created}` (`created: false` when it already existed) |
+| `move` | `{from, to_dir}` | `{from, path}` (the new path) |
+| `rename` | `{path, name}` | `{from, path}` |
+| `delete` | `{path}` (only with `approval`) | `{path, recycled: true}` |
+
+**Paths.** Always relative to the root, `/` between parts, `""` = the root. Refused by the server AND again by Alex Link: an absolute path, a drive letter, a UNC path, `.` or `..`, the characters
+`< > : " | ? *` and control characters, a part that starts or ends with a space or ends with a dot, the reserved Windows names (CON, PRN, AUX, NUL, COM0-9, LPT0-9, also with an extension), a part
+longer than 255 or a path longer than 400 characters. Alex Link also refuses anything whose real path (after symlinks and junctions) is outside the root.
+**Never overwrite:** a name that exists gets " (2)", " (3)", ... before the extension (`a.pdf` → `a (2).pdf`), for save, move and rename. The result carries the real final path.
+**Delete** never removes anything: the item goes to the Windows Recycle Bin (`SHFileOperation` with `FOF_ALLOWUNDO`); if that is not possible the job fails with `recycle_failed`.
+
+### POST /drive/jobs/:id/claim
+Before doing a job. `200` = the job payload (it is now `claimed` by this device); `409` when it is no longer pending, is claimed already, its signature does not match, or the device is standby.
+
+### GET /drive/jobs/:id/file
+The bytes of a `save` job (decrypted), only for the device that claimed it and only while claimed (`404` otherwise). Alex Link writes to a temporary file inside the target folder,
+checks the size (at most 200 MB) and the sha256 of `args`, and only then renames it to the final name.
+
+### POST /drive/jobs/:id/result
+`{ "ok": true, "result": {...} }` or `{ "ok": false, "code": "...", "error": "short English text" }`. Only from the device that claimed it (`409` otherwise). A repeated `ok: true` answers
+`{"status": "done", "duplicate": true}`. Codes: `not_found`, `bad_path`, `outside_root`, `no_root`, `root_missing`, `too_big`, `sha_mismatch`, `refused`, `io_error`, `locked`,
+`recycle_failed`, `download_failed` (each has a Hebrew sentence on the server).
+
+### Statuses and timing
+`pending` → `claimed` → `done` | `failed`; `cancelled` (only while pending, by the owner or the assistant). A pending job not collected in 3 days fails as `expired`; a claimed job without a result
+for 2 hours fails as `no_answer`. A saved file is recorded on the site (`files.drive_path`, `drive_url`, `drive_saved_at`).
+
+### Who can make a job
+Site and assistant routes (`/api/drive`, `/api/drive/{save,list,mkdir,move,rename,delete}`, `/api/drive/jobs/:id/cancel`, CLI `mesimot drive ...`, MCP `drive_*`). Writes only for the owner:
+his web session, his own CLI by hand, or the assistant inside a run that answers his chat message (`claude_runs.trigger` chat). A background run gets `403`. `delete` only posts the confirmation
+card "האם למחוק מ-OneDrive את ...?"; the owner's "כן, למחוק" (web or Telegram) creates the signed job with its `approval`. Nothing is queued when there is no active computer, when its Alex Link is
+older than 1.3.0 ("צריך לעדכן את Alex Link") or no folder is set; when the computer is only offline (no contact for 2 minutes) the job is queued and waits. `list` is not queued when offline (the
+root answers with the last reported top-level folders). The tools wait up to about 25 seconds for an online computer.
+
+### The owner's line
+When a job ends the owner gets ONE short Hebrew line in the place where he asked (main chat, a task's chat or a project's chat; to Telegram when he asked there or in the main chat):
+"נשמר ב-OneDrive: מגדל הים/חוזים/חוזה.pdf" with the link, "לא נשמר ב-OneDrive: חוזה.pdf. הקובץ פתוח בתוכנה אחרת", one line for a batch of files. A `list` that the tool already returned gets no line.
+
+### OneDrive links
+Only OneDrive for Business: when the registry account (`HKCU\Software\Microsoft\OneDrive\Accounts\Business*`) has `UserFolder` containing the saved file and `ServiceEndpointUri` of the form
+`https://<tenant>-my.sharepoint.com/personal/<user>/_api`, the link is `https://<tenant>-my.sharepoint.com/personal/<user>/Documents/<url-encoded path below UserFolder>`. Otherwise `web_url` is `null`
+(no guessed links). This link format has not been checked against a real tenant yet.

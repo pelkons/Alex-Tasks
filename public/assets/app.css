@@ -1588,6 +1588,16 @@ label.set-row { cursor: pointer; }
 .cn-err { color: var(--danger); overflow-wrap: anywhere; }
 .cn-tag { font-size: .75rem; padding: 1px 6px; border-radius: 6px; background: var(--border); }
 .cn-tag.cn-active { background: #16a34a; color: #fff; }
+.drv-map, .drv-job { gap: 3px; }
+.drv-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.drv-top b { min-width: 0; overflow-wrap: anywhere; }
+.drv-f { color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; min-width: 0; text-align: end; }
+.drv-t { overflow-wrap: anywhere; }
+.drv-ed { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.drv-ed input { width: 100%; box-sizing: border-box; }
+.drv-ed .btnrow { justify-content: flex-start; flex-wrap: wrap; }
+.drv-job.failed b { color: var(--danger); }
+.pj-drive { margin: 6px 0 0; font-size: .84rem; overflow-wrap: anywhere; }
 .set-row a.btn { text-decoration: none; color: var(--text); }
 .bk-form { max-width: 440px; gap: 8px; }
 .bk-form .btnrow, .bk-shown .btnrow { justify-content: flex-start; }

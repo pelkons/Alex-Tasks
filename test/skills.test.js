@@ -71,6 +71,8 @@ test('choose(): the code picks the skill for the situation it knows', () => {
   assert.ok(c({ chatText: 'תשלח לי את נספח התנועה' }).includes('send-documents'));
   assert.ok(c({ chatText: 'תענה לו שנגיע ביום שני' }).includes('outgoing-mail'));
   assert.ok(c({ chatText: 'תמחק את המשימה' }).includes('recycle-bin'));
+  for (const x of ['תשמור את זה בוואן דרייב', 'save it to OneDrive', 'תשים בתיקיית העבודה', 'сохрани в папку проекта']) assert.ok(c({ chatText: x }).includes('drive'), x);
+  assert.ok(!c({ chatText: 'תשלח לי את הקובץ' }).includes('drive'));
   assert.ok(c({ voice: true }).includes('voice-messages') && c({ chatText: 'напомни мне' }).includes('voice-messages'));
   assert.ok(c({ uploads: true }).includes('owner-documents'));
   assert.ok(c({ protocol: true, emails: 1, attachments: true }).includes('meeting-minutes') && c({ emails: 1, attachments: true }).includes('email-attachments'));

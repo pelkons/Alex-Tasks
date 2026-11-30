@@ -1,4 +1,4 @@
-"""The background loops: mail ingest, outbox, heartbeat + update check.
+"""The background loops: mail ingest, outbox, heartbeat + update check, work-folder jobs.
 
 Each loop runs in its own thread; the mail and outbox loops each initialise COM
 for themselves (inside outlook_connector.run / outbox_sender.run). Outlook is never
@@ -7,10 +7,11 @@ started by the app: both runs check that OUTLOOK.EXE is already running.
 
 import datetime as dt
 import logging
+import os
 import threading
 import time
 
-from . import api, settings
+from . import api, drive, settings
 from . import outbox_sender as ob
 from . import outlook_connector as oc
 from .version import APP_NAME, VERSION
@@ -21,6 +22,10 @@ OFFLINE_RED_SEC = 30 * 60
 PRESENCE_RETRY_SEC = 3600     # after a 404 from /ingest/mail-presence
 SLEPT_SEC = 5 * 60            # the wall clock ran this much ahead of the loop: the PC slept
 UPDATE_EVERY_SEC = 6 * 3600   # at start, then every 6 h (wall clock, so sleep/hibernate counts)
+DRIVE_POLL_SEC = 10           # work-folder jobs: poll while active
+DRIVE_CHECK_SEC = 60          # compare the work folder's top-level folders this often
+DRIVE_STATE_EVERY_SEC = 30 * 60   # and report the state at least this often
+DRIVE_RETRY_SEC = 3600        # after a 404 from /drive/...: an older server
 
 
 STANDBY = "standby"
@@ -64,6 +69,15 @@ class Engine:
         self.token_rejected = False
         self.presence_next = 0                   # time.time() before which presence is not sent
         self.presence_unsupported_logged = False
+        self.drive_wake = threading.Event()
+        self.drive_guard = threading.Lock()     # held while a work-folder job runs
+        self.drive_next = 0                      # time.time() before which /drive/... is not called (404)
+        self.drive_unsupported_logged = False
+        self.drive_sent = None                   # (root, state) last reported
+        self.drive_due = 0                       # report again at the latest then
+        self.drive_checked = 0                   # last time the folder was looked at
+        self.drive_label = ""                    # for the tray menu
+        self.drive_unsent = {}                   # job id -> result body that could not be posted yet
         self.threads = []
         self.reload()
 
@@ -223,7 +237,7 @@ class Engine:
 
     def start(self):
         for target, name in ((self._mail_loop, "mail"), (self._outbox_loop, "outbox"),
-                             (self._heartbeat_loop, "heartbeat")):
+                             (self._heartbeat_loop, "heartbeat"), (self._drive_loop, "drive")):
             t = threading.Thread(target=target, name=name, daemon=True)
             t.start()
             self.threads.append(t)
@@ -231,6 +245,7 @@ class Engine:
     def sync_now(self, heartbeat=False):
         self.mail_wake.set()
         self.outbox_wake.set()
+        self.drive_wake.set()
         if heartbeat or self.stop.is_set():
             self.heartbeat_wake.set()
 
@@ -362,6 +377,127 @@ class Engine:
                 self.apply_role(body.get("role"), body.get("active_device"))
         self.on_change()
 
+    # ---------------------------------------------------------------- work folder (1.3.0)
+
+    def work_folder(self):
+        return self.cfg.get("work_folder") or ""
+
+    def set_work_folder(self, path):
+        """From the tray: the owner chose a folder ("" = none). Reported to the server at once."""
+        with self.lock:
+            self.cfg["work_folder"] = path or ""
+            cfg = self.cfg
+            self.drive_checked = 0
+        settings.save_config(cfg)
+        log.info("work folder: %s", path or "(none)")
+        self.drive_wake.set()
+        self.on_change()
+
+    def drive_text(self):
+        """Tray line: the work folder's name and kind."""
+        root = self.work_folder()
+        if not root:
+            return "לא נבחרה"
+        if not os.path.isdir(root):
+            return f"{drive.label_of(root)} (לא נמצאת)"
+        return self.drive_label or drive.label_of(root)
+
+    def _drive_on(self):
+        return (self.paired() and not self.token_rejected and not self.standby()
+                and self.update_pending is None and not settings.drive_paused()
+                and time.time() >= self.drive_next)
+
+    def _drive_loop(self):
+        time.sleep(8)
+        while not self.stop.is_set():
+            if self._drive_on():
+                try:
+                    self._drive_tick()
+                except api.NotSupported:
+                    if not self.drive_unsupported_logged:
+                        log.info("work folder: not supported by the server yet; trying again hourly")
+                        self.drive_unsupported_logged = True
+                    self.drive_next = time.time() + DRIVE_RETRY_SEC
+                except PermissionError:
+                    self.token_rejected = True
+                    self.on_change()
+                except Exception as e:
+                    log.warning("work folder: %s", str(e)[:300])
+            if not self._wait(self.drive_wake, DRIVE_POLL_SEC):
+                break
+
+    def _drive_tick(self):
+        session = api.make_session(self.token)
+        url = self.cfg["server_url"]
+        root = self.work_folder()
+        now = time.time()
+        accounts = None
+        if now - self.drive_checked >= DRIVE_CHECK_SEC or (self.drive_sent or (None,))[0] != root:
+            self.drive_checked = now
+            accounts = drive.onedrive_accounts()
+            st = drive.state(root, accounts, os.environ, drive.dropbox_folders())
+            label = st["label"] + (f" ({drive.KIND_NAMES[st['kind']]})" if st["kind"] in drive.KIND_NAMES else "")
+            if label != self.drive_label:
+                self.drive_label = label
+                self.on_change()
+            if (root, st) != self.drive_sent or now >= self.drive_due:
+                api.drive_state(session, url, st)
+                self.drive_sent, self.drive_due = (root, st), now + DRIVE_STATE_EVERY_SEC
+                log.info("work folder state sent: %s, %s, %d folders%s", st["kind"],
+                         "exists" if st["exists"] else "missing", len(st["folders"]),
+                         " (truncated)" if st["truncated"] else "")
+                self.drive_unsupported_logged = False
+        for job_id, body in list(self.drive_unsent.items()):
+            self._drive_post(session, url, job_id, body)
+        if not root or not os.path.isdir(root):
+            return
+        listing = api.drive_jobs(session, url)
+        if not isinstance(listing, dict):
+            return
+        if listing.get("standby"):
+            self._on_standby_seen()
+            return
+        for job in (listing.get("items") or [])[:20]:
+            if not self._drive_on() or self.stop.is_set() or not isinstance(job, dict):
+                break
+            if accounts is None:
+                accounts = drive.onedrive_accounts()
+            with self.drive_guard:
+                if self.update_pending is None:
+                    self._drive_job(session, url, job, root, accounts)
+
+    def _drive_job(self, session, url, job, root, accounts):
+        try:
+            claimed = api.drive_claim(session, url, job.get("id"))
+        except api.Conflict as e:
+            log.info("work folder job %s: not claimed (%s)", job.get("id"), str(e)[:120])
+            return
+        if not isinstance(claimed, dict) or claimed.get("id") != job.get("id"):
+            return
+        body = drive.execute(claimed, self.sign_key, root,
+                             fetch=lambda j: api.drive_download(session, url, j["id"]),
+                             recycle=drive.recycle, accounts=accounts)
+        if body["ok"]:
+            log.info("work folder job %s (%s) done: %s", claimed["id"], claimed["kind"],
+                     (body["result"] or {}).get("path"))
+        else:
+            log.warning("work folder job %s (%s) failed: %s %s", claimed["id"], claimed["kind"],
+                        body["code"], body["error"])
+        self._drive_post(session, url, claimed["id"], body)
+
+    def _drive_post(self, session, url, job_id, body):
+        try:
+            api.drive_result(session, url, job_id, body)
+        except api.Conflict as e:  # the server gave up on it (no_answer) or already has it
+            log.info("work folder job %s: result not taken (%s)", job_id, str(e)[:120])
+        except PermissionError:
+            raise
+        except Exception as e:
+            log.warning("work folder job %s: result not sent yet (%s)", job_id, str(e)[:200])
+            self.drive_unsent[job_id] = body
+            return
+        self.drive_unsent.pop(job_id, None)
+
     # ---------------------------------------------------------------- update
 
     def _check_update(self):
@@ -374,7 +510,7 @@ class Engine:
         if not path:
             return
         self.update_pending = path   # no new outbox runs from now on
-        with self.send_guard:        # wait for a running send to finish
+        with self.send_guard, self.drive_guard:  # wait for a running send / work-folder job
             log.info("starting the update installer %s", path.name)
             updater.run_installer(path)
             self.stop.set()

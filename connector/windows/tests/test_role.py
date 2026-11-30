@@ -190,7 +190,7 @@ class Heartbeat(Base):
         e = self.paired_engine()
         e._heartbeat()
         body = [b for m, p, b in self.srv.calls if p == "/ingest/heartbeat"][-1]
-        self.assertEqual(body["app_version"], "1.2.0")
+        self.assertEqual(body["app_version"], worker.VERSION)
         self.assertIn("outlook_ok", body)
 
 

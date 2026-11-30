@@ -13,7 +13,7 @@ import win32api
 import win32con
 import win32gui
 
-from . import api, settings
+from . import api, drive, settings
 from .version import APP_NAME
 
 log = logging.getLogger("connector")
@@ -27,6 +27,7 @@ TPM_LAYOUTRTL = 0x8000
 WS_EX_LAYOUTRTL = 0x00400000
 
 ID_SYNC, ID_PAUSE_IN, ID_PAUSE_OUT, ID_SITE, ID_LOG, ID_PAIR, ID_EXIT, ID_ACTIVATE = range(1001, 1009)
+ID_DRIVE_PICK, ID_DRIVE_OPEN = 1009, 1010
 BTN_MOVE, BTN_STAY = 101, 102
 ID_CODE, ID_CONNECT, ID_MSG = 2001, 2002, 2003
 
@@ -223,6 +224,12 @@ class TrayApp:
         win32gui.AppendMenu(menu, on | (win32con.MF_CHECKED if p_in else 0), ID_PAUSE_IN, "השהה קליטת מיילים")
         win32gui.AppendMenu(menu, on | (win32con.MF_CHECKED if p_out else 0), ID_PAUSE_OUT, "השהה שליחת מיילים")
         win32gui.AppendMenu(menu, win32con.MF_SEPARATOR, 0, "")
+        win32gui.AppendMenu(menu, grey, 0, f"תיקיית עבודה: {e.drive_text()[:70]}")
+        win32gui.AppendMenu(menu, win32con.MF_STRING, ID_DRIVE_PICK, "בחר תיקיית עבודה…")
+        has_folder = bool(e.work_folder()) and os.path.isdir(e.work_folder())
+        win32gui.AppendMenu(menu, win32con.MF_STRING if has_folder else grey, ID_DRIVE_OPEN,
+                            "פתח את תיקיית העבודה")
+        win32gui.AppendMenu(menu, win32con.MF_SEPARATOR, 0, "")
         site = win32con.MF_STRING if e.cfg.get("site_url") else grey
         win32gui.AppendMenu(menu, site, ID_SITE, "פתח את Alex Tasks")
         win32gui.AppendMenu(menu, win32con.MF_STRING, ID_LOG, "פתח יומן")
@@ -268,6 +275,10 @@ class TrayApp:
         elif cmd == ID_LOG:
             path = settings.LOG_DIR / "connector.log"
             os.startfile(str(path if path.exists() else settings.LOG_DIR))
+        elif cmd == ID_DRIVE_PICK:
+            self.pick_work_folder()
+        elif cmd == ID_DRIVE_OPEN and e.work_folder() and os.path.isdir(e.work_folder()):
+            os.startfile(e.work_folder())
         elif cmd == ID_PAIR:
             self.open_pairing()
         elif cmd == ID_EXIT:
@@ -280,6 +291,23 @@ class TrayApp:
         for title, text in self.engine.take_toasts():
             self.balloon(title, text)
         return 0
+
+    # ---------------------------------------------------------------- work folder
+
+    def pick_work_folder(self):
+        """Tray menu "בחר תיקיית עבודה…": the Windows folder picker. A whole drive is refused."""
+        path = drive.pick_folder(self.hwnd)
+        if not path:
+            return
+        path = os.path.abspath(path)
+        if not os.path.splitdrive(path)[1].strip("\\/"):  # "C:\\" or "\\\\server\\share"
+            win32api.MessageBox(self.hwnd, "בחר תיקייה ולא כונן שלם (למשל תיקיית OneDrive).", APP_NAME,
+                                win32con.MB_OK | win32con.MB_ICONWARNING | win32con.MB_RTLREADING | win32con.MB_RIGHT)
+            return
+        self.engine.set_work_folder(path)
+        kind = drive.detect_kind(path, drive.onedrive_accounts(), os.environ, drive.dropbox_folders())
+        name = drive.KIND_NAMES.get(kind)
+        self.balloon(APP_NAME, f"תיקיית העבודה: {drive.label_of(path)}" + (f" ({name})" if name else ""))
 
     # ---------------------------------------------------------------- active / standby
 

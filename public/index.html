@@ -979,6 +979,7 @@
                 </template>
               </ul>
               <p class="muted pj-empty" x-show="!pp.files.length && !pp.emails.length">אין עדיין מסמכים או מיילים</p>
+              <p class="muted sm pj-drive" dir="auto" data-test="pj-drive" x-show="pjDriveLine()" x-text="pjDriveLine()"></p>
             </section>
           </aside>
         </div>
@@ -1287,6 +1288,50 @@
               </div>
             </div>
           </template>
+        </div>
+      </template>
+
+      <!-- תיקיית עבודה -->
+      <template x-if="setCat()==='drive'">
+        <div class="set-body drv-card">
+          <h3 class="set-h">התיקייה</h3>
+          <div class="set-group">
+            <div class="set-row"><span class="set-l"><b>תיקיית עבודה</b><small x-text="drv.st && drv.st.executor_he ? 'דרך '+drv.st.executor_he : ''"></small></span>
+              <span class="set-val"><b dir="auto" data-test="drv-folder" x-text="drv.st && drv.st.folder && drv.st.folder.configured ? drv.st.folder.label+' · '+drv.st.folder.kind_he : 'לא נבחרה'"></b><small x-text="drvState()"></small></span></div>
+            <div class="set-row" x-show="drv.st && !drv.st.available && drv.st.reason_he"><span class="set-l"><small class="cn-err" data-test="drv-reason" x-text="drv.st ? drv.st.reason_he : ''"></small></span></div>
+            <details class="set-row set-col set-more"><summary>איך זה עובד</summary>
+              <p>אלכס שומר קבצים בתיקיית העבודה שלך (בדרך כלל OneDrive; גם Google Drive, Dropbox או תיקייה רגילה), רק כשביקשת: "תשמור את זה בוואן דרייב". לכל פרויקט יש תיקייה משלו בתוכה. מחיקה רק באישור שלך, והפריט עובר לסל ואפשר לשחזר אותו.</p>
+              <p x-show="drv.st && drv.st.executor === 'device'">את התיקייה בוחרים במחשב: בתפריט של Alex Link (ליד השעון) ← "בחר תיקיית עבודה…". צריך Alex Link בגרסה 1.3.0 ומעלה.</p></details>
+          </div>
+          <h3 class="set-h">פרויקטים ותיקיות</h3>
+          <div class="set-group drv-maps">
+            <template x-for="m in (drv.st ? drv.st.mapping : [])" :key="'dm'+m.project_id">
+              <div class="set-row set-col drv-map">
+                <div class="drv-top"><b x-text="m.project"></b><span class="spacer"></span>
+                  <span class="drv-f" dir="auto" x-show="drv.edit !== m.project_id" x-text="m.folder || '—'"></span>
+                  <button class="btn small" x-show="drv.edit !== m.project_id" @click="drvEdit(m)" :aria-label="'שינוי התיקייה של '+m.project">שינוי</button></div>
+                <small class="muted" x-show="drv.edit !== m.project_id" x-text="drvMapNote(m)"></small>
+                <form class="drv-ed" x-show="drv.edit === m.project_id" @submit.prevent="drvSave(m, false)">
+                  <input type="text" dir="auto" x-model="drv.val" :list="'drv-fl'" placeholder="שם התיקייה בתיקיית העבודה" :aria-label="'התיקייה של '+m.project">
+                  <div class="btnrow"><button type="submit" class="btn small primary" :disabled="drv.busy || !drv.val.trim()">שמירה</button><button type="button" class="btn small" :disabled="drv.busy" @click="drvSave(m, true)" title="חזרה להתאמה האוטומטית לפי השם">אוטומטי</button><button type="button" class="btn small" @click="drv.edit = null">ביטול</button></div>
+                  <small class="cn-err" x-show="drv.err" x-text="drv.err"></small>
+                </form>
+              </div>
+            </template>
+            <datalist id="drv-fl"><template x-for="f in (drv.st && drv.st.folder ? drv.st.folder.folders : [])" :key="'df'+f"><option :value="f"></option></template></datalist>
+            <div class="set-row" x-show="drv.st && !drv.st.mapping.length"><span class="set-l"><small>אין פרויקטים פתוחים</small></span></div>
+          </div>
+          <h3 class="set-h">פעולות אחרונות</h3>
+          <div class="set-group">
+            <template x-for="j in (drv.st ? drv.st.jobs : [])" :key="'dj'+j.id">
+              <div class="set-row set-col drv-job" :class="j.status">
+                <div class="drv-top"><b x-text="drvJobLine(j)"></b><span class="spacer"></span><small class="muted" x-text="fmtDateTime(j.done_at || j.created_at)"></small></div>
+                <small dir="auto" class="drv-t" x-text="j.target || 'התיקייה הראשית'"></small>
+                <small class="cn-err" x-show="j.error_he" x-text="j.error_he"></small>
+              </div>
+            </template>
+            <div class="set-row" x-show="drv.st && !drv.st.jobs.length"><span class="set-l"><small>עוד לא היו פעולות</small></span></div>
+          </div>
         </div>
       </template>
 

@@ -155,3 +155,52 @@ def download(session, url, target, expected_sha256, expected_size):
         raise ValueError("update file does not match its sha256/size")
     tmp.replace(target)
     return target
+
+
+# ---------------------------------------------------------------- work folder (drive jobs, 1.3.0)
+
+class NotSupported(Exception):
+    """The server has no /drive/... routes yet (404 on the route itself)."""
+
+
+class Conflict(Exception):
+    """409: the job is no longer pending / claimed by another computer / this one is in standby."""
+
+
+def _drive_check(r, unsupported_404=True):
+    if r.status_code == 401:
+        raise PermissionError("device token rejected")
+    if r.status_code == 404 and unsupported_404:
+        raise NotSupported("the server has no work-folder routes")
+    if r.status_code == 409:
+        raise Conflict(r.text[:200])
+    r.raise_for_status()
+    return r.json() if r.content else {}
+
+
+def drive_state(session, server_url, state):
+    return _drive_check(session.post(server_url.rstrip("/") + "/drive/state", json=state, timeout=30))
+
+
+def drive_jobs(session, server_url):
+    return _drive_check(session.get(server_url.rstrip("/") + "/drive/jobs", timeout=30))
+
+
+def drive_claim(session, server_url, job_id):
+    r = session.post(f"{server_url.rstrip('/')}/drive/jobs/{int(job_id)}/claim", json={}, timeout=30)
+    return _drive_check(r, unsupported_404=False)
+
+
+def drive_result(session, server_url, job_id, body):
+    r = session.post(f"{server_url.rstrip('/')}/drive/jobs/{int(job_id)}/result", json=body, timeout=60)
+    return _drive_check(r, unsupported_404=False)
+
+
+def drive_download(session, server_url, job_id):
+    """The bytes of a claimed save job, chunk by chunk (always from the paired server itself)."""
+    with session.get(f"{server_url.rstrip('/')}/drive/jobs/{int(job_id)}/file", stream=True,
+                     timeout=(30, 300)) as r:
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code}")
+        for chunk in r.iter_content(1 << 16):
+            yield chunk

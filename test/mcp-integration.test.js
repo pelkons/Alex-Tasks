@@ -222,6 +222,20 @@ test('the real MCP server against the real API: every tool is called for real', 
     await refused('confirm', { kind: 'trash_delete' }, /"id" is required/);
     assert.ok(db.prepare('SELECT COUNT(*) n FROM tasks WHERE id=?').get(task.id).n === 1 && db.prepare('SELECT COUNT(*) n FROM projects WHERE id=?').get(proj.id).n === 1, 'nothing was deleted');
 
+    // ---- the work folder: no executor can work here (no computer is paired), so nothing is queued; a write needs the owner's chat run
+    const dst = (await ok('drive_status', {})).json;
+    assert.equal(dst.available, false);
+    await refused('drive_save', { files: [fid] }, /The server refused \(HTTP 403\)/); // run 1 is finished: not the owner's chat
+    assert.equal(db.prepare('UPDATE claude_runs SET finished_at=NULL WHERE id=1').run().changes, 1);
+    for (const [name, args] of [['drive_save', { files: [fid], project: proj.id }], ['drive_list', { project: proj.id, path: 'חוזים' }], ['drive_mkdir', { path: 'חוזים' }],
+      ['drive_move', { from: 'a.pdf', to_dir: 'חוזים' }], ['drive_rename', { path: 'a.pdf', name: 'b' }], ['drive_delete', { path: 'a.pdf' }]]) {
+      const r = (await ok(name, args)).json;
+      assert.equal(r.queued, false, `${name}: ${JSON.stringify(r)}`);
+    }
+    await refused('drive_cancel', { id: 99999 }, /The server refused \(HTTP 404\)/);
+    db.prepare('UPDATE claude_runs SET finished_at=? WHERE finished_at IS NULL').run(new Date().toISOString());
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM drive_jobs').get().n, 0, 'nothing was queued');
+
     // the assistant's own changes are logged as the assistant, like the CLI
     const actors = db.prepare("SELECT DISTINCT actor_id FROM events WHERE entity='task' AND action='create'").all();
     assert.ok(actors.length >= 1);

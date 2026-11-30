@@ -159,6 +159,14 @@ Names are `mcp__mesimot__<name>`. The CLI column is the parity table: the test `
 | `style_feedback` | What the owner changed in your earlier drafts to these recipients. | full | `style feedback` |
 | `style_suggest` | Suggest a change to a style rule; the owner accepts it in Settings. You cannot change rules. | full | `style suggest` |
 | `outbox_submit` | Submit a draft that was saved without a card. | full | `outbox submit` |
+| `drive_status` | Work folder: reachable now?, project folders, recent jobs; job = one job. | full | `drive status` |
+| `drive_save` | Owner asked only: copy site files into the project folder of his work folder. | full | `drive save` |
+| `drive_list` | List a folder of the work folder (waits ~25 s). | full | `drive list` |
+| `drive_mkdir` | Owner asked only: create a folder. | full | `drive mkdir` |
+| `drive_move` | Owner asked only: move into another folder (no overwrite). | full | `drive move` |
+| `drive_rename` | Owner asked only: rename (no overwrite). | full | `drive rename` |
+| `drive_delete` | Asks the owner to confirm; on yes it goes to the trash. | full | `drive delete` |
+| `drive_cancel` | Cancel a job not started yet. | full | `drive cancel` |
 
 Deviations from the CLI worth knowing: `health` returns the stored result of the system checks (the CLI runs a browser smoke test and is refused to the assistant); `push_status` and `health` were refused to the assistant by the CLI (`MESIMOT_AGENT_MODE`) and are read-only here; `filter_add` returns the rule and the 30-day preview like the CLI; dates accept `YYYY-MM-DD` and `DD/MM/YYYY`, as the server does.
 

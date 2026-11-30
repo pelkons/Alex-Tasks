@@ -45,6 +45,8 @@ DEFAULTS = {
     "role": "",
     "active_device_name": "",
     "active_device_seen": "",
+    # the work folder (1.3.0): the folder Alex saves project files into ("" = not chosen)
+    "work_folder": "",
 }
 
 DPAPI_DESCRIPTION = "Alex Link"
@@ -127,6 +129,11 @@ def pause_state():
     """(ingest paused, sending paused)"""
     everything = PAUSE_FILE.exists()
     return everything or PAUSE_INGEST_FILE.exists(), everything or PAUSE_SEND_FILE.exists()
+
+
+def drive_paused():
+    """The work-folder jobs stop only with the full PAUSE file (the tray toggles are about mail)."""
+    return PAUSE_FILE.exists()
 
 
 def set_pause(path, on):

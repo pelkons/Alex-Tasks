@@ -27,6 +27,7 @@ where it does not apply made the model do extra work (more turns, more gate ques
 | a message from a task card; gate code `task_chat` | `task-chat` |
 | the owner replied to a specific message | `replies` |
 | the owner writes about filtering mail / priorities / deleting / sending him a file / reminders / the archive | `mail-filters` / `priority-rules` / `recycle-bin` / `send-documents` / `reminders` / `archive` |
+| the owner writes about OneDrive, Google Drive, Dropbox or his work folder (save there, list, move, rename, delete) | `drive` |
 | the pulse and curator jobs | `scheduled-jobs` |
 
 For everything else (an open question in the chat that a skill's description matches), the skills the model may open itself are written to

@@ -39,6 +39,24 @@ After each mail push, at most every 10 minutes, the app tells the server which m
 - Nothing is sent while Outlook is closed or in standby.
 - A 404 means the server does not support it yet: the app tries again in an hour and shows no error.
 
+## Work folder (1.3.0)
+
+Alex can save files into project folders inside a folder you choose on this computer, and list, create, move, rename or delete items there. The folder is usually inside OneDrive, Google Drive or Dropbox, so the cloud client syncs it. A plain local folder works too. The server never talks to Microsoft, Google or Dropbox.
+
+- Choose the folder in the tray menu: "בחר תיקיית עבודה…". A whole drive (for example `D:\`) is refused. "פתח את תיקיית העבודה" opens it in Explorer.
+- The app tells the server (`POST /drive/state`) the folder's label, its kind (OneDrive Business, OneDrive personal, Google Drive, Dropbox or local), whether it exists, and the names of its top-level folders (at most 500). The server matches these names to projects. This is sent when the folder changes and every 30 minutes.
+- Jobs are fetched only on the active computer, about every 10 seconds (`GET /drive/jobs`). Each job is claimed first (`POST /drive/jobs/<id>/claim`), then done, then the result is posted (`POST /drive/jobs/<id>/result`). A result that could not be posted is sent again later.
+- Nothing runs while the app is paused (`PAUSE`), in standby, or while an update is being installed. If the server answers 404 (an older server), the app tries again in an hour.
+
+Safety rules, checked by the app itself:
+
+- Every job is signed by the server with the pairing key (HMAC-SHA256 over `mesimot-drive-v1|<id>|<kind>|<sha256 of canonical args>|<created_at>|<expires_at>|<confirm_id>|<approved_at>`). A job with a bad signature, an expired job, or a delete without the owner's approval is refused.
+- Paths are relative to the work folder. `..`, drive letters, reserved Windows names and bad characters are refused. The real path (after links) must stay inside the work folder.
+- Nothing is overwritten: a name that is taken gets " (2)", " (3)" and so on.
+- Delete only moves the item to the Recycle Bin, and only after the owner pressed yes on the site. Only items on fixed drives are deleted.
+- A saved file is at most 200 MB. It is downloaded to a temporary file `.alexlink-<id>.tmp` in the target folder, its size and sha256 are checked, and then it gets its final name.
+- For OneDrive Business folders the result may include a web link to the file. Other kinds get no link.
+
 ## Install
 
 Run `AlexLink-Setup-<version>.exe`. No admin rights are needed.
@@ -56,7 +74,7 @@ Connecting:
 
 | What | Where |
 |---|---|
-| Settings | `%APPDATA%\AlexLink\config.json` |
+| Settings (also the work folder, `work_folder`) | `%APPDATA%\AlexLink\config.json` |
 | Token and signing key | `%APPDATA%\AlexLink\secret.bin`, encrypted with DPAPI for the current Windows user |
 | Pause | `PAUSE` (everything), `PAUSE_INGEST`, `PAUSE_SEND` in `%APPDATA%\AlexLink` |
 | Logs | `%LOCALAPPDATA%\AlexLink\logs\connector.log` |
