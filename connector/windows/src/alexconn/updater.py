@@ -28,8 +28,10 @@ _warned = set()
 def fetch_if_newer(session, server_url):
     info = api.latest(session, server_url)
     if not info or not info.get("version"):
+        log.info("update check: the server offers no version")
         return None
     if api.version_tuple(info["version"]) <= api.version_tuple(VERSION):
+        log.info("update check: %s is current (server has %s)", VERSION, info["version"])
         return None
     if not info.get("sha256") or not info.get("download"):
         raise ValueError("update info without sha256/download")

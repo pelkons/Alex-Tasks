@@ -18,7 +18,9 @@ from .version import APP_NAME, VERSION
 log = logging.getLogger("connector")
 
 OFFLINE_RED_SEC = 30 * 60
-UPDATE_EVERY_SEC = 24 * 3600
+PRESENCE_RETRY_SEC = 3600     # after a 404 from /ingest/mail-presence
+SLEPT_SEC = 5 * 60            # the wall clock ran this much ahead of the loop: the PC slept
+UPDATE_EVERY_SEC = 6 * 3600   # at start, then every 6 h (wall clock, so sleep/hibernate counts)
 
 
 STANDBY = "standby"
@@ -60,6 +62,8 @@ class Engine:
         self.syncing = False
         self.update_pending = None               # path of a verified installer to run
         self.token_rejected = False
+        self.presence_next = 0                   # time.time() before which presence is not sent
+        self.presence_unsupported_logged = False
         self.threads = []
         self.reload()
 
@@ -254,6 +258,7 @@ class Engine:
                     oc.run(self.run_cfg(), dry_run=False)
                     with self.lock:
                         self.last_sync_at = dt.datetime.now(oc.LOCAL_TZ)
+                    self._presence()
                 except Exception as e:
                     if is_standby_error(e):
                         log.info("mail sync: the server says this computer is in standby")
@@ -267,6 +272,30 @@ class Engine:
                     self.on_change()
             if not self._wait(self.mail_wake, self.cfg["mail_interval_min"] * 60):
                 break
+
+    def _presence(self):
+        """After a mail run: which recent mails are still in Outlook. Never raises.
+        404 = the server does not support it yet: try again in an hour, no tray error."""
+        if time.time() < self.presence_next or self.standby() or self.stop.is_set():
+            return
+        from . import presence
+        try:
+            presence.run(api.make_session(self.token), self.cfg["server_url"])
+        except presence.NotSupported:
+            if not self.presence_unsupported_logged:
+                log.info("mail presence: not supported by the server yet; trying again hourly")
+                self.presence_unsupported_logged = True
+            self.presence_next = time.time() + PRESENCE_RETRY_SEC
+        except presence.Standby:
+            log.info("mail presence: the server says this computer is in standby")
+            self._on_standby_seen()
+        except PermissionError:
+            self.token_rejected = True
+            self.on_change()
+        except Exception as e:
+            log.warning("mail presence failed (nothing sent): %s", str(e)[:300])
+        else:
+            self.presence_unsupported_logged = False
 
     def _outbox_loop(self):
         time.sleep(10)
@@ -290,7 +319,7 @@ class Engine:
 
     def _heartbeat_loop(self):
         time.sleep(3)
-        next_update = 0  # check for updates right after start, then daily
+        next_update = 0  # check for updates right after start, then every UPDATE_EVERY_SEC
         while not self.stop.is_set():
             if self.paired():
                 self._oc_poll_outlook()
@@ -298,8 +327,13 @@ class Engine:
                 if self.cfg.get("auto_update", True) and time.time() >= next_update:
                     next_update = time.time() + UPDATE_EVERY_SEC
                     self._check_update()
-            if not self._wait(self.heartbeat_wake, self.cfg["heartbeat_interval_min"] * 60):
+            interval = self.cfg["heartbeat_interval_min"] * 60
+            wall, mono = time.time(), time.monotonic()
+            if not self._wait(self.heartbeat_wake, interval):
                 break
+            if woke_from_sleep(time.time() - wall, time.monotonic() - mono, interval):
+                log.info("the computer woke from sleep; checking for updates")
+                next_update = 0
 
     def _oc_poll_outlook(self):
         oc.safe(self._check_outlook)
@@ -345,6 +379,12 @@ class Engine:
             updater.run_installer(path)
             self.stop.set()
             self.on_change(quit_app=True)
+
+
+def woke_from_sleep(wall_delta, mono_delta, interval):
+    """True when a wait spanned a sleep/hibernate: the wall clock ran ahead of the
+    monotonic clock, or the wait took much longer than it should have."""
+    return wall_delta - mono_delta > SLEPT_SEC or wall_delta > interval + SLEPT_SEC
 
 
 def is_standby_error(e):
