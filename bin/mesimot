@@ -432,6 +432,12 @@ async function main() {
         return out({ rule, last_30_days: { total_mails: prev.total, would_match: prev.matches, examples: prev.examples } });
       }
       if (sub === 'preview') { const kind = opt.sender ? 'sender' : opt.domain ? 'domain' : opt.regex ? 'regex' : 'text'; return out(await api('POST', '/api/filters/preview', { kind, pattern: opt[kind === 'regex' ? 'regex' : kind] || opt.text, action: opt.action || 'skip', field: opt.field, project: opt.project })); }
+      if (sub === 'earlier') { // the rule on mail already stored: without --apply only the preview; --apply ONLY after the owner confirmed in the chat
+        if (!arg) fail('usage: filter earlier <id> [--apply [--keep 12,15]]');
+        if (!opt.apply) return out(await api('GET', `/api/filters/${arg}/earlier`));
+        const prev = await api('GET', `/api/filters/${arg}/earlier`); const keep = new Set(String(opt.keep || '').split(',').map(Number).filter(Boolean));
+        return out(await api('POST', `/api/filters/${arg}/earlier`, { task_ids: prev.tasks.map((t) => t.id).filter((id) => !keep.has(id)) }));
+      }
       if (sub === 'delete') { if (!arg) fail('missing filter id'); return out(await api('DELETE', `/api/filters/${arg}`)); }
       if (sub === 'disable' || sub === 'enable') { if (!arg) fail('missing filter id'); return out(await api('PATCH', `/api/filters/${arg}`, { enabled: sub === 'enable' })); }
       break;

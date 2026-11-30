@@ -90,3 +90,37 @@ test('meeting invitations in an imported mail become calendar items in code (no 
   const cal = db.prepare('SELECT title, start FROM calendar_items').all(); assert.equal(cal.length, 1); assert.match(cal[0].start, /2026-12-17T10:00/, 'stored in UTC = 12:00 Jerusalem');
   assert.equal(db.prepare("SELECT import_state s FROM emails WHERE msgid='inv1@x'").get().s, 'noise', 'the invitation needs no model');
 });
+
+test('earlier mail: a rule applied to mail already stored stamps it and archives the open tasks made only from it (owner confirms, can put them back)', () => {
+  const { db, store, f, a, owner } = setup();
+  const old1 = mail(db, { id: 'e1@x', from: 'alerts@system.example', subject: 'התראה 1' });
+  const old2 = mail(db, { id: 'e2@x', from: 'alerts@system.example', subject: 'התראה 2' });
+  const other = mail(db, { id: 'e3@x', from: 'person@site.example', subject: 'שאלה' });
+  const t1 = store.createTask(a, { title: 'משימה מהתראה 1', source_email_id: old1 });
+  const t2 = store.createTask(a, { title: 'משימה מהתראה 2', source_email_id: old2 });
+  const mixed = store.createTask(a, { title: 'משימה משני מיילים', source_email_id: old1 });
+  db.prepare("INSERT INTO task_emails (task_id, email_id, relation, created_at) VALUES (?,?,'updated',?)").run(mixed.id, other, new Date().toISOString());
+  const mine = store.createTask(owner, { title: 'משימה שלי', source_email_id: old2 });
+  const unrelated = store.createTask(a, { title: 'משימה אחרת', source_email_id: other });
+  const rule = f.add(owner, { kind: 'sender', pattern: 'alerts@system.example', action: 'skip' });
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM emails WHERE filter_rule IS NOT NULL').get().n, 0, 'a new rule alone does not touch stored mail');
+
+  const p = f.earlierPreview(rule.id);
+  assert.equal(p.mails, 2);
+  assert.deepEqual(p.tasks.map((t) => t.id), [t1.id, t2.id], 'only tasks made from these mails alone; not one another mail feeds, not one the owner created');
+
+  const r = f.applyEarlier(owner, rule.id, { task_ids: [t1.id] });
+  assert.equal(r.mails, 2); assert.deepEqual(r.tasks.map((t) => t.id), [t1.id], 'the owner unticked t2');
+  const st = (id) => db.prepare('SELECT s.is_closed c, s.is_done d FROM tasks t JOIN statuses s ON s.id=t.status_id WHERE t.id=?').get(id);
+  assert.deepEqual({ ...st(t1.id) }, { c: 1, d: 0 }, 'archived as cancelled, not done');
+  for (const id of [t2.id, mixed.id, mine.id, unrelated.id]) assert.equal(st(id).c, 0);
+  assert.ok(db.prepare('SELECT 1 FROM notes WHERE task_id=? AND text LIKE ?').get(t1.id, '%alerts@system.example%'), 'a note says why');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM emails WHERE filter_rule=? AND triage='noise'").get(rule.id).n, 2);
+  assert.equal(f.list()[0].hits, 2);
+  assert.equal(f.applyEarlier(owner, rule.id, { task_ids: [] }).mails, 2); assert.equal(f.list()[0].hits, 2, 'applying again does not count the same mails twice');
+  store.updateTask(owner, t1.id, { status: r.tasks[0].status_before }); assert.equal(st(t1.id).c, 0, 'put back');
+
+  const rel = f.add(owner, { kind: 'domain', pattern: 'system.example', action: 'relevant' });
+  const fyi = f.add(owner, { kind: 'text', pattern: 'התראה', field: 'subject', action: 'fyi' });
+  assert.equal(f.earlierPreview(fyi.id).mails, 0, 'a "relevant" rule protects its mail here too'); void rel;
+});

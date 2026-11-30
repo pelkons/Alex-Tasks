@@ -486,6 +486,9 @@ the card, the notes, the recent changes, this task's thread, the linked emails w
 "תסנן מיילים מ-X", "תתעלם ממיילים של דומיין Y", "מיילים שמכילים Z הם לידיעה בלבד" = a mail filter: `mesimot filter add --sender a@b.co | --domain b.co | --text "phrase" | --regex "..."
 [--field subject|body] [--project P] --action skip|fyi|relevant` (skip: stored and searchable, never processed; fyi: facts only, no tasks; relevant: never filtered). The command prints how many
 of the last 30 days' mails the rule would have caught: say it in your reply, and tell him where to manage rules (Settings, "סינון מיילים"). `mesimot filter list|delete|disable`.
+A rule acts on mail that arrives AFTER it. For the mail already stored ("גם על המיילים הקודמים", "למה עדיין יש משימות ממנו?"): `mesimot filter earlier ID` shows how many stored
+mails match and which open tasks were made only from them; tell him the count and the tasks, and only after he confirms run `mesimot filter earlier ID --apply [--keep 12,15]`
+(those tasks go to the archive as cancelled with a note; he can put them back). In Settings the same is the ↺ button of the rule.
 Rules run in code before any model sees a mail; a "relevant" rule always wins. Never create a rule the owner did not ask for; you may SUGGEST one as an attention item.<!--/SKILL:mail-filters-->
 
 

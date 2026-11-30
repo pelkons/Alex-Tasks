@@ -172,6 +172,7 @@ test('the real MCP server against the real API: every tool is called for real', 
     assert.ok((await ok('filter_list', {})).json.length >= 1);
     await ok('filter_preview', { domain: 'spam.example' });
     await ok('filter_update', { id: rule.rule.id, enabled: false });
+    await ok('filter_earlier', { id: rule.rule.id });
     await ok('filter_delete', { id: rule.rule.id });
     const prule = (await ok('priority_rule_add', { sender: 'bosses', place: 'to', action: 'raise' })).json;
     assert.ok(prule.id && prule.preview.open_tasks && prule.preview.mails, 'adding a rule says what it matches');

@@ -62,7 +62,7 @@ function app() {
     toastMsg: '', toastErr: false, _toastT: null, dlg: null,
     // stage 2
     chatMsgs: [], cpSel: 'ctx', lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
-    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any' }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, drv: { st: null, edit: null, val: '', busy: false, err: '' }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
+    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any', earlier: true }, fprev: null, fe: { id: null, pattern: '', prev: null, sel: {}, busy: false, done: null }, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, drv: { st: null, edit: null, val: '', busy: false, err: '' }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
     sq: { q: '', kind: '', project: '', person: '', from: '', to: '', archive: false, mailArchive: true }, arc: { q: '', project: '', person: '', from: '', to: '', items: [], total: 0, loading: false },  sres: null, sErr: '',
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
@@ -1759,7 +1759,33 @@ function app() {
     async prioUnlock() { try { await this.api('POST', '/api/tasks/' + this.detail.id + '/priority/unlock', {}); this.toast('הדחיפות חזרה לכללים'); await Promise.all([this.loadDetail(true), this.loadLists()]); } catch (e) { this.fail(e); } },
     async loadFilters() { try { this.mailFilters = await this.api('GET', '/api/filters'); } catch (e) { /* optional */ } },
     async previewFilter() { try { this.fprev = await this.api('POST', '/api/filters/preview', { ...this.fform, project: this.fform.project || null }); } catch (e) { this.fail(e); } },
-    async addFilter() { try { await this.api('POST', '/api/filters', { ...this.fform, project: this.fform.project || null }); this.fform.pattern = ''; this.fprev = null; this.toast('הכלל נוסף'); await this.loadFilters(); } catch (e) { this.fail(e); } },
+    async addFilter() {
+      try {
+        const { earlier, ...b } = this.fform;
+        const r = await this.api('POST', '/api/filters', { ...b, project: b.project || null });
+        this.fform.pattern = ''; this.fprev = null; this.toast('הכלל נוסף'); await this.loadFilters();
+        if (earlier && r && r.action !== 'relevant') await this.openEarlier(r); // "apply to earlier mails too": show what it catches, the owner confirms
+      } catch (e) { this.fail(e); }
+    },
+    // the rule on the mail already stored: preview (mails + open tasks made only from them), the owner unticks what to keep, confirms; the tasks can be put back
+    async openEarlier(f) {
+      this.fe = { id: f.id, pattern: f.pattern, prev: null, sel: {}, busy: true, done: null };
+      try { const p = await this.api('GET', '/api/filters/' + f.id + '/earlier'); if (this.fe.id !== f.id) return; this.fe.prev = p; for (const t of p.tasks) this.fe.sel[t.id] = true; } catch (e) { this.fail(e); this.fe.id = null; } finally { this.fe.busy = false; }
+      this.$nextTick(() => { const el = document.querySelector('[data-test="f-earlier"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    },
+    async applyEarlier() {
+      const fe = this.fe; if (!fe.id || fe.busy) return; fe.busy = true;
+      try {
+        const r = await this.api('POST', '/api/filters/' + fe.id + '/earlier', { task_ids: (fe.prev?.tasks || []).filter((t) => fe.sel[t.id]).map((t) => t.id) });
+        fe.done = r; this.toast(`הכלל הוחל על ${r.mails} מיילים` + (r.tasks.length ? `, ${r.tasks.length} משימות עברו לארכיון` : ''));
+        await Promise.all([this.loadFilters(), this.loadLists(), this.loadBoot()]);
+      } catch (e) { this.fail(e); } finally { fe.busy = false; }
+    },
+    async undoEarlier() {
+      const fe = this.fe; if (!fe.done || fe.busy) return; fe.busy = true;
+      try { for (const t of fe.done.tasks) await this.api('PATCH', '/api/tasks/' + t.id, { status: t.status_before }); this.toast('המשימות הוחזרו'); this.fe = { id: null, pattern: '', prev: null, sel: {}, busy: false, done: null }; await Promise.all([this.loadLists(), this.loadBoot()]); } catch (e) { this.fail(e); fe.busy = false; }
+    },
+    closeEarlier() { this.fe = { id: null, pattern: '', prev: null, sel: {}, busy: false, done: null }; },
     async toggleFilter(f) { try { await this.api('PATCH', '/api/filters/' + f.id, { enabled: !f.enabled }); await this.loadFilters(); } catch (e) { this.fail(e); } },
     async deleteFilter(f) { try { const r = await this.api('DELETE', '/api/filters/' + f.id); this.showBinBar(r); await Promise.all([this.loadFilters(), this.loadBoot()]); } catch (e) { this.fail(e); } },
     // ---- writing styles (Settings → סגנונות כתיבה)
