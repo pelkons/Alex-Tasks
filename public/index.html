@@ -1351,26 +1351,20 @@
               </div>
             </template>
             <div class="set-row set-col fearlier" x-show="fe.id" data-test="f-earlier">
-              <b dir="auto" x-text="'הכלל '+fe.pattern+': החלה על מיילים קודמים'"></b>
-              <small x-show="fe.busy && !fe.prev">בודק…</small>
+              <small x-show="fe.busy && !fe.prev">…</small>
               <template x-if="fe.prev && !fe.done">
                 <div class="fe-body">
-                  <p x-text="fe.prev.mails ? fe.prev.mails+' מיילים שכבר התקבלו מתאימים לכלל.' : 'אין מיילים קודמים שמתאימים לכלל.'"></p>
-                  <p x-show="fe.prev.tasks.length">המשימות הפתוחות שנוצרו רק מהמיילים האלה יעברו לארכיון (בוטל). אפשר להוריד סימון ממה שצריך להישאר:</p>
-                  <p x-show="fe.prev.mails && !fe.prev.tasks.length"><small>אין משימות פתוחות שנוצרו רק מהמיילים האלה.</small></p>
+                  <b x-text="fe.prev.mails+' מיילים קודמים'+(fe.prev.tasks.length ? ' · לארכיון:' : '')"></b>
                   <div class="fe-tasks" x-show="fe.prev.tasks.length">
                     <template x-for="t in fe.prev.tasks" :key="t.id">
-                      <label class="fe-t"><input type="checkbox" x-model="fe.sel[t.id]"><span dir="auto"><bdi x-text="'#'+t.id"></bdi> <span x-text="t.title"></span><small x-show="t.project" x-text="' · '+t.project"></small></span></label>
+                      <label class="fe-t"><input type="checkbox" x-model="fe.sel[t.id]"><span dir="auto"><bdi x-text="'#'+t.id"></bdi> <span x-text="t.title"></span></span></label>
                     </template>
                   </div>
-                  <div class="set-foot"><button type="button" class="btn small" @click="closeEarlier()">ביטול</button><button type="button" class="btn small primary" data-test="f-earlier-ok" :disabled="fe.busy || !fe.prev.mails" @click="applyEarlier()" x-text="fe.prev.tasks.filter(t=>fe.sel[t.id]).length ? 'אישור, '+fe.prev.tasks.filter(t=>fe.sel[t.id]).length+' משימות לארכיון' : 'אישור'"></button></div>
+                  <div class="set-foot"><button type="button" class="btn small" @click="closeEarlier()">ביטול</button><button type="button" class="btn small primary" data-test="f-earlier-ok" :disabled="fe.busy || !fe.prev.mails" @click="applyEarlier()">אישור</button></div>
                 </div>
               </template>
               <template x-if="fe.done">
-                <div class="fe-body">
-                  <p x-text="'בוצע: הכלל הוחל על '+fe.done.mails+' מיילים'+(fe.done.tasks.length ? ', '+fe.done.tasks.length+' משימות עברו לארכיון.' : '.')"></p>
-                  <div class="set-foot"><button type="button" class="btn small" x-show="fe.done.tasks.length" :disabled="fe.busy" @click="undoEarlier()" data-test="f-earlier-undo">החזרת המשימות</button><button type="button" class="btn small primary" @click="closeEarlier()">סגירה</button></div>
-                </div>
+                <div class="set-foot"><b>בוצע</b><button type="button" class="btn small" x-show="fe.done.tasks.length" :disabled="fe.busy" @click="undoEarlier()" data-test="f-earlier-undo">החזרה</button><button type="button" class="btn small" @click="closeEarlier()">✕</button></div>
               </template>
             </div>
             <div class="set-row" x-show="mailFilters.length===0"><span class="set-l"><small>אין כללים עדיין</small></span></div>
@@ -1381,12 +1375,12 @@
                 <select x-model="fform.action" aria-label="פעולה"><option value="skip">לדלג (רק לשמור)</option><option value="fyi">לידיעה בלבד</option><option value="relevant">תמיד רלוונטי</option></select>
                 <select x-model="fform.project" aria-label="היקף פרויקט"><option value="">כל הפרויקטים</option><template x-for="p in boot.projects.filter(p=>!p.is_default)" :key="p.id"><option :value="p.id" x-text="p.name_he"></option></template></select>
               </div>
-              <label class="fe-chk" x-show="fform.action!=='relevant'"><input type="checkbox" x-model="fform.earlier" data-test="f-earlier-chk"> להחיל גם על מיילים שכבר התקבלו (תוצג בדיקה לפני אישור)</label>
+              <label class="fe-chk" x-show="fform.action!=='relevant'"><input type="checkbox" x-model="fform.earlier" data-test="f-earlier-chk"> גם על מיילים קודמים</label>
               <div class="set-foot"><button type="button" class="btn small" @click="previewFilter()">בדוק את הכלל</button><button type="submit" class="btn small primary" :disabled="!fform.pattern.trim()">הוספת כלל</button></div>
               <small x-show="fprev" x-text="fprev ? 'הכלל היה תופס '+fprev.matches+' מתוך '+fprev.total+' המיילים של '+fprev.days+' הימים האחרונים'+(fprev.examples.length ? ': '+fprev.examples.map(e=>e.subject).join(' · ') : '') : ''"></small>
             </form>
             <details class="set-row set-col set-more"><summary>פרטים</summary>
-              <p>הכללים פועלים לפני שמודל רואה את המייל, בייבוא היומי ובדואר השוטף. כלל חדש חל על מיילים שיגיעו מעכשיו; ↺ מחיל אותו גם על מיילים שכבר התקבלו, ומשימות פתוחות שנוצרו רק מהם עוברות לארכיון אחרי אישור. "לדלג": המייל נשמר וניתן לחיפוש אבל לא מעובד. "לידיעה": רק עובדות, בלי משימות. "תמיד רלוונטי": לעולם לא מסוננים. אפשר גם בצ׳אט: "תסנן מיילים מ-X".</p></details>
+              <p>הכללים פועלים לפני שמודל רואה את המייל, בייבוא היומי ובדואר השוטף. ↺: גם על מיילים קודמים. "לדלג": המייל נשמר וניתן לחיפוש אבל לא מעובד. "לידיעה": רק עובדות, בלי משימות. "תמיד רלוונטי": לעולם לא מסוננים. אפשר גם בצ׳אט: "תסנן מיילים מ-X".</p></details>
           </div>
           <h3 class="set-h">ייבוא יומי ידני</h3>
           <div class="set-group">

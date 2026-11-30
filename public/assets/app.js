@@ -1777,13 +1777,13 @@ function app() {
       const fe = this.fe; if (!fe.id || fe.busy) return; fe.busy = true;
       try {
         const r = await this.api('POST', '/api/filters/' + fe.id + '/earlier', { task_ids: (fe.prev?.tasks || []).filter((t) => fe.sel[t.id]).map((t) => t.id) });
-        fe.done = r; this.toast(`הכלל הוחל על ${r.mails} מיילים` + (r.tasks.length ? `, ${r.tasks.length} משימות עברו לארכיון` : ''));
+        fe.done = r;
         await Promise.all([this.loadFilters(), this.loadLists(), this.loadBoot()]);
       } catch (e) { this.fail(e); } finally { fe.busy = false; }
     },
     async undoEarlier() {
       const fe = this.fe; if (!fe.done || fe.busy) return; fe.busy = true;
-      try { for (const t of fe.done.tasks) await this.api('PATCH', '/api/tasks/' + t.id, { status: t.status_before }); this.toast('המשימות הוחזרו'); this.fe = { id: null, pattern: '', prev: null, sel: {}, busy: false, done: null }; await Promise.all([this.loadLists(), this.loadBoot()]); } catch (e) { this.fail(e); fe.busy = false; }
+      try { for (const t of fe.done.tasks) await this.api('PATCH', '/api/tasks/' + t.id, { status: t.status_before }); this.fe = { id: null, pattern: '', prev: null, sel: {}, busy: false, done: null }; await Promise.all([this.loadLists(), this.loadBoot()]); } catch (e) { this.fail(e); fe.busy = false; }
     },
     closeEarlier() { this.fe = { id: null, pattern: '', prev: null, sel: {}, busy: false, done: null }; },
     async toggleFilter(f) { try { await this.api('PATCH', '/api/filters/' + f.id, { enabled: !f.enabled }); await this.loadFilters(); } catch (e) { this.fail(e); } },
