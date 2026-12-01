@@ -18,6 +18,7 @@
 <script src="/assets/sha256.js"></script>
 <script src="/assets/layout.js"></script>
 <script src="/assets/push.js"></script>
+<script src="/assets/taskview.js"></script>
 <script src="/assets/app.js"></script>
 <script defer src="/assets/vendor/alpine.min.js"></script>
 </head>
@@ -57,8 +58,11 @@
   <span>ההגדרה הראשונית עוד לא הסתיימה</span><button class="btn small primary" @click="go('/setup')">המשך להגדרה</button>
 </div>
 
+<!-- ===== THE TASK VIEW (Settings "תצוגת משימות חדשה"; assets/taskview.js, lib/taskview.js) ===== -->
+<!--#include taskview-->
+
 <!-- ===== HOME ===== -->
-<template x-if="route.name==='home' || route.name==='task'">
+<template x-if="(route.name==='home' || route.name==='task') && !tvOn()">
 <div class="split home-split" :class="{'has-task': route.name==='task'}">
 
   <section class="pane-list" aria-label="רשימת משימות">
@@ -1533,7 +1537,11 @@
       <!-- סטטוסים ודחיפויות -->
       <template x-if="setCat()==='tasks'">
         <div class="set-body">
-          <h3 class="set-h set-h1">סטטוסים</h3>
+          <div class="set-group">
+            <label class="set-row"><span class="set-l"><b>תצוגת משימות חדשה</b></span>
+              <input type="checkbox" class="tgl" :checked="st.task_view" @change="saveSet({task_view: $event.target.checked}).then(() => loadBoot())" data-test="set-task-view"></label>
+          </div>
+          <h3 class="set-h">סטטוסים</h3>
           <div class="set-group">
             <template x-for="s in st.statuses" :key="'s'+s.id"><div class="set-row ren"><span class="dot" :style="'background:'+s.color"></span><input type="text" :value="s.name_he" @change="renameItem('statuses', s, $event.target.value)" aria-label="שם סטטוס"></div></template>
           </div>
@@ -2279,7 +2287,7 @@
   </div>
 </div>
 
-<div class="toast done-toast" x-show="doneUndo" x-cloak x-transition.opacity><span class="dt-msg">✔ הושלם</span><button type="button" class="dt-undo" @click="undoDoneNow()">ביטול</button></div>
+<div class="toast done-toast" x-show="doneUndo" x-cloak x-transition.opacity><span class="dt-msg" x-text="(doneUndo && doneUndo.msg) || '✔ הושלם'">✔ הושלם</span><button type="button" class="dt-undo" @click="undoDoneNow()">ביטול</button></div>
 <div class="toast" :class="{err: toastErr}" x-show="toastMsg" x-transition.opacity><span x-text="toastMsg"></span></div>
 
 <!-- project settings: a real dialog on document.body level (fixed, centered, backdrop), never inside a pane -->

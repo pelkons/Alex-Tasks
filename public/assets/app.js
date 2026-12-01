@@ -52,7 +52,8 @@ const SET_ICONS = {
 
 function app() {
   return {
-    push: MesimotPush.state(), ...MesimotPush.methods, // web push on this device (assets/push.js)
+    push: MesimotPush.state(), ...MesimotPush.methods,
+    tv: MesimotTaskView.state(), ...MesimotTaskView.methods, // the second task view (assets/taskview.js), Settings "תצוגת משימות חדשה" // web push on this device (assets/push.js)
     ready: false, boot: { statuses: [], priorities: [], people: [], projects: [], today: '' },
     route: { name: 'home', id: null }, tasks: [], overdue: [], openTasks: [], attention: [], detail: null, detailError: '',
     filters: { q: '', project: null, assignee: null, status: null, requester: null, priority: null, group: false }, showAttn: false, showFilters: false, 
@@ -80,6 +81,7 @@ function app() {
       this.density = MesimotLayout.density();
       // phone: while the chat sheet is open the page behind it must not scroll (a swipe on the sheet used to move the task list)
       this.$watch('chatOpen', (v) => document.documentElement.classList.toggle('chat-lock', !!v));
+      this.$watch(() => `${this.tvOn()}|${this.route.name}`, () => this.tvBody());
       // the chat panel of a project page shows the project's chat; the choice (project / main) holds while the owner stays on that page
       this.$watch(() => { const c = this.cpCtx(); return c ? c.ref : ''; }, (ref) => { this.cpSel = 'ctx'; if (ref) { if (ref.startsWith('project:')) this.scLoad(ref); this.scScroll(); } });
       for (const k of ['chatText', 'sc.text']) this.$watch(k, () => this.resizeComposers());
@@ -186,6 +188,7 @@ function app() {
       const prev = this.route;
       this.route = r;
       this.editing = null; this.menuOpen = false; this.bkHide(); // the encryption key is never kept when the page changes
+      this.tvEnter(r, prev);
       if (r.name === 'task') {
         if (!prev || prev.id !== r.id) this.detail = null;
         this.detailError = '';
@@ -243,6 +246,7 @@ function app() {
         const a = document.activeElement;
         const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('.pane-card');
         if (this.route.name === 'task' && !typing) await this.loadDetail(true);
+        if (this.tvOn() && !this.tv.mail.open) await this.tvRefresh();
       } catch (e) { /* silent */ }
     },
 
@@ -453,6 +457,7 @@ function app() {
       try {
         await this.api('PATCH', '/api/tasks/' + u.id, { status: u.prev });
         this.enterId = u.id; await Promise.all([this.loadLists(), this.loadBoot()]); setTimeout(() => { this.enterId = null; }, 800);
+        if (this.tvOn()) await this.tvRefresh();
       } catch (e) { this.fail(e); }
     },
     async save(field, val, ev) {
@@ -1095,6 +1100,7 @@ function app() {
           if (fromClaude.length && !this.chatVisible()) { const m = fromClaude[fromClaude.length - 1]; this.toast('אלכס: ' + this.clipText(m.text.replace(/https?:\/\/\S+/g, '').trim(), 90)); }
           this.markSeen();
           if (this.route.name === 'task' && add.some((m) => m.scope === 'task' && m.task_id === this.route.id)) { await this.loadDetail(true); this.scrollTaskFeed(); }
+          this.tvOnChat(add);
           if (stick) this.scrollFeed(); else this.newBelow += add.length;
         }
     },
@@ -1225,12 +1231,12 @@ function app() {
       if (this._rec) { this._rec.stop(); return; }
       const rec = new SR();
       rec.lang = { he: 'he-IL', ru: 'ru-RU', en: 'en-US' }[this.micLang()] || 'he-IL'; rec.interimResults = true; rec.continuous = false;
-      const key = 'chatText';
-      const base = this[key] ? this[key].trimEnd() + ' ' : '';
-      rec.onresult = (ev) => { let t = ''; for (const r of ev.results) t += r[0].transcript; this[key] = base + t; };
-      rec.onend = () => { this.listening = false; this.listeningTask = false; this._rec = null; };
-      rec.onerror = () => { this.listening = false; this._rec = null; this.toast('לא הצלחתי להקליט. נסו שוב', true); };
-      this._rec = rec; this.listening = true; this.listeningTask = target === 'task'; rec.start();
+      const obj = target === 'tv' ? this.tv : this; const key = target === 'tv' ? 'ask' : 'chatText'; // the task view's "מה לשנות" has its own text
+      const base = obj[key] ? obj[key].trimEnd() + ' ' : '';
+      rec.onresult = (ev) => { let t = ''; for (const r of ev.results) t += r[0].transcript; obj[key] = base + t; };
+      rec.onend = () => { this.listening = false; this.listeningTask = false; this.tv.listening = false; this._rec = null; };
+      rec.onerror = () => { this.listening = false; this.tv.listening = false; this._rec = null; this.toast('לא הצלחתי להקליט. נסו שוב', true); };
+      this._rec = rec; this.listening = target !== 'tv'; this.listeningTask = target === 'task'; this.tv.listening = target === 'tv'; rec.start();
     },
     // links to the main or the mirror address stay on whichever host the owner is using now
     localize(t) { let s = String(t || ''); for (const u of [this.boot?.urls?.main, this.boot?.urls?.mirror].filter(Boolean)) { try { s = s.split(new URL(u).origin).join(location.origin); } catch { /* bad url */ } } return s; },
@@ -1544,7 +1550,7 @@ function app() {
     },
     async pickRemind(at) {
       this.picker = null;
-      try { const r = await this.api('PATCH', '/api/tasks/' + this.detail.id, { remind_at: at }); this.toast(r.remind_at ? 'אזכיר לך ' + this.remindLabel(r.remind_at) : 'התזכורת בוטלה'); await Promise.all([this.loadDetail(true), this.loadLists()]); } catch (e) { this.fail(e); }
+      try { const r = await this.api('PATCH', '/api/tasks/' + this.detail.id, { remind_at: at }); this.toast(r.remind_at ? 'אזכיר לך ' + this.remindLabel(r.remind_at) : 'התזכורת בוטלה'); await Promise.all([this.loadDetail(true), this.loadLists(), this.tvRefresh()]); } catch (e) { this.fail(e); }
     },
     async pickDate(v) {
       const t = this.picker.type;
