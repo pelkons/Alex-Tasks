@@ -70,6 +70,8 @@ function app() {
     pp: null, ppErr: '', ppSearch: { q: '', results: [] }, pjSumOpen: false, pjEdit: null, pjAddProc: false, pjFq: '', pjHist: false, pjMore: {}, pjClosedMap: (() => { try { return JSON.parse(localStorage.getItem('pjClosed') || '{}'); } catch (e) { return {}; } })(), projQ: '', showNewProj: false, kNote: '', menuOpen: false,
 
     async init() {
+      // the copy buttons inside chat messages (chatHtml): one listener for every chat on every screen
+      document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('.cp-btn[data-copy]'); if (b) { ev.preventDefault(); ev.stopPropagation(); this.copyText(b.dataset.copy); } }, true);
       // one malformed row or value must never blank a screen: the pure render helpers return a harmless default instead of throwing
       for (const [k, d] of [['pc', '#6b7280'], ['pcol', '#6b7280'], ['pname', ''], ['fmtReceived', ''], ['fmtDate', ''], ['fmtDateTime', ''], ['dayOf', ''], ['clipText', ''], ['isLate', false], ['fmtMoney', '']]) {
         const f = this[k]; if (typeof f !== 'function') continue;
@@ -1250,8 +1252,13 @@ function app() {
         const label = full && all.slice(off + m.length).trimStart().startsWith(full.slice(0, 15)) ? `#${id}` : name(k, id);
         return `<a href="/${k}/${id}" data-go="/${k}/${id}">${label}</a>`;
       });
+      // contact details get a copy button: every email, and a phone after 📞 (the contact block)
+      const cp = (v) => `<span class="cp-v">${v}</span><button type="button" class="cp-btn" data-copy="${v}" aria-label="העתקה" title="העתקה">⧉</button>`;
+      const withCopy = linked.split(/(<a [^>]*>.*?<\/a>)/).map((part, i) => (i % 2 ? part : part
+        .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => cp(m))
+        .replace(/(📞\s*)(\+?\d[\d\s-]{5,}\d)/gu, (m, pre, ph) => pre + cp(ph)))).join('');
       // readable long answers: a list line ("- ", "• ", "1. ") becomes an indented item, an empty line a small paragraph gap
-      const lines = linked.split('\n'); let out = '';
+      const lines = withCopy.split('\n'); let out = '';
       lines.forEach((ln, i) => {
         const li = /^\s*([-•*]|\d{1,2}[.)])\s+(.*)$/.exec(ln);
         if (li) out += `<span class="b-li"><span class="b-bul">${/\d/.test(li[1]) ? li[1] : '•'}</span><span>${li[2]}</span></span>`;

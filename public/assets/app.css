@@ -1900,3 +1900,7 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .ptag:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .mi .ptag { margin: 0; vertical-align: 0; font-size: .78rem; }
 .rbell { display: inline-block; vertical-align: 2px; font-size: .7rem; font-weight: 600; color: var(--muted); margin-inline-end: 6px; white-space: nowrap; }
+/* copy button after an email or phone in a chat message */
+.cp-v { unicode-bidi: isolate; direction: ltr; }
+.cp-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-inline-start: 4px; vertical-align: middle; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); font-size: .85rem; line-height: 1; padding: 0; cursor: pointer; }
+.cp-btn:hover { color: var(--text); border-color: var(--muted); }
