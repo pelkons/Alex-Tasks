@@ -1,4 +1,4 @@
-﻿VERSION = "1.3.0"
+﻿VERSION = "1.4.0"
 APP_NAME = "Alex Link"
 EXE_NAME = "AlexLink.exe"
 MUTEX_NAME = "AlexLink"

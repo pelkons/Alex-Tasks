@@ -75,3 +75,19 @@ For `kind` `reply`, `reply_all` and `forward` the item ALWAYS has a `reply_to` o
 
 ## Failed items: re-send
 A failed item is never retried by the server. The owner re-sends it from its card ("שלח שוב (טיוטה חדשה)", or the Telegram button), which creates a NEW draft (new id, new card, fresh approval, the original found again by the rules above). The connector sees it only after the owner approves it, as a normal approved item.
+
+## Meeting invites (kind `meeting`, Alex Link 1.4.0)
+A `meeting` item is a calendar invitation, not a mail. It has `reply_to: null`, no `bcc`, a `body_text` that may be empty (no signature is added) and a `meeting` object, which is part of the content hash (only for this kind, so mail hashes are unchanged):
+
+```
+"meeting": { "start_local": "2026-12-09T12:30", "tz": "Asia/Jerusalem", "start_utc": "2026-12-09T10:30:00.000Z", "duration_min": 60, "location": "",
+             "recurrence": null | { "type": "weekly", "interval": 1, "days": ["wed"], "until": "YYYY-MM-DD" | null, "count": n | null } }
+```
+
+The connector creates an `AppointmentItem` (`CreateItem(1)`), sets `MeetingStatus = 1`, adds `to` as required and `cc` as optional attendees, sets the time in the meeting's zone (`StartTimeZone` = "Israel Standard Time", `StartInStartTimeZone` = `start_local`), the location, the weekly pattern (`olRecursWeekly`, `DayOfWeekMask` sun=1 … sat=64, `Interval`, `PatternEndDate` / `Occurrences` / `NoEndDate`), the body and the files. Before `Send()` it re-checks attendees, subject, location, time, length, recurrence and files against the payload. A connector older than 1.4.0 refuses the kind and the item is reported as failed.
+
+Test vector (no body, weekly on Wednesday, no end):
+```
+canonical_json = {"attachments":[],"bcc":[],"body_html":"","body_text":"","cc":[],"from":"dana@exconstruct.example","kind":"meeting","meeting":{"duration_min":60,"location":"","recurrence":{"count":null,"days":["wed"],"interval":1,"type":"weekly","until":null},"start_local":"2026-12-09T12:30","start_utc":"2026-12-09T10:30:00.000Z","tz":"Asia/Jerusalem"},"orig_entry_id":null,"orig_internet_message_id":null,"subject":"ישיבת ביצוע","to":[{"email":"yael@client.example","name":""}]}
+content_hash   = 3800642ff48a7c5c7a2f3d4b8f1e8d41a31072b2e1aecfe8ecd9395470cb55f8
+```

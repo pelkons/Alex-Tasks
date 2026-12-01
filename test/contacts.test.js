@@ -67,3 +67,14 @@ test('contacts in the chat: the assistant\'s reply in a chat run gets the block;
   const sys = chat.sendChat(a, { text: 'דנה שלחה מייל חדש.' }, { agent: true });
   assert.ok(!String(sys.text || '').includes(MARK), 'no open chat run: unchanged');
 });
+
+test('contacts: a machine address (calendar@, no-reply@) is not a person and never shows in the block', () => {
+  const ppl = [
+    { id: 50, name_he: 'יומן', name_en: 'calendar', role: 'contact', emails: ['calendar@builder.example'], phones: [] },
+    { id: 51, name_he: 'תמר כהן', role: 'contact', emails: ['tamar@builder.example', 'do-not-reply@plans.example'], phones: [] },
+  ];
+  const out = withContacts('אין לי כלי שיוצר זימון ביומן Outlook.', ['תכין זימון ביומן'], ppl);
+  assert.ok(!out.includes(MARK), out);
+  const t = withContacts('תמר כהן אישרה.', ['מה עם תמר כהן?'], ppl);
+  assert.ok(t.includes('tamar@builder.example') && !t.includes('do-not-reply@'), t);
+});

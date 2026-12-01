@@ -104,6 +104,7 @@ const USAGE = `mesimot <command>
   bulk request|estimate --job style|profile|facts|files|signature [--days 30]   (MASS work: the owner sees the estimate and chooses; never start mass work any other way)
   style analyse [--top 5] [--yes] [--person "A,B"] [--group G [--classify "what the group is"] [--domains a.com,b.com]] [--role boss|unknown|pm|internal|external] [--default] [--force] [--dry]   (PROPOSED styles from your own sent mail; owner only)   style try --to .. --say .. [--style KEY]   (a dry draft, also in a proposed style)
   outbox draft --to "a@b.com, Name (c@d.com)" --subject S --body TEXT [--kind new|reply|reply_all|forward] [--reply-email EMAILID] [--cc ..] [--bcc ..] [--attach FILEID,..] [--task ID] [--send-at "DD/MM/YYYY HH:mm" (only when the owner asked to send later)] | update <id> ... | cancel <id> | list | show <id>   (DRAFTS only: the owner approves with a button)
+  outbox draft --kind meeting --to "a@b.com, c@d.com" [--cc optional@x.com] --subject S --start "DD/MM/YYYY HH:mm" [--duration 60] [--location X] [--repeat weekly [--days wed,thu] [--until DD/MM/YYYY | --count N] [--interval 2]] [--body TEXT]   (a real Outlook MEETING INVITE with attendees; body optional)
   drive status [job] | save <fileid,..> [--project P --subfolder S --name N] | list [path] [--project P] | mkdir <path> | move <path> --to <folder> | rename <path> --name N | delete <path> | cancel <job>   (the owner's work folder (OneDrive...): ONLY when he asks; delete asks him with a card)
   confirm task-delete <id> | project-delete <project> --tasks move:<project>|unassign|delete | person-delete <id> | protocol-delete <id>   (asks the owner with two buttons; his "yes" moves it to the recycle bin)
   trash list [--kind task|project|person|protocol|calendar|chat|filter] | restore <trash id> | delete <trash id> | empty   (recycle bin; delete and empty are PERMANENT: they ask the owner like confirm)
@@ -370,6 +371,7 @@ async function main() {
     case 'outbox': { // outgoing mail: DRAFTS only. There is no approve and no send command: the owner approves the exact content with a button on the card.
       const flds = () => { const b = {}; if (opt.json) { try { Object.assign(b, JSON.parse(opt.json)); } catch { fail('--json is not valid JSON'); } }
         for (const k of ['kind', 'to', 'cc', 'bcc', 'subject', 'body', 'attach', 'task']) if (opt[k] !== undefined && opt[k] !== true) b[k] = opt[k];
+        for (const k of ['start', 'duration', 'location', 'repeat', 'days', 'until', 'count', 'interval']) if (opt[k] !== undefined && opt[k] !== true) b[k] = opt[k];
         if (opt['reply-email'] !== undefined) b.reply_email = opt['reply-email']; if (opt['send-at'] !== undefined) b.send_at = opt['send-at'] === true ? null : opt['send-at']; if (opt['no-card']) b.submit = false; if (opt.long) b.long = true; return b; };
       if (sub === 'draft') return out(await api('POST', '/api/outbox', flds()));
       if (sub === 'update') { if (!arg) fail('usage: outbox update <id> [--to ...] [--subject ...] [--body ...]'); return out(await api('PATCH', `/api/outbox/${arg}`, flds())); }

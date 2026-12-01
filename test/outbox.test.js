@@ -278,3 +278,33 @@ test('the assistant cannot schedule through the API without the owner approving:
   assert.equal(d.status, 'pending');
   assert.equal(L.outbox.approvedList().items.length, 0);
 });
+
+test('meeting invite: kind meeting carries when/how long/where/weekly recurrence in the signed content; body optional; card says זימון; mail hashes are unchanged', () => {
+  const L = lib(); enable(L);
+  // the next Wednesday at least 3 days ahead, 12:30 Israel time
+  const d0 = new Date(Date.now() + 3 * 86400000); while (d0.getUTCDay() !== 3) d0.setUTCDate(d0.getUTCDate() + 1);
+  const dmy = `${String(d0.getUTCDate()).padStart(2, '0')}/${String(d0.getUTCMonth() + 1).padStart(2, '0')}/${d0.getUTCFullYear()}`;
+  const m = L.outbox.create(L.a, { kind: 'meeting', to: 'yael@client.example, ron@client.example', subject: 'ישיבת ביצוע', start: `${dmy} 12:30`, duration: 60, location: 'באתר', repeat: 'weekly' });
+  assert.equal(m.kind, 'meeting'); assert.equal(m.status, 'pending');
+  assert.equal(m.meeting.start_local.slice(11), '12:30'); assert.equal(m.meeting.duration_min, 60);
+  assert.deepEqual(m.meeting.recurrence, { type: 'weekly', interval: 1, days: ['wed'], until: null, count: null });
+  const c = card(L, m.id).text;
+  assert.match(c, /^📅 זימון לפגישה #\d+ לאישור/); assert.match(c, /מתי: רביעי \d\d\/\d\d\/\d{4} 12:30–13:30/); assert.match(c, /חזרה: כל שבוע ביום רביעי, ללא תאריך סיום/); assert.match(c, /מיקום: באתר/);
+  assert.ok(!c.includes('────────'), 'no body, no body block');
+  // the connector recomputes the hash; meeting is part of it
+  L.outbox.approve(L.owner, m.id, m.hash_short, 'web');
+  const p = L.outbox.approvedList().items[0];
+  assert.equal(p.reply_to, null); assert.equal(p.body_text, ''); assert.equal(p.body_html, '');
+  const re = canon({ kind: p.kind, from: p.from, to: p.to, cc: p.cc, bcc: p.bcc, subject: p.subject, body_text: p.body_text, body_html: p.body_html, attachments: [], orig_entry_id: p.orig_entry_id, orig_internet_message_id: p.orig_internet_message_id, meeting: p.meeting });
+  assert.equal(crypto.createHash('sha256').update(re).digest('hex'), p.content_hash);
+  // changing the time is a change of the approved content
+  const u = L.outbox.update(L.a, m.id, { start: `${dmy} 13:00` }); assert.equal(u.status, 'pending'); assert.notEqual(u.hash_short, m.hash_short); assert.equal(u.meeting.recurrence.days[0], 'wed');
+  const u2 = L.outbox.update(L.a, m.id, { until: '31/12/2030' }); assert.equal(u2.meeting.recurrence.until, '2030-12-31');
+  // refusals
+  assert.throws(() => L.outbox.create(L.a, { kind: 'meeting', to: 'a@b.example', subject: 'x' }), /חסר מועד/);
+  assert.throws(() => L.outbox.create(L.a, { kind: 'meeting', to: 'a@b.example', subject: 'x', start: '01/01/2020 10:00' }), /כבר עבר/);
+  assert.throws(() => L.outbox.create(L.a, { kind: 'meeting', to: 'a@b.example', subject: 'x', start: `${dmy} 10:00`, repeat: 'weekly', days: 'thu' }), /אינה באחד מימי החזרה/);
+  // a plain mail's payload has no meeting key (old connectors keep verifying old mails)
+  const d = draft(L); L.outbox.approve(L.owner, d.id, d.hash_short, 'web');
+  assert.ok(!('meeting' in L.outbox.approvedList().items.find((x) => x.id === d.id)));
+});

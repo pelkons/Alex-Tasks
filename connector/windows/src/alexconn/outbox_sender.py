@@ -1,6 +1,8 @@
 """Alex outbox -> Outlook sender.
 
 Sends mail the owner approved on a card in Alex, through the running classic Outlook.
+Kind "meeting" is a calendar invitation (an AppointmentItem with attendees and an optional
+weekly recurrence), approved the same way.
 Contract: docs/OUTBOX-CONNECTOR.md in the Alex-Tasks repository.
 
 Each item is checked locally before anything else (HMAC signature, content hash,
@@ -41,6 +43,13 @@ SIG_PREFIX = "mesimot-outbox-v1"
 MAX_APPROVAL_AGE = dt.timedelta(hours=24)
 LOCAL_DAILY_CAP = 20
 OL_MAIL_ITEM = 0
+OL_APPOINTMENT_ITEM = 1
+OL_MEETING = 1            # AppointmentItem.MeetingStatus: a meeting with attendees
+OL_RECURS_WEEKLY = 1
+OL_REQUIRED, OL_OPTIONAL = 1, 2
+DAY_MASK = {"sun": 1, "mon": 2, "tue": 4, "wed": 8, "thu": 16, "fri": 32, "sat": 64}
+MEETING_TZ_WINDOWS = {"Asia/Jerusalem": "Israel Standard Time"}
+KINDS = ("new", "reply", "reply_all", "forward", "meeting")
 OL_TO, OL_CC, OL_BCC = 1, 2, 3
 OL_DISCARD = 1
 OL_BY_VALUE = 1
@@ -78,6 +87,8 @@ def hash_payload(item):
         "subject": item.get("subject"),
         "to": _people(item.get("to")),
     }
+    if item.get("kind") == "meeting":  # only meetings carry it, so mail hashes stay as they were
+        payload["meeting"] = item.get("meeting")
     return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
 
 
@@ -99,7 +110,7 @@ def verify(item, key, now=None):
     for field in ("id", "kind", "content_hash", "approved_at", "approval_sig"):
         if item.get(field) in (None, ""):
             raise Refused(f"missing field {field}")
-    if item["kind"] not in ("new", "reply", "reply_all", "forward"):
+    if item["kind"] not in KINDS:
         raise Refused(f"unknown kind {item['kind']!r}")
     sig = expected_sig(key, item["id"], item["content_hash"], item["approved_at"])
     if not hmac.compare_digest(sig, str(item["approval_sig"]).lower()):
@@ -113,6 +124,46 @@ def verify(item, key, now=None):
         raise Refused("approval time is in the future")
     if not (item.get("to") or item.get("cc") or item.get("bcc")):
         raise Refused("no recipients")
+    if item["kind"] == "meeting":
+        meeting_times(item)  # raises Refused when the meeting block is not usable
+
+
+def meeting_times(item):
+    """(start as a naive wall-clock datetime in the meeting's zone, minutes, recurrence or None)."""
+    m = item.get("meeting")
+    if not isinstance(m, dict):
+        raise Refused("meeting details are missing")
+    if item.get("bcc"):
+        raise Refused("a meeting has no Bcc")
+    try:
+        start = dt.datetime.strptime(str(m.get("start_local")), "%Y-%m-%dT%H:%M")
+        minutes = int(m.get("duration_min"))
+    except (TypeError, ValueError):
+        raise Refused("meeting start or duration is not valid")
+    if not 5 <= minutes <= 1440:
+        raise Refused("meeting duration is out of range")
+    rec = m.get("recurrence")
+    if rec is not None:
+        if not isinstance(rec, dict) or rec.get("type") != "weekly":
+            raise Refused("unsupported recurrence")
+        days = rec.get("days") or []
+        if not days or any(d not in DAY_MASK for d in days):
+            raise Refused("recurrence days are not valid")
+        if not 1 <= int(rec.get("interval") or 0) <= 12:
+            raise Refused("recurrence interval is out of range")
+    return start, minutes, rec
+
+
+def day_mask(days):
+    mask = 0
+    for d in days:
+        mask |= DAY_MASK[d]
+    return mask
+
+
+def wall(value):
+    """A COM date as "YYYY-MM-DDTHH:MM" wall-clock text (pywin32 labels local times as UTC)."""
+    return f"{value.year:04d}-{value.month:02d}-{value.day:02d}T{value.hour:02d}:{value.minute:02d}"
 
 
 # ---------------------------------------------------------------- state
@@ -271,6 +322,101 @@ def check_mail(mail, item, files):
         raise Refused("attachments do not match the approval")
 
 
+def build_meeting(ns, item, files):
+    """A meeting invitation: attendees (To = required, Cc = optional), time in the meeting's zone,
+    optional weekly recurrence, location, plain-text body and the approved files."""
+    start, minutes, rec = meeting_times(item)
+    m = item["meeting"]
+    app = ns.Application
+    appt = app.CreateItem(OL_APPOINTMENT_ITEM)
+    appt.MeetingStatus = OL_MEETING
+    appt.Subject = item.get("subject") or ""
+    appt.Location = m.get("location") or ""
+    for field, rtype in (("to", OL_REQUIRED), ("cc", OL_OPTIONAL)):
+        for p in item.get(field) or []:
+            r = appt.Recipients.Add(p["email"].strip())
+            r.Type = rtype
+    if not appt.Recipients.ResolveAll():
+        raise Refused("some attendees could not be resolved")
+    # the time is the owner's wall clock in the meeting's zone, whatever zone this PC is in
+    tz = oc.safe(lambda: app.TimeZones.Item(MEETING_TZ_WINDOWS.get(m.get("tz"), "")))
+    if tz is not None:
+        appt.StartTimeZone = tz
+        appt.EndTimeZone = tz
+        appt.StartInStartTimeZone = start
+        appt.EndInEndTimeZone = start + dt.timedelta(minutes=minutes)
+    else:
+        log.warning("outbox %s: time zone %s not found, using this PC's zone", item["id"], m.get("tz"))
+        appt.Start = start
+        appt.Duration = minutes
+    if rec:
+        pat = appt.GetRecurrencePattern()
+        pat.RecurrenceType = OL_RECURS_WEEKLY
+        pat.DayOfWeekMask = day_mask(rec["days"])
+        pat.Interval = int(rec.get("interval") or 1)
+        pat.PatternStartDate = dt.datetime(start.year, start.month, start.day)
+        pat.StartTime = start
+        pat.Duration = minutes
+        if rec.get("until"):
+            pat.PatternEndDate = dt.datetime.strptime(rec["until"], "%Y-%m-%d")
+        elif rec.get("count"):
+            pat.Occurrences = int(rec["count"])
+        else:
+            pat.NoEndDate = True
+    for path, display in files:
+        appt.Attachments.Add(str(path), OL_BY_VALUE, 1, display)
+    if item.get("body_text"):
+        appt.Body = item["body_text"]
+    return appt
+
+
+def check_meeting(appt, item, files):
+    """Re-checks attendees, subject, time, recurrence and files against the payload before Send()."""
+    start, minutes, rec = meeting_times(item)
+    organizer = (item.get("from") or "").strip().lower()
+    want = {t: sorted(p["email"].strip().lower() for p in item.get(f) or [])
+            for f, t in (("to", OL_REQUIRED), ("cc", OL_OPTIONAL))}
+    have = {OL_REQUIRED: [], OL_OPTIONAL: []}
+    for i in range(1, appt.Recipients.Count + 1):
+        r = appt.Recipients.Item(i)
+        addr = smtp_of_recipient(r)
+        if addr == organizer and addr not in want[OL_REQUIRED] + want[OL_OPTIONAL]:
+            continue  # Outlook may list the organizer
+        have.setdefault(r.Type, []).append(addr)
+    for t in have:
+        have[t].sort()
+    for t, name in ((OL_REQUIRED, "Attendees"), (OL_OPTIONAL, "Optional attendees")):
+        if have.get(t, []) != want[t]:
+            raise Refused(f"{name} do not match the approval")
+    if any(have.get(t) for t in have if t not in (OL_REQUIRED, OL_OPTIONAL)):
+        raise Refused("unexpected attendees")
+    if (appt.Subject or "") != (item.get("subject") or ""):
+        raise Refused("subject does not match the approval")
+    if (appt.Location or "") != (item["meeting"].get("location") or ""):
+        raise Refused("location does not match the approval")
+    got = oc.safe(lambda: appt.StartInStartTimeZone) or appt.Start
+    if wall(got) != start.strftime("%Y-%m-%dT%H:%M"):
+        raise Refused("meeting time does not match the approval")
+    if int(appt.Duration) != minutes:
+        raise Refused("meeting length does not match the approval")
+    if bool(appt.IsRecurring) != bool(rec):
+        raise Refused("recurrence does not match the approval")
+    if rec:
+        pat = appt.GetRecurrencePattern()
+        if (pat.RecurrenceType != OL_RECURS_WEEKLY or pat.DayOfWeekMask != day_mask(rec["days"])
+                or pat.Interval != int(rec.get("interval") or 1)):
+            raise Refused("recurrence does not match the approval")
+        if rec.get("until") and wall(pat.PatternEndDate)[:10] != rec["until"]:
+            raise Refused("recurrence end does not match the approval")
+        if rec.get("count") and pat.Occurrences != int(rec["count"]):
+            raise Refused("number of meetings does not match the approval")
+        if not rec.get("until") and not rec.get("count") and not pat.NoEndDate:
+            raise Refused("recurrence end does not match the approval")
+    real = sorted(appt.Attachments.Item(i).FileName for i in range(1, appt.Attachments.Count + 1))
+    if real != sorted(display for _, display in files):
+        raise Refused("attachments do not match the approval")
+
+
 def find_sent_copy(ns, subject, since):
     """EntryID of the copy in Sent Items (waits a little for Outlook to move it there)."""
     sent = ns.GetDefaultFolder(oc.OL_FOLDER_SENT)
@@ -350,8 +496,12 @@ def process(item, ns, srv, key, ost, cfg, no_send, save):
                 raise Refused(f"attachment {display} does not match its sha256/size")
             files.append((path, display))
 
-        mail = build_mail(ns, item, files)
-        check_mail(mail, item, files)
+        if item["kind"] == "meeting":
+            mail = build_meeting(ns, item, files)
+            check_meeting(mail, item, files)
+        else:
+            mail = build_mail(ns, item, files)
+            check_mail(mail, item, files)
 
         if no_send:
             preview = cfg["data_dir"] / "no-send"
@@ -360,7 +510,9 @@ def process(item, ns, srv, key, ost, cfg, no_send, save):
                       for i in range(1, mail.Recipients.Count + 1)]
             (preview / f"{item_id}.html").write_text(
                 f"<!-- subject: {html.escape(mail.Subject)} | recipients: {recips} | "
-                f"attachments: {mail.Attachments.Count} -->\n" + mail.HTMLBody, encoding="utf-8")
+                f"attachments: {mail.Attachments.Count} -->\n"
+                + (oc.safe(lambda: mail.HTMLBody) or html.escape(oc.safe(lambda: mail.Body) or "")),
+                encoding="utf-8")
             mail.Close(OL_DISCARD)
             mail = None
             log.info("outbox %s: NO-SEND mode, built and checked, discarded", item_id)
