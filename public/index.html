@@ -1974,7 +1974,7 @@
         <a class="tchip-top" data-test="scope-chip" x-show="m.scope==='entity' && m.scope_path" @click.prevent="go(m.scope_path)" href="#" x-text="'📌 '+(m.scope_label||'')"></a>
         <div class="b-head"><span class="actor" :class="{claude: m.author==='claude'}" x-text="m.author==='claude' ? assistantName() : ownerName()"></span><span class="web-mark" x-show="m.web" title="תשובה מחיפוש באינטרנט" aria-label="תשובה מחיפוש באינטרנט">🌐</span> <span x-text="fmtDateTime(m.created_at)"></span><span class="tg-tag" x-show="m.channel==='telegram'">טלגרם</span></div>
         <span class="msg-act" x-show="!m.import_id" @click.outside="if(msgMenu===m.id) msgMenu=null"><button type="button" class="icon-btn msg-dots" @click.stop="msgMenu = (msgMenu===m.id ? null : m.id)" aria-label="פעולות להודעה" title="פעולות להודעה">⋯</button>
-                    <span class="msg-menu" x-show="msgMenu===m.id" x-cloak><button type="button" @click="startReply(m)">השב</button><button type="button" x-show="m.author==='owner'" @click="startEdit(m)">ערוך</button><button type="button" @click="askDelete(m)">מחק</button></span></span>
+                    <span class="msg-menu" x-show="msgMenu===m.id" x-cloak><button type="button" @click="startReply(m)">השב</button><button type="button" x-show="m.author==='owner'" @click="startEdit(m)">ערוך</button><button type="button" @click="askDelete(m)">מחק</button><button type="button" @click="askDev(m)" data-test="to-dev">לקלוד 🛠</button></span></span>
         <span class="edited-mark" x-show="m.edited">נערך</span>
         <div class="imp-card" x-show="m.import" x-cloak>
           <template x-if="m.import && m.import.archive">
@@ -2128,7 +2128,7 @@
         <a class="tchip-top" x-show="cpCtx() && cpCtx().kind==='project' && m.scope==='task' && m.task_title" href="#" @click.prevent="openTask(m.task_id)" x-text="'📌 #'+m.task_id+' '+(m.task_title||'')" title="השיחה הזאת נכתבה בתוך המשימה"></a>
         <div class="b-head"><span class="actor" :class="{claude: m.author==='claude'}" x-text="m.author==='claude' ? assistantName() : ownerName()"></span><span class="b-time" x-text="hm(m.created_at)" :title="fmtDateTime(m.created_at)"></span><span class="edited-mark" x-show="m.edited">נערך</span>
           <span class="msg-act" x-show="!m.import_id" @click.outside="if(msgMenu===m.id) msgMenu=null"><button type="button" class="icon-btn msg-dots" @click.stop="msgMenu = (msgMenu===m.id ? null : m.id)" aria-label="פעולות להודעה" title="פעולות להודעה">⋯</button>
-            <span class="msg-menu" x-show="msgMenu===m.id" x-cloak><button type="button" x-show="m.author==='owner'" @click="startEdit(m)">ערוך</button><button type="button" @click="askDelete(m)">מחק</button></span></span></div>
+            <span class="msg-menu" x-show="msgMenu===m.id" x-cloak><button type="button" x-show="m.author==='owner'" @click="startEdit(m)">ערוך</button><button type="button" @click="askDelete(m)">מחק</button><button type="button" @click="askDev(m)" data-test="to-dev">לקלוד 🛠</button></span></span></div>
         <template x-if="editing && editing.id===m.id"><div class="msg-edit"><textarea class="edit-in" x-model="editing.text" rows="3" @keydown.enter="if(!$event.shiftKey && !$event.isComposing){ $event.preventDefault(); saveEdit(); }" @keydown.escape.stop="cancelEdit()" x-init="$nextTick(() => $el.focus())"></textarea><div class="muted sm">Enter לשמירה, Esc לביטול</div></div></template>
         <details class="sup-reply" x-show="m.superseded && !(editing && editing.id===m.id)"><summary>תשובה קודמת (הוחלפה)</summary><div class="b-text" x-html="chatHtml(m.text, m.refs)"></div></details>
         <div class="b-text" x-show="!m.confirm && !m.superseded && !(editing && editing.id===m.id)" x-html="chatHtml(m.text, m.refs)" @click="chatClick($event)"></div>
@@ -2173,6 +2173,15 @@
   </div>
 </div>
 <div class="purge-undo" x-show="purgeUndo && purgeLeft()>0" x-cloak role="status" aria-live="polite"><span x-text="'הועבר לסל: '+(purgeUndo ? clipText(purgeUndo.title, 90) : '')"></span><button class="btn small" @click="undoPurge(purgeUndo)">בטל</button></div>
+
+<div class="picker-bg" x-show="devDlg" x-cloak @click.self="devDlg=null" @keydown.escape.window="devDlg=null">
+  <div class="picker del-dlg" role="dialog" aria-modal="true" x-show="devDlg" data-test="dev-dlg">
+    <div class="pk-head"><b>לקלוד 🛠</b><button class="icon-btn" @click="devDlg=null" aria-label="סגירה">✕</button></div>
+    <p class="muted" x-text="devDlg ? clipText(devDlg.m.text, 120) : ''"></p>
+    <template x-if="devDlg"><textarea class="edit-in" rows="3" x-model="devDlg.note" placeholder="מה לתקן? (לא חובה)" aria-label="מה לתקן"></textarea></template>
+    <div class="btnrow"><button class="btn primary" @click="sendDev()" :disabled="devDlg && devDlg.busy">שלח</button><button class="btn" @click="devDlg=null">ביטול</button></div>
+  </div>
+</div>
 
 <div class="picker-bg" x-show="delDlg" x-cloak @click.self="delDlg=null" @keydown.escape.window="delDlg=null">
   <div class="picker del-dlg" role="dialog" aria-modal="true" x-show="delDlg">
