@@ -8,11 +8,48 @@
   const norm = (s) => String(s == null ? '' : s).replace(/\r\n/g, '\n');
   const sameList = (a, b) => JSON.stringify((a || []).map((x) => String(x.email || x.name || x).toLowerCase())) === JSON.stringify((b || []).map((x) => String(x.email || x.name || x).toLowerCase()));
 
+  // standard line icons (24px grid, stroke 2, the same family as the rest of the site)
+  const P = {
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    send: '<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    note: '<path d="M4 4h16v12l-4 4H4z"/><path d="M16 20v-4h4"/>',
+    clip: '<path d="M21 11 12 20a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8L15 6"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  };
+  const ICON = (n, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
+
   window.MesimotTaskView = {
-    state: () => ({ seg: readSeg(), q: '', list: [], loaded: false, d: null, more: false, ask: '', askId: 0, askReply: '', listening: false,
+    state: () => ({ seg: readSeg(), q: '', list: [], loaded: false, d: null, more: false, ask: '', askId: 0, askReply: '', listening: false, pop: null,
       mail: { open: false, to: null, cc: [], atts: [], subject: '', body: '', typed: false, ai: false, after: 'wait', drafting: false, draftId: null, since: '', reply: null, sending: false, pick: false, pq: '', err: '' } }),
     methods: {
       tvOn() { return !!(this.boot && this.boot.task_view); },
+      tvIc(n, size) { return ICON(n, size); },
+      // a tap on the task that is already open does nothing (it never closes it)
+      tvPick(t) { if (this.route.name === 'task' && this.route.id === t.id) return; this.openTask(t.id); },
+      // date and time of a real event (the mail reached Outlook, the owner wrote)
+      tvWhen(iso) { if (!iso) return ''; try { const p = jerusalemParts(new Date(iso)); return `${p.day}/${p.month} ${p.hour}:${p.minute}`; } catch (e) { return ''; } },
+      tvSrcLabel(s) { if (!s) return ''; if (s.kind === 'email') return s.who; if (s.kind === 'chat') return 'ההודעה שלך' + (s.channel === 'telegram' ? ' בטלגרם' : ''); if (s.kind === 'manual') return 'נוספה על ידך'; return 'אלכס'; },
+      tvRelLabel(r) { return r.closed ? r.status : (r.status || ''); },
+      // one item of the source / "מה קרה" in a popup: a mail is loaded whole (who, to, text, files, the earlier messages); a message or a note is shown as it is
+      async tvOpen(i) {
+        if (!i) return;
+        if (i.email_id) {
+          this.tv.pop = { loading: true, email_id: i.email_id, who: i.who, at: i.at, to: [], subject: '', body: '', quoted: '', files: [] };
+          try { const m = await this.api('GET', '/api/taskview/mail/' + i.email_id); if (this.tv.pop && this.tv.pop.email_id === i.email_id) this.tv.pop = { ...m, email_id: m.id, loading: false }; }
+          catch (e) { this.tv.pop = null; this.fail(e); }
+          return;
+        }
+        if (i.body || i.text) this.tv.pop = { who: i.who, at: i.at, to: i.to ? [i.to] : [], subject: i.subject || '', body: i.body || i.text, quoted: '', files: [], chat: i.kind === 'chat' || i.msg_id ? true : false };
+      },
+      tvKindIc(k) { return k === 'mail' || k === 'sent' || k === 'email' ? 'mail' : k === 'chat' ? 'chat' : k === 'note' ? 'note' : k === 'status' ? 'check' : 'user'; },
       // the page classes of the view (the phone's task screen hides the bottom bar and the chat button). On <html>, never <body>: layout.js watches the body's
       // classes and its classList.remove() on a body WITH a class attribute fires its own observer again (an endless loop)
       tvBody() { const on = this.tvOn() && (this.route.name === 'home' || this.route.name === 'task'); const b = document.documentElement.classList; if (b.contains('tv-on') !== on) b.toggle('tv-on', on); const tk = on && this.route.name === 'task'; if (b.contains('tv-task') !== tk) b.toggle('tv-task', tk); },
@@ -58,7 +95,7 @@
       async tvRefresh() { if (!this.tvOn()) return; await Promise.all([this.tvLoad(), this.route.name === 'task' ? this.tvLoadDetail() : null]); },
       tvEnter(r, prev) {
         if (!this.tvOn() || (r.name !== 'home' && r.name !== 'task')) return;
-        if (!prev || prev.id !== r.id) { this.tv.d = null; this.tv.more = false; this.tv.askId = 0; this.tv.askReply = ''; this.tv.ask = ''; this.tvMailReset(); }
+        if (!prev || prev.id !== r.id) { this.tv.d = null; this.tv.more = false; this.tv.askId = 0; this.tv.askReply = ''; this.tv.ask = ''; this.tv.pop = null; this.tvMailReset(); }
         this.tvRefresh();
       },
       tvTask() { return this.route.name === 'task' ? (this.tv.list.find((t) => t.id === this.route.id) || (this.detail && this.detail.id === this.route.id ? this.detail : null)) : null; },
@@ -71,25 +108,31 @@
         if (ev && ev.currentTarget) ev.currentTarget.disabled = true;
         try {
           await this.api('PATCH', '/api/tasks/' + t.id, { status: done.id });
-          this.tvUndo(t, prev, '✔ נסגרה');
+          this.tvUndo(t, prev, 'נסגרה');
+          if (this.route.name === 'task' && this.route.id === t.id) this.tvLeave(t.id);
           this.tv.list = this.tv.list.filter((x) => x.id !== t.id);
-          if (this.route.name === 'task' && this.route.id === t.id) this.go('/');
           this.tvLoad(); this.loadBoot().catch(() => {});
         } catch (e) { this.fail(e); } finally { if (ev && ev.currentTarget) ev.currentTarget.disabled = false; }
+      },
+      // leave a task that is done: on a wide screen the next one in the list opens (never an empty pane), on a phone back to the list
+      tvLeave(id) {
+        const rows = this.tvRows(); const i = rows.findIndex((x) => x.id === id);
+        const next = rows.filter((x) => x.id !== id)[Math.max(0, i)] || null;
+        if (next && window.matchMedia && window.matchMedia('(min-width: 900px)').matches) this.openTask(next.id); else this.go('/');
       },
       tvUndo(t, prev, msg) { this.doneUndo = { id: t.id, prev, title: t.title, msg }; clearTimeout(this._doneT); this._doneT = setTimeout(() => { this.doneUndo = null; }, 5000); },
       async tvWait() {
         const t = this.tvTask(); if (!t) return;
         const st = this.boot.statuses.find((s) => s.name_he === 'ממתין'); if (!st) return;
-        try { await this.api('PATCH', '/api/tasks/' + t.id, { status: st.id }); this.toast('⏳ מחכה'); await Promise.all([this.tvRefresh(), this.loadDetail(true)]); } catch (e) { this.fail(e); }
+        try { await this.api('PATCH', '/api/tasks/' + t.id, { status: st.id }); this.toast('מחכה'); await Promise.all([this.tvRefresh(), this.loadDetail(true)]); } catch (e) { this.fail(e); }
       },
       tvSnooze(ev) { if (this.detail && this.route.name === 'task' && this.detail.id === this.route.id) this.openPicker('remind', ev); },
       async tvAccept() {
         const t = this.tvTask(); if (!t) return;
         try {
           const r = await this.api('POST', `/api/taskview/${t.id}/suggestion/accept`, {});
-          if (r.closed) this.tvUndo(t, r.prev_status, r.verdict === 'obsolete' ? '✔ בוטלה' : '✔ נסגרה');
-          this.go('/'); this.tvLoad(); this.loadBoot().catch(() => {});
+          if (r.closed) this.tvUndo(t, r.prev_status, r.verdict === 'obsolete' ? 'בוטלה' : 'נסגרה');
+          this.tvLeave(t.id); this.tvLoad(); this.loadBoot().catch(() => {});
         } catch (e) { this.fail(e); }
       },
       async tvDismiss() {
@@ -172,9 +215,9 @@
           const a = await this.api('POST', `/api/outbox/${v.id}/approve`, { hash: v.content_hash });
           if (a.status !== 'approved') throw new Error('השליחה לא אושרה');
           const r = await this.api('POST', `/api/taskview/${t.id}/after-send`, { outbox_id: v.id, after: m.after });
-          this.tvUndo(t, r.prev_status, m.after === 'close' ? '✉ נשלח · נסגרה' : '✉ נשלח · מחכה');
+          this.tvUndo(t, r.prev_status, m.after === 'close' ? 'נשלח · נסגרה' : 'נשלח · מחכה');
           this.tvMailReset();
-          if (m.after === 'close') this.go('/');
+          if (m.after === 'close') this.tvLeave(t.id);
           await Promise.all([this.tvRefresh(), this.loadDetail(true)]); this.loadBoot().catch(() => {});
         } catch (e) { m.err = e && e.message ? e.message : 'השליחה נכשלה'; } finally { m.sending = false; }
       },

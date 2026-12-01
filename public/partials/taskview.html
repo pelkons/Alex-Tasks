@@ -5,7 +5,7 @@
     <div class="tv-top">
       <h1>משימות <small x-text="tv.list.length + ' פתוחות'"></small></h1>
       <div class="tv-seg" role="tablist">
-        <button type="button" class="ok" :class="{on: tv.seg==='sugg'}" @click="tvSetSeg('sugg')" data-test="tv-seg-sugg">✓ אולי נפתרו<b x-text="tvCount('sugg')"></b></button>
+        <button type="button" class="ok" :class="{on: tv.seg==='sugg'}" @click="tvSetSeg('sugg')" data-test="tv-seg-sugg">אולי נפתרו<b x-text="tvCount('sugg')"></b></button>
         <button type="button" :class="{on: tv.seg==='mine'}" @click="tvSetSeg('mine')" data-test="tv-seg-mine">עליי<b x-text="tvCount('mine')"></b></button>
         <button type="button" :class="{on: tv.seg==='wait'}" @click="tvSetSeg('wait')" data-test="tv-seg-wait">מחכה לאחרים<b x-text="tvCount('wait')"></b></button>
         <button type="button" :class="{on: tv.seg==='all'}" @click="tvSetSeg('all')" data-test="tv-seg-all">הכל</button>
@@ -13,7 +13,7 @@
     </div>
     <div class="tv-search">
       <input type="search" x-model="tv.q" placeholder="חיפוש" aria-label="חיפוש">
-      <button type="button" class="tv-add" @click="showManual=!showManual" :aria-expanded="showManual" aria-label="הוספת משימה" title="הוספת משימה">+</button>
+      <button type="button" class="tv-add" @click="showManual=!showManual" :aria-expanded="showManual" aria-label="הוספת משימה" title="הוספת משימה"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
     <form class="tv-new" x-show="showManual" x-cloak @submit.prevent="quickAdd().then(() => tvLoad())">
       <input type="text" x-model="quickTitle" placeholder="כותרת" aria-label="כותרת המשימה" autocomplete="off">
@@ -21,17 +21,17 @@
     </form>
     <div class="tv-rows">
       <template x-for="t in tvRows()" :key="t.id">
-        <div class="tv-row" :class="{sel: route.name==='task' && route.id===t.id}" @click="openTask(t.id)" :data-id="t.id">
+        <div class="tv-row" :class="{sel: route.name==='task' && route.id===t.id}" @click="tvPick(t)" :data-id="t.id">
           <div class="tv-main">
             <div class="tv-t" x-text="t.title"></div>
             <div class="tv-m" x-text="tvMeta(t)"></div>
             <div class="tv-now" :class="{wait: t.status==='ממתין'}"><span>אחרון:</span> <span class="tv-now-x" x-text="tvLast(t)"></span></div>
             <div class="tv-due" x-show="t.due_date" :class="{late: tvLate(t)}" x-text="'עד ' + tvDay(t.due_date) + (tvLate(t) ? ' · באיחור' : '')"></div>
-            <div class="tv-hint" x-show="t.sugg">✓ נראה שנפתר</div>
+            <div class="tv-hint" x-show="t.sugg">נראה שנפתר</div>
           </div>
           <div class="tv-qa">
-            <button type="button" class="done" @click.stop="tvClose(t, $event)" aria-label="לסגור" title="לסגור">✓</button>
-            <button type="button" @click.stop="tvMail(t)" aria-label="מייל" title="מייל">✉</button>
+            <button type="button" class="done" @click.stop="tvClose(t, $event)" aria-label="לסגור" title="לסגור" x-html="tvIc('check')"></button>
+            <button type="button" @click.stop="tvMail(t)" aria-label="מייל" title="מייל" x-html="tvIc('mail')"></button>
           </div>
         </div>
       </template>
@@ -47,24 +47,32 @@
           <h2 x-text="tvTask().title"></h2>
           <div class="tv-facts">
             <span x-show="tvTask().requester">מאת <b x-text="tvTask().requester"></b></span>
-            <span>התקבל <b x-text="tvDay(tvTask().source_date || tvTask().created_at)"></b></span>
+            <span>התקבל <b x-text="tv.d && tv.d.source ? tvWhen(tv.d.source.at) : tvDay(tvTask().source_date || tvTask().created_at)"></b></span>
             <span>אצל <b x-text="tvWho(tvTask())"></b></span>
             <span x-show="tvTask().due_date" :class="{late: tvLate(tvTask())}">עד <b x-text="tvDay(tvTask().due_date)"></b></span>
-            <span x-show="tvTask().remind_at">⏰ <b x-text="remindLabel(tvTask().remind_at)"></b></span>
+            <span x-show="tvTask().remind_at" class="tv-ico"><i x-html="tvIc('bell', 14)"></i><b x-text="remindLabel(tvTask().remind_at)"></b></span>
             <span x-text="tvTask().project"></span>
           </div>
         </div>
         <div class="tv-body">
           <template x-if="tv.d && tv.d.sugg">
             <div class="tv-card tv-sol" data-test="tv-sugg">
-              <div class="tv-lbl">✓ נראה שזה כבר נפתר</div>
+              <div class="tv-lbl">נראה שזה כבר נפתר</div>
               <q x-text="tv.d.sugg.quote"></q>
               <div class="tv-src">
                 <span x-text="[tv.d.sugg.who, tvDay(tv.d.sugg.at), tv.d.sugg.other_thread && tv.d.sugg.kind==='email' ? 'בשרשור אחר' : ''].filter(Boolean).join(' · ')"></span>
-                <a href="#" x-show="tv.d.sugg.email_id" @click.prevent="go('/email/' + tv.d.sugg.email_id)">מייל</a>
+                <a href="#" x-show="tv.d.sugg.email_id" @click.prevent="tvOpen({email_id: tv.d.sugg.email_id})">המייל</a>
               </div>
-              <div class="tv-btns"><button type="button" class="btn g" @click="tvAccept()">✓ לסגור</button><button type="button" class="btn" @click="tvDismiss()">לא, עדיין פתוח</button></div>
+              <div class="tv-btns"><button type="button" class="btn g" @click="tvAccept()">לסגור</button><button type="button" class="btn" @click="tvDismiss()">לא, עדיין פתוח</button></div>
             </div>
+          </template>
+          <template x-if="tv.d && tv.d.source">
+            <button type="button" class="tv-card tv-srcc" :class="{flat: !(tv.d.source.email_id || tv.d.source.text)}" @click="tvOpen(tv.d.source)" :disabled="!(tv.d.source.email_id || tv.d.source.text)" data-test="tv-source">
+              <div class="tv-lbl">מקור</div>
+              <div class="tv-srch"><i x-html="tvIc(tv.d.source.kind === 'email' ? 'mail' : tv.d.source.kind === 'chat' ? 'chat' : 'user', 16)"></i><b x-text="tvSrcLabel(tv.d.source)"></b><span class="muted" x-text="tvWhen(tv.d.source.at)"></span></div>
+              <div class="tv-srcs" x-show="tv.d.source.subject" x-text="tv.d.source.subject"></div>
+              <div class="tv-srct" x-show="tv.d.source.text" x-text="tv.d.source.text"></div>
+            </button>
           </template>
           <div class="tv-card" x-show="tv.d">
             <div class="tv-lbl">מה צריך</div>
@@ -74,24 +82,30 @@
             <div class="tv-lbl">מה קרה</div>
             <ul class="tv-tl">
               <template x-for="i in tvTimeline()" :key="i.key">
-                <li :class="i.kind"><span class="dt" x-text="tvDay(i.at)"></span><span class="tx"><span class="who" x-show="i.who" x-text="i.who + ':'"></span> <a href="#" x-show="i.email_id" @click.prevent="go('/email/' + i.email_id)" x-text="i.text"></a><span x-show="!i.email_id" x-text="i.text"></span></span></li>
+                <li :class="i.kind"><button type="button" class="tv-ti" @click="tvOpen(i)" :disabled="i.kind==='status'"><i x-html="tvIc(tvKindIc(i.kind), 15)"></i><span class="dt" x-text="tvDay(i.at)"></span><span class="tx"><span class="who" x-text="i.who + (i.to ? ' ← ' + i.to : '') + ':'"></span> <span x-text="i.text"></span></span></button></li>
               </template>
             </ul>
             <button type="button" class="tv-more" x-show="!tv.more && tv.d && tv.d.timeline.length > 3" @click="tv.more=true" x-text="'עוד ' + (tv.d ? tv.d.timeline.length - 3 : 0) + ' ↓'"></button>
+          </div>
+          <div class="tv-card" x-show="tv.d && tv.d.related && tv.d.related.length" data-test="tv-related">
+            <div class="tv-lbl">משימות קשורות</div>
+            <template x-for="r in (tv.d ? tv.d.related : [])" :key="r.id">
+              <button type="button" class="tv-rel" :class="{closed: r.closed}" @click="openTask(r.id)"><span class="n" x-text="'#' + r.id"></span><span class="t" x-text="r.title"></span><span class="st" x-text="r.status"></span></button>
+            </template>
           </div>
           <div class="tv-loading muted" x-show="!tv.d">…</div>
         </div>
         <div class="tv-bar">
           <div class="tv-acts">
-            <button type="button" class="c" @click="tvClose(null, $event)" data-test="tv-close"><i>✓</i>לסגור</button>
-            <button type="button" @click="tvMail()" data-test="tv-mail"><i>✉</i>מייל</button>
-            <button type="button" @click="tvWait()" :class="{on: tvTask().status==='ממתין'}"><i>⏳</i>מחכה</button>
-            <button type="button" @click="tvSnooze($event)"><i>📅</i>לדחות</button>
+            <button type="button" class="c" @click="tvClose(null, $event)" data-test="tv-close"><i x-html="tvIc('check', 20)"></i>לסגור</button>
+            <button type="button" @click="tvMail()" data-test="tv-mail"><i x-html="tvIc('mail', 20)"></i>מייל</button>
+            <button type="button" @click="tvWait()" :class="{on: tvTask().status==='ממתין'}"><i x-html="tvIc('clock', 20)"></i>מחכה</button>
+            <button type="button" @click="tvSnooze($event)"><i x-html="tvIc('cal', 20)"></i>לדחות</button>
           </div>
           <form class="tv-say" @submit.prevent="tvAskSend()">
             <input type="text" x-model="tv.ask" placeholder="מה לשנות? (אלכס יעשה)" aria-label="מה לשנות">
-            <button type="button" class="mic" :class="{on: tv.listening}" @click="toggleMic('tv')" aria-label="הקלטה">🎤</button>
-            <button type="submit" class="send" x-show="tv.ask.trim()" aria-label="שליחה">➤</button>
+            <button type="button" class="mic" :class="{on: tv.listening}" @click="toggleMic('tv')" aria-label="הקלטה" x-html="tvIc('mic', 20)"></button>
+            <button type="submit" class="send" x-show="tv.ask.trim()" aria-label="שליחה" x-html="tvIc('send', 18)"></button>
           </form>
           <div class="tv-reply" x-show="tvAskWaiting() || tv.askReply" x-cloak>
             <span x-show="tvAskWaiting()" class="muted">אלכס עושה…</span>
@@ -102,10 +116,31 @@
     </template>
   </section>
 
+  <!-- one mail / message / note in full (the source and every "מה קרה" item open here) -->
+  <div class="tv-shade" x-show="tv.pop" x-cloak @click.self="tv.pop=null" @keydown.escape.window="tv.pop=null">
+    <div class="tv-sheet tv-pop" role="dialog" aria-modal="true" aria-label="פרטים" data-test="tv-pop">
+      <template x-if="tv.pop">
+        <div class="tv-pop-in">
+          <div class="tv-pop-h">
+            <div class="tv-pop-w"><b x-text="tv.pop.who"></b><span x-show="tv.pop.to && tv.pop.to.length" x-text="' ← ' + (tv.pop.to || []).join(', ')"></span><div class="muted" x-text="tvWhen(tv.pop.at) + (tv.pop.cc && tv.pop.cc.length ? ' · עותק: ' + tv.pop.cc.join(', ') : '')"></div></div>
+            <button type="button" class="tv-x" @click="tv.pop=null" aria-label="סגירה" x-html="tvIc('x', 18)"></button>
+          </div>
+          <div class="tv-pop-s" x-show="tv.pop.subject" x-text="tv.pop.subject"></div>
+          <div class="tv-pop-b" x-text="tv.pop.loading ? '…' : tv.pop.body"></div>
+          <div class="tv-pop-f" x-show="tv.pop.files && tv.pop.files.length">
+            <template x-for="f in (tv.pop.files || [])" :key="f.id"><a :href="'/api/files/' + f.id + '/download?inline=1'" target="_blank" rel="noopener"><i x-html="tvIc('clip', 14)"></i><span x-text="f.name"></span></a></template>
+          </div>
+          <details class="tv-pop-q" x-show="tv.pop.quoted"><summary>הודעות קודמות</summary><div x-text="tv.pop.quoted"></div></details>
+          <div class="tv-go" x-show="tv.pop.email_id"><button type="button" class="btn" @click="const id = tv.pop.email_id; tv.pop = null; go('/email/' + id)">פתיחה בדואר</button></div>
+        </div>
+      </template>
+    </div>
+  </div>
+
   <!-- the mail sheet: a bottom sheet on phones, a dialog on wide screens. Sending = a pending outbox item approved here on its exact hash -->
   <div class="tv-shade" x-show="tv.mail.open" x-cloak @click.self="tvMailClose()" @keydown.escape.window="tvMailClose()">
     <div class="tv-sheet" role="dialog" aria-modal="true" aria-label="מייל" data-test="tv-sheet">
-      <h3>✉ מייל</h3>
+      <h3>מייל</h3>
       <div class="tv-f"><span>אל</span>
         <button type="button" class="tv-chip" @click="tv.mail.pick=!tv.mail.pick" x-text="tv.mail.to ? tv.mail.to.name : 'בחירה'" :title="tv.mail.to ? tv.mail.to.email : ''"></button>
       </div>
@@ -115,7 +150,7 @@
       </div>
       <div class="tv-f" x-show="tv.mail.cc.length"><span>עותק</span><span class="tv-cc" x-text="tv.mail.cc.map(x => x.name || x.email).join(', ')"></span></div>
       <div class="tv-f"><span>נושא</span><input type="text" x-model="tv.mail.subject" aria-label="נושא"></div>
-      <div class="tv-f" x-show="tv.mail.atts.length"><span>📎</span><span class="tv-cc" x-text="tv.mail.atts.map(a => a.name).join(', ')"></span></div>
+      <div class="tv-f" x-show="tv.mail.atts.length"><span x-html="tvIc('clip', 16)"></span><span class="tv-cc" x-text="tv.mail.atts.map(a => a.name).join(', ')"></span></div>
       <textarea class="tv-mbody" x-model="tv.mail.body" @input="tv.mail.typed=true" :placeholder="tv.mail.drafting ? 'אלכס כותב…' : ''" aria-label="גוף המייל"></textarea>
       <div class="tv-ai" x-show="tv.mail.drafting">אלכס כותב…</div>
       <div class="tv-ai" x-show="tv.mail.ai && !tv.mail.drafting">אלכס כתב, אפשר לשנות</div>

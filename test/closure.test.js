@@ -124,6 +124,18 @@ test('gather: with the score on, the same sent mail makes the task a REQUIRED de
   assert.ok(Array.isArray(off.taskList));
 });
 
+test('gather: the same person in the same project needs a decision even when the words differ (parking plan / basement sale plans); another person does not', async () => {
+  const { db, store, knowledge, threads, closure, mk, mail, omer } = setup();
+  const parking = mk('להשיב לדנה מתי תהיה תוכנית חניון סופית מלאה');
+  const other = mk('לעדכן את לוח הזמנים של הפיגומים', { requester: omer.id });
+  const e = mail({ subject: 'תכניות מכר מרתף - מגדל הדוגמה', direction: 'sent', from: 'owner@firm.example', body: 'התכניות המעודכנות בתיקייה הסופית', parts: toParts([['from', 'Owner', ''], ['to', 'דנה לוי', 'dana@firm.example']]) });
+  const ctx = createContext({ db, store, knowledge, threads, searcher: createSearch(db), semantic: { semantic: async () => [], fuse: () => [] }, entities: createEntities(db, store), closure });
+  const on = await ctx.gather({ emails: [e] }, { strict: true });
+  assert.ok(on.required.some((t) => t.id === parking.id), JSON.stringify(on.taskList));
+  assert.match(on.block, /same matter in other words/);
+  assert.ok(!on.required.some((t) => t.id === other.id), 'another person is not required');
+});
+
 test('parseCheck: a verified quote is kept; a made-up quote, an unknown task or an unknown verdict is dropped', () => {
   const { closure, mk } = setup();
   const t1 = mk('לשלוח לדנה את הדגמים'), t2 = mk('לבדוק את הקיר');

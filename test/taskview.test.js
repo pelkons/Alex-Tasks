@@ -92,11 +92,38 @@ test('list and detail: the latest event of each task, the waiting days, the time
   assert.equal(list.tasks.find((x) => x.id === fresh.id).last, null, 'a new task with nothing after it');
   const d = L.tv.detail(t.id);
   assert.match(d.need, /נא לאשר את התוכניות/, 'no description: the source mail gist');
-  assert.ok(d.timeline.length >= 3); assert.ok(d.timeline.every((x, i) => i === 0 || String(d.timeline[i - 1].at) >= String(x.at)), 'newest first');
+  assert.ok(d.timeline.length >= 2); assert.ok(d.timeline.every((x, i) => i === 0 || String(d.timeline[i - 1].at) >= String(x.at)), 'newest first');
+  // the source is apart, with the real date of the mail; the history holds the correspondence and the owner's steps, not Alex's
+  assert.equal(d.source.kind, 'email'); assert.equal(d.source.email_id, src); assert.equal(d.source.who, 'יעל רוזן'); assert.equal(d.source.at.slice(0, 10), iso(5).slice(0, 10));
+  assert.match(d.source.text, /נא לאשר את התוכניות/);
+  assert.ok(!d.timeline.some((x) => x.email_id === src), 'the source mail is not repeated');
+  assert.ok(!d.timeline.some((x) => x.who === 'אלכס'), 'no Alex steps');
+  assert.ok(d.timeline.some((x) => x.kind === 'status' && x.who === 'אתה'), 'the owner set it waiting');
+  const mv = L.tv.mailView(src); assert.equal(mv.who, 'יעל רוזן'); assert.match(mv.body, /נא לאשר/);
   assert.deepEqual(d.mail.to, { person_id: L.ron.id, name: 'רון שחר', email: 'ron@exconstruct.example' }, 'waiting on Ron: the mail goes to him');
   assert.equal(d.mail.subject, 'RE: תוכניות קומה 3');
   L.store.updateTask(L.owner, t.id, { assignee: L.owner, status: 'בטיפול' });
   assert.equal(L.tv.detail(t.id).mail.to.email, 'yael@client.example', 'otherwise the requester');
+  // related: a task its text names, and another task of the same requester in the same project (closed ones too)
+  const sib = L.store.createTask(L.a, { title: 'תוכניות מכר מרתף', project: L.proj.id, requester: L.yael.id });
+  const named = L.store.createTask(L.a, { title: 'משימה אחרת', project: L.proj.id, description: `קשור למשימה ${fresh.id}` });
+  const rel = L.tv.detail(named.id).related; assert.ok(rel.some((r) => r.id === fresh.id && r.why === 'named'));
+  assert.ok(L.tv.detail(t.id).related.some((r) => r.id === sib.id && r.why === 'person'));
+});
+
+test('source of a task Alex opened from the owner\'s chat message; a signature and a greeting are not the gist', () => {
+  const L = lib();
+  const run = L.db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
+  const m = L.db.prepare("INSERT INTO chat_messages (author, channel, text, created_at) VALUES ('owner','telegram','לבדוק את החוזה מול בעלי הקרקע', ?)").run(iso(2)).lastInsertRowid;
+  L.db.prepare('INSERT INTO run_messages (run_id, msg_id) VALUES (?,?)').run(run, m);
+  const t = L.store.createTask(L.a, { title: 'לבדוק חוזה', project: L.proj.id });
+  L.db.prepare("UPDATE events SET run_id=? WHERE entity='task' AND entity_id=? AND action='create'").run(run, t.id);
+  const d = L.tv.detail(t.id); assert.equal(d.source.kind, 'chat'); assert.equal(d.source.msg_id, m); assert.match(d.source.text, /בעלי הקרקע/); assert.equal(d.source.channel, 'telegram');
+  const e = L.mail({ body: 'רון, דני,\nמתי נקבל את התוכנית הסופית?\nזה דחוף\n\nיעל\nרוזן\nמנהלת מכירות\n050-1234567\nyael@client.example', date: iso(1) });
+  const t2 = L.store.createTask(L.a, { title: 'תוכנית סופית', project: L.proj.id, source_email_id: e });
+  L.db.prepare('UPDATE tasks SET source_email_id=? WHERE id=?').run(e, t2.id);
+  const d2 = L.tv.detail(t2.id); assert.doesNotMatch(d2.source.text, /מנהלת מכירות|050-1234567/); assert.match(d2.source.text, /מתי נקבל/);
+  assert.doesNotMatch(L.tv.mailView(e).body, /050-1234567|מנהלת מכירות/);
 });
 
 test('the closure sweep stores a suggestion for a verdict below the auto-close bar (0.55 up to 0.8) and closes only the sure one', async () => {

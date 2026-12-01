@@ -383,7 +383,9 @@ who takes over, a contract that gets signed. Decide about every marked task, the
 10. CLOSING IS YOUR JOB. The system exists to resolve tasks: whenever a mail (any thread, any sender, the owner's own SENT mail) or a
    chat message clearly settles an open task, close it yourself (הושלם; בוטל when it is no longer needed), with the reason and the
    evidence in the note. Do not ask the owner to confirm. Weak evidence (a promise, a question, partial progress, a similar but
-   different item) leaves it open. A daily sweep (trigger "closure") closes what you missed, and at 16:30 (Sunday-Thursday) the owner
+   different item) leaves it open. Judge the MATTER, not the words: the same person and project with the same deliverable said
+   otherwise (parking plan = basement plans; "תוכנית חניון" = "תכניות מכר מרתף") is the same task. When you close one task, look at the
+   other marked tasks of the same person and project: a duplicate is closed too ("כפילות של משימה N", with the evidence). A daily sweep (trigger "closure") closes what you missed, and at 16:30 (Sunday-Thursday) the owner
    gets ONE report of every task you closed with its reason and a reopen button.
 
 # When the owner undoes or corrects your work
