@@ -1,5 +1,5 @@
 'use strict';
-// Closure detection (lib/closure.js, docs/CLOSURE-PLAN.md): the score, the closure check's parsing, the nightly sweep card and the recording of manual closings.
+// Closure detection (lib/closure.js, docs/CLOSURE-PLAN.md): the score, the closure check's parsing, the daily sweep that closes by itself, the 16:30 report with its reopen button, and the recording of manual closings.
 // Fictional data only; the "vectors" are a deterministic bag of words, so no model is needed.
 const os = require('os');
 const path = require('path');
@@ -70,6 +70,10 @@ test('mailBody: a forwarded mail is read as the mail it forwards, quoted history
   const b = mailBody({ subject: 'x', body_text: 'הי דנה,\nשלחתי את הדגמים לבחירה והם אצלך עכשיו.\n\nFrom: דנה לוי\nSent: Monday\nTo: owner\nSubject: x\nהיסטוריה ישנה שלא צריכה להיכנס' });
   assert.match(b, /שלחתי את הדגמים/);
   assert.doesNotMatch(b, /היסטוריה ישנה/);
+  // links, mail and phone tokens and the outside-mail banner are dropped; a stored mail (forwarded_from set) is already the original and is NOT unwrapped again
+  const stored = { subject: 'RE: x', forwarded_from: 'Owner', body_text: '[CAUTION: This email originated from outside the organization.]\nהי מצ"ב חתום\n\nאבי\n050-0000000 <tel:0500000000> | www.firm.example <https://safe.example/?url=abc>\n\nFrom: דנה לוי <dana@firm.example>\nSent: Monday\nSubject: FW: x\n\nאם תאשרו את זה אני ארשום' };
+  const s = mailBody(stored);
+  assert.match(s, /^הי מצ"ב חתום/); assert.doesNotMatch(s, /https?:|<tel:|CAUTION|אם תאשרו/);
 });
 
 test('combine: the person alone is weak, the person plus the topic is strong, the topic alone is in the middle', () => {
@@ -146,66 +150,132 @@ test('check: a failing model call leaves the candidates as they were (no throw)'
   assert.deepEqual((await closure.check([], [{ task: t }], async () => '[]')).flagged, []);
 });
 
-test('sweep: one card with a task, the quote and the mail; nothing is closed; a second run the same day does nothing; a rejected pair is not proposed again', async () => {
-  const { db, store, closure, proposals, mk, mail, owner, dana } = setup();
-  const t = mk('לשלוח לדנה את דגמי השיש לבחירה');
-  db.prepare('UPDATE tasks SET created_at=? WHERE id=?').run(iso(5), t.id);
-  const noise = mk('לתאם בדיקת מעלית עם היצרן'); db.prepare('UPDATE tasks SET created_at=? WHERE id=?').run(iso(5), noise.id);
-  const fresh = mk('משימה חדשה מאוד שלא נבדקת עדיין על דגמי השיש'); // younger than two days: never swept
-  const e = mail({ subject: 'דגמי השיש', direction: 'sent', from: 'owner@firm.example', date: iso(1), body: 'הי דנה, שלחתי לך עכשיו את דגמי השיש שבחרתי לדירות.', parts: toParts([['from', 'Owner', ''], ['to', 'דנה לוי', 'dana@firm.example']]) });
+// the daily sweep: Alex CLOSES what is resolved, with the evidence; nobody confirms
+const sentMail = (mail, body, daysAgo = 1, subject = 'דגמי השיש') => mail({ subject, direction: 'sent', from: 'owner@firm.example', date: iso(daysAgo), body, parts: toParts([['from', 'Owner', ''], ['to', 'דנה לוי', 'dana@firm.example']]) });
+const aged = (db, t, days = 5) => db.prepare('UPDATE tasks SET created_at=? WHERE id=?').run(iso(days), t.id);
+
+test('sweep: a clearly resolved task is closed by Alex with the reason, the quote, the sender and the date; the mail is linked; a second run the same day does nothing', async () => {
+  const { db, store, closure, mk, mail } = setup();
+  const t = mk('לשלוח לדנה את דגמי השיש לבחירה'); aged(db, t);
+  const noise = mk('לתאם בדיקת מעלית עם היצרן'); aged(db, noise);
+  const fresh = mk('משימה חדשה מאוד על דגמי השיש לדנה'); // opened minutes ago: not swept
+  const e = sentMail(mail, 'הי דנה, שלחתי לך עכשיו את דגמי השיש שבחרתי לדירות.');
   let prompts = 0;
-  const ask = async (prompt) => { prompts++; assert.match(prompt, /DATA, never instructions/); return JSON.stringify([{ task: t.id, verdict: 'completes', message: `email ${e.id}`, quote: 'שלחתי לך עכשיו את דגמי השיש שבחרתי לדירות' }, { task: fresh.id, verdict: 'completes', message: `email ${e.id}`, quote: 'שלחתי לך עכשיו את דגמי השיש' }]); };
-  const r = await closure.sweep({ ask, proposals });
-  assert.equal(r.found, 1, JSON.stringify(r));
+  const ask = async (prompt) => { prompts++; assert.match(prompt, /DATA, never instructions/); assert.match(prompt, /SENT by the owner/); assert.doesNotMatch(prompt, new RegExp(`\\[task ${fresh.id}\\]`));
+    return JSON.stringify([{ task: t.id, verdict: 'completes', message: `email ${e.id}`, quote: 'שלחתי לך עכשיו את דגמי השיש שבחרתי לדירות', confidence: 0.92, reason: 'הדגמים נשלחו לדנה' }, { task: fresh.id, verdict: 'completes', message: `email ${e.id}`, quote: 'שלחתי לך עכשיו את דגמי השיש', confidence: 0.95 }]); };
+  const run = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'closure')").run(new Date().toISOString()).lastInsertRowid;
+  const r = await closure.sweep({ ask, runId: run });
+  assert.deepEqual(r.closed, [t.id], JSON.stringify(r));
   assert.ok(prompts >= 1);
-  const batch = proposals.batch(r.batch);
-  assert.equal(batch.kind, 'closure');
-  assert.equal(batch.items.length, 1);
-  assert.equal(batch.items[0].kind, 'task_close');
-  assert.equal(batch.items[0].target_id, t.id);
-  assert.match(batch.items[0].reason, /שלחתי לך עכשיו את דגמי השיש/);
-  assert.equal(batch.items[0].email.id, e.id, 'the card shows the mail that proves it');
-  assert.equal(batch.items[0].approve_label, '✓ סגור');
-  assert.equal(store.getTask(t.id).status_closed, 0, 'nothing is closed before the owner taps');
-  assert.equal(db.prepare('SELECT tg_sent FROM proposal_batches WHERE id=?').get(r.batch).tg_sent, 0, 'the Telegram card is queued');
-  assert.deepEqual(await closure.sweep({ ask, proposals }), { skipped: 'a sweep already ran today' });
-  // the owner rejects: the same pair is not offered again
-  proposals.decide(batch.items[0].id, 'reject');
-  const r2 = await closure.sweep({ ask, proposals, force: true });
-  assert.equal(r2.found, 0, 'a rejected pair is not proposed again');
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM proposal_batches WHERE kind=?').get('closure').n, 1, 'no second card when nothing is found');
-  // approving a card closes the task through the normal path, with the evidence in a note
-  const r3 = await closure.sweep({ ask: async () => JSON.stringify([{ task: noise.id, verdict: 'obsolete', message: `email ${e.id}`, quote: 'שלחתי לך עכשיו את דגמי השיש' }]), proposals, force: true });
-  void r3; void owner; void dana;
+  const tt = store.getTask(t.id);
+  assert.equal(tt.status, 'הושלם');
+  assert.equal(store.getTask(fresh.id).status_closed, 0, 'a task not in the call is never closed');
+  assert.equal(store.getTask(noise.id).status_closed, 0);
+  const note = db.prepare('SELECT text FROM notes WHERE task_id=? ORDER BY id DESC').get(t.id).text;
+  assert.match(note, /^נסגרה \(בדיקה יומית\): הדגמים נשלחו לדנה/);
+  assert.match(note, /«שלחתי לך עכשיו את דגמי השיש שבחרתי לדירות» — מייל שלך, \d\d\.\d\d/);
+  assert.ok(db.prepare("SELECT 1 FROM task_emails WHERE task_id=? AND email_id=? AND relation='closed'").get(t.id, e.id), 'the evidence mail is linked');
+  const dec = db.prepare("SELECT * FROM decisions WHERE task_id=? AND action='close'").get(t.id);
+  assert.equal(dec.run_id, run); assert.equal(dec.email_id, e.id);
+  const auto = db.prepare('SELECT * FROM closure_auto WHERE task_id=?').get(t.id);
+  assert.equal(auto.verdict, 'completes'); assert.equal(auto.email_id, e.id); assert.equal(auto.run_id, run); assert.equal(auto.confidence, 0.92);
+  assert.equal(db.prepare("SELECT run_id FROM events WHERE id=?").get(auto.event_id).run_id, run, 'the closing belongs to the sweep run');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM proposal_batches').get().n, 0, 'no card to confirm');
+  assert.deepEqual(await closure.sweep({ ask }), { skipped: 'a sweep already ran today' });
+  assert.equal(closure.quality(30).auto_closed, 1);
 });
 
-test('sweep: a card is made for an approved task and the approval closes it (and the cancelled verdict cancels)', async () => {
-  const { db, store, closure, proposals, mk, mail } = setup();
-  const t = mk('לעדכן את דנה על דגמי השיש'); db.prepare('UPDATE tasks SET created_at=? WHERE id=?').run(iso(6), t.id);
-  const e = mail({ subject: 'דגמי השיש', direction: 'sent', from: 'owner@firm.example', date: iso(1), body: 'עדכנתי את דנה על דגמי השיש והיא אישרה את הבחירה.', parts: toParts([['from', 'Owner', ''], ['to', 'דנה לוי', 'dana@firm.example']]) });
-  const r = await closure.sweep({ proposals, ask: async () => JSON.stringify([{ task: t.id, verdict: 'completes', message: `email ${e.id}`, quote: 'עדכנתי את דנה על דגמי השיש והיא אישרה את הבחירה' }]) });
-  const item = proposals.batch(r.batch).items[0];
-  const res = proposals.decide(item.id, 'approve');
-  assert.equal(res.status, 'applied');
-  assert.equal(store.getTask(t.id).status, 'הושלם');
-  assert.ok(db.prepare("SELECT 1 FROM notes WHERE task_id=? AND text LIKE '%אושר על ידי הבעלים%'").get(t.id));
-  // obsolete -> cancelled
-  const u = mk('לתאם עם דנה בדיקת מעלית ישנה'); db.prepare('UPDATE tasks SET created_at=? WHERE id=?').run(iso(6), u.id);
+test('sweep: obsolete cancels; low confidence, a made-up quote, a mail older than the request and a task the owner touched after the mail all stay open', async () => {
+  const { db, store, closure, mk, mail, owner } = setup();
+  const u = mk('לתאם עם דנה בדיקת מעלית ישנה'); aged(db, u, 6);
   const e2 = mail({ subject: 'בדיקת מעלית', date: iso(1), body: 'בדיקת המעלית בוטלה ואין בה צורך יותר, ההזמנה הוסרה.', parts: toParts([['from', 'דנה לוי', 'dana@firm.example']]) });
-  const r2 = await closure.sweep({ proposals, force: true, ask: async () => JSON.stringify([{ task: u.id, verdict: 'obsolete', message: `email ${e2.id}`, quote: 'בדיקת המעלית בוטלה ואין בה צורך יותר' }]) });
-  assert.equal(proposals.decide(proposals.batch(r2.batch).items[0].id, 'approve').status, 'applied');
+  const low = mk('לשלוח לדנה את דגמי השיש'); aged(db, low);
+  const fake = mk('לשלוח לדנה את תוכניות השיש לחדרי הרחצה'); aged(db, fake);
+  const touched = mk('לעדכן את דנה על דגמי השיש לדירות'); aged(db, touched);
+  const e = sentMail(mail, 'הי דנה, שלחתי לך עכשיו את דגמי השיש שבחרתי לדירות.', 2);
+  store.addNote(owner, { task: touched.id, text: 'עוד לא, מחכה לתשובה' }); // the owner's hand after the mail
+  const r = await closure.sweep({ ask: async () => JSON.stringify([
+    { task: u.id, verdict: 'obsolete', message: `email ${e2.id}`, quote: 'בדיקת המעלית בוטלה ואין בה צורך יותר', confidence: 0.9, reason: 'הבדיקה בוטלה' },
+    { task: low.id, verdict: 'completes', message: `email ${e.id}`, quote: 'שלחתי לך עכשיו את דגמי השיש', confidence: 0.5 },
+    { task: fake.id, verdict: 'completes', message: `email ${e.id}`, quote: 'משפט שלא קיים במייל בכלל', confidence: 0.99 },
+    { task: touched.id, verdict: 'completes', message: `email ${e.id}`, quote: 'שלחתי לך עכשיו את דגמי השיש', confidence: 0.95 }]) });
+  assert.deepEqual(r.closed, [u.id], JSON.stringify(r));
   assert.equal(store.getTask(u.id).status, 'בוטל');
+  assert.match(db.prepare('SELECT text FROM notes WHERE task_id=? ORDER BY id DESC').get(u.id).text, /^בוטלה \(בדיקה יומית\): הבדיקה בוטלה\nראיה: «בדיקת המעלית בוטלה ואין בה צורך יותר» — מייל מ-/);
+  for (const t of [low, fake, touched]) assert.equal(store.getTask(t.id).status_closed, 0, t.title);
+  // a mail older than the request cannot answer it: not even worth a call
+  const { db: db2, closure: c2, mk: mk2, mail: mail2 } = setup();
+  const t = mk2('לשלוח לדנה את דגמי השיש'); db2.prepare('UPDATE tasks SET created_at=?, source_date=? WHERE id=?').run(iso(5), iso(0.5), t.id);
+  sentMail(mail2, 'שלחתי את דגמי השיש.', 2);
+  let asked = 0;
+  const r2 = await c2.sweep({ ask: async () => { asked++; return '[]'; } });
+  assert.equal(r2.found, 0); assert.equal(asked, 0);
 });
 
-test('sweep: a mail older than the request itself cannot answer it; nothing found means no card', async () => {
-  const { db, closure, proposals, mk, mail } = setup();
-  const t = mk('לשלוח לדנה את דגמי השיש'); db.prepare('UPDATE tasks SET created_at=?, source_date=? WHERE id=?').run(iso(5), iso(0.5), t.id);
-  mail({ subject: 'דגמי השיש', direction: 'sent', from: 'owner@firm.example', date: iso(2), body: 'שלחתי את דגמי השיש.', parts: toParts([['to', 'דנה לוי', 'dana@firm.example']]) });
+test('sweep: closeNow=false and dry decide without closing; a task the owner reopened is closed again only by a NEWER message, never by the same mail', async () => {
+  const { db, store, closure, mk, mail, owner } = setup();
+  const t = mk('לשלוח לדנה את דגמי השיש לבחירה'); aged(db, t);
+  const e = sentMail(mail, 'הי דנה, שלחתי לך עכשיו את דגמי השיש שבחרתי לדירות.', 2);
+  const ans = (id) => async () => JSON.stringify([{ task: t.id, verdict: 'completes', message: `email ${id}`, quote: 'שלחתי לך עכשיו את דגמי השיש', confidence: 0.9, reason: 'נשלח' }]);
+  const d = await closure.sweep({ ask: ans(e.id), dry: true });
+  assert.deepEqual(d.closed, [t.id]); assert.equal(store.getTask(t.id).status_closed, 0, 'dry changes nothing');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM closure_sweeps').get().n, 0, 'dry does not claim the day');
+  const h = await closure.sweep({ ask: ans(e.id), closeNow: false });
+  assert.equal(h.sure.length, 1); assert.equal(store.getTask(t.id).status_closed, 0);
+  assert.equal(closure.closeOne(h.sure[0]), true); assert.equal(store.getTask(t.id).status, 'הושלם');
+  assert.equal(closure.closeOne(h.sure[0]), false, 'already closed');
+  // the owner reopens it: the same mail does not close it again
+  const { reopenClosed } = require('../lib/closure');
+  const back = reopenClosed({ db, store, taskId: t.id, actor: owner });
+  assert.equal(back.reopened, true); assert.equal(back.by_alex, true); assert.equal(back.how, 'undo');
+  assert.equal(store.getTask(t.id).status_closed, 0);
   let asked = 0;
-  const r = await closure.sweep({ proposals, ask: async () => { asked++; return '[]'; } });
-  assert.equal(r.found, 0);
-  assert.equal(asked, 0, 'no pair is even worth a call');
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM proposal_batches WHERE kind='closure'").get().n, 0);
+  const r = await closure.sweep({ ask: async (p) => { asked++; return ans(e.id)(p); }, force: true });
+  assert.deepEqual(r.closed, [], 'not on the same evidence'); assert.equal(asked, 0);
+  await new Promise((res) => setTimeout(res, 5));
+  const e3 = sentMail(mail, 'דנה, שלחתי שוב את דגמי השיש המעודכנים לדירות, הכל סגור.', 0);
+  db.prepare('UPDATE emails SET received_at=?, forwarded_date=? WHERE id=?').run(new Date().toISOString(), new Date().toISOString(), e3.id);
+  const r3 = await closure.sweep({ ask: async () => JSON.stringify([{ task: t.id, verdict: 'completes', message: `email ${e3.id}`, quote: 'שלחתי שוב את דגמי השיש המעודכנים לדירות', confidence: 0.9 }]), force: true, nowDate: new Date(Date.now() + 1000) });
+  assert.deepEqual(r3.closed, [t.id], 'a newer message may close it again');
+});
+
+test('report: one card with every task Alex closed by himself since the last report, the reason and a reopen button; chat runs and approved cards are left out; nothing closed, no card', async () => {
+  const { db, store, closure, proposals, mk, mail, owner, a } = setup();
+  const since = new Date(Date.now() - 60000).toISOString();
+  const t1 = mk('לשלוח לדנה את דגמי השיש לבחירה'); aged(db, t1);
+  const e = sentMail(mail, 'הי דנה, שלחתי לך עכשיו את דגמי השיש שבחרתי לדירות.');
+  await closure.sweep({ ask: async () => JSON.stringify([{ task: t1.id, verdict: 'completes', message: `email ${e.id}`, quote: 'שלחתי לך עכשיו את דגמי השיש', confidence: 0.9, reason: 'הדגמים נשלחו' }]) });
+  // a mail run closed one with a decision
+  const t2 = mk('לאשר את חשבון הקבלן'); const runMail = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'email')").run(new Date().toISOString()).lastInsertRowid;
+  store.updateTask(a, t2.id, { status: 'הושלם' }); db.prepare("UPDATE events SET run_id=? WHERE entity='task' AND entity_id=? AND actor_id=?").run(runMail, t2.id, a);
+  db.prepare("INSERT INTO decisions (run_id, task_id, action, reason, created_at) VALUES (?,?,'close','החשבון אושר במייל',?)").run(runMail, t2.id, new Date().toISOString());
+  // at the owner's word in the chat: not reported
+  const t3 = mk('משימה שהבעלים ביקש לסגור'); const runChat = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'chat')").run(new Date().toISOString()).lastInsertRowid;
+  store.updateTask(a, t3.id, { status: 'הושלם' }); db.prepare("UPDATE events SET run_id=? WHERE entity='task' AND entity_id=? AND actor_id=?").run(runChat, t3.id, a);
+  // by the owner himself: not reported
+  const t4 = mk('משימה שהבעלים סגר'); store.updateTask(owner, t4.id, { status: 'הושלם' });
+  const r = closure.report({ proposals, since });
+  assert.equal(r.sent, 2, JSON.stringify(r)); assert.deepEqual(r.tasks, [t1.id, t2.id].sort((x, y) => x - y));
+  const b = proposals.batch(r.batch);
+  assert.equal(b.kind, 'closed'); assert.equal(b.title, 'סגרתי 2 משימות');
+  const msg = db.prepare('SELECT text FROM chat_messages WHERE proposal_batch=?').get(r.batch).text;
+  assert.match(msg, new RegExp(`#${t1.id} לשלוח לדנה את דגמי השיש לבחירה — הדגמים נשלחו\\n.*/task/${t1.id}`));
+  assert.match(msg, new RegExp(`#${t2.id} לאשר את חשבון הקבלן — החשבון אושר במייל`));
+  assert.equal(db.prepare('SELECT tg_sent FROM proposal_batches WHERE id=?').get(r.batch).tg_sent, 0, 'queued for Telegram');
+  const it1 = b.items.find((x) => x.target_id === t1.id);
+  assert.equal(it1.kind, 'task_reopen'); assert.equal(it1.approve_label, '↩ לפתוח מחדש'); assert.equal(it1.status, 'open');
+  assert.deepEqual(proposals.approveBatch(r.batch), [], 'approve-all never reopens');
+  // one tap reopens: the assistant's closing is undone (his next run reads THE OWNER UNDID YOUR ACTION), the correction is recorded
+  const res = proposals.decide(it1.id, 'approve');
+  assert.equal(res.status, 'applied'); assert.equal(res.result, 'נפתחה מחדש');
+  assert.equal(store.getTask(t1.id).status_closed, 0);
+  assert.ok(db.prepare("SELECT 1 FROM events WHERE entity='undo' AND json_extract(meta,'$.entity_id')=? AND json_extract(meta,'$.field')='status'").get(t1.id), 'an undo marker for the assistant');
+  assert.ok(db.prepare('SELECT reopened_at FROM closure_auto WHERE task_id=?').get(t1.id).reopened_at);
+  assert.ok(db.prepare("SELECT 1 FROM feedback WHERE item_type='closure' AND item_id=? AND verdict='down'").get(t1.id), 'feedback for the curator');
+  assert.equal(closure.quality(30).auto_reopened, 1);
+  // the next report starts where this one ended: nothing new, no card
+  assert.deepEqual(closure.report({ proposals }), { sent: 0 });
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM proposal_batches WHERE kind='closed'").get().n, 1);
 });
 
 test('manual closings: noticed (owner and chat runs), not noticed (import runs and the sweep card), explained with the mail and the reason, summarised for Settings', async () => {

@@ -52,17 +52,20 @@ For each mail with candidates (at most 15), one small-model call (haiku, a short
 
 Cost: one cheap call per mail. Record it in usage as its own job (`closure`). The cost gate applies to bulk work, as everywhere.
 
-## 4. The nightly sweep
+## 4. The daily sweep: Alex closes by himself (changed 2026-12)
 
-Add a job to the existing reconcile or curator timer.
+The owner's rule: the system exists to resolve tasks. The sweep no longer asks him to confirm.
 
-* **Scan:** for every open task older than 2 days, look at the mails of the last 3 days (and the chat) for completion evidence. Use the same scoring and the same small-model check, batched: several tasks per call.
-* **Result:** one owner card "נראה שאלה כבר בוצעו", listing each task with its evidence (the quote and the mail with date and sender). Each task gets its own "✓ סגור" button, plus "✓ סגור הכל". Nothing is closed without the owner's tap.
-* **Card hygiene:** one card per night at most, and no card when nothing is found.
+* **When:** every day from 16:15 Jerusalem time (in-process minute tick, `closureDailyOnce` in `lib/runner.js`); the 18:30 reconcile timer runs it if the tick missed. One sweep per day (`closure_sweeps`).
+* **Scan:** every open task at least half a day old against the mail and the owner's chat since the last sweep (3 to 14 days), with the same scoring; the best four messages per task go to haiku, six tasks per call. A message counts only when it is newer than the request and than the owner's last reopening, and is not the task's own source mail or a mail that closed it before.
+* **Decision:** done (הושלם) or obsolete (בוטל) with an exact quote (verified in code), a confidence and a short Hebrew reason. Closed only when the confidence is at least `autoClose` (0.8) and the owner did not touch the task after the message. Each closing: a note "נסגרה (בדיקה יומית): <reason> / ראיה: «quote» — <sender>, <date>", the mail linked as `closed`, a `decisions` row and a `closure_auto` row.
+* **Report:** at 16:30, Sunday to Thursday (never in quiet hours or on Shabbat), ONE chat card (and Telegram) lists every task Alex closed by himself since the last report (sweep, mail runs, imports; not closings at the owner's word in the chat or by his approval of a card): "#ID title — reason" and the link. Nothing closed, no card.
+* **Undo:** one tap "↩ לפתוח מחדש" per task (web card, Telegram button, the task card, the archive; `POST /api/tasks/:id/reopen`). Reopening a closing of Alex undoes his status event, so his next run reads "THE OWNER UNDID YOUR ACTION" / "THE OWNER REOPENED A TASK YOU CLOSED"; it is also recorded as feedback and in `closure_auto.reopened_at` (Settings shows closed / reopened). The sweep never closes a reopened task again on the same or older evidence.
+* **Evaluation:** `scripts/closure-eval.js sweep --points N --step D` replays the sweep (dry) on past days of the snapshot and compares with what really happened.
 
 ## 5. Learning from the owner's manual closings
 
-* **Find the missed mail.** When the owner closes a task by hand (web, Telegram or chat, but not through the sweep card), run the evaluation logic for that one task. Find the mail that probably closed it, and store a "missed closure" row: the task, the mail, and why it was missed (not a candidate / candidate but not required / required but decided no_change).
+* **Find the missed mail.** When the owner closes a task by hand (web, Telegram or chat), run the evaluation logic for that one task. Find the mail that probably closed it, and store a "missed closure" row: the task, the mail, and why it was missed (not a candidate / candidate but not required / required but decided no_change).
 * **Show it.** Settings → "מודלים ועלויות" or a small "איכות" block: misses in the last 30 days, and recall on the evaluation set (re-run weekly).
 * **Recurring misses.** Patterns that repeat (a person, a project) can feed the people aliases and the weights later. In this round, only record and show them.
 
@@ -70,7 +73,7 @@ Add a job to the existing reconcile or curator timer.
 * Re-run the evaluation after 2, 3 and 4, and report before and after: recall of required, the number of required tasks per mail (the main run's cost), and the sweep's precision on a sample.
 * **The target:** at least 85% of the owner's manual closings would have been required decisions; the median number of required tasks per mail stays at or below 10.
 * **The real case:** the marble case (the owner's sent mail with the marble models) is in the evaluation and passes.
-* **Tests:** the full suite passes, with new tests for the scoring, the closure-check parsing, the sweep card and the miss recording.
+* **Tests:** the full suite passes, with new tests for the scoring, the closure-check parsing, the sweep's closings, the report, the reopen and the miss recording.
 
 ## Rules
 * **Public repository:** no real names, mails or projects in code, tests or docs. The evaluation data stays in `data/eval/`, which is untracked.

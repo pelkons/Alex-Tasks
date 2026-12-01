@@ -1112,6 +1112,7 @@ body.chat-collapsed .chat-bar .bar-chev { display: block; }
 .prop-row.pq { display: block; } .prop-plain { display: flex; gap: 8px; align-items: flex-start; width: 100%; }
 .prop-list:has(.pq) { max-height: none; overflow: visible; }
 .prop-row.pq.rejected, .prop-row.pq.applied { text-decoration: none; opacity: .7; }
+.prop-closed { align-items: center; } .prop-closed a { font-weight: 600; color: inherit; } .prop-closed .btn { flex-shrink: 0; white-space: nowrap; }
 .pq-opts { grid-template-columns: 1fr; } @media (min-width: 700px) { .pq-opts { grid-template-columns: 1fr 1fr; } }
 .pq-card .btnrow { display: flex; flex-wrap: wrap; gap: 6px; }
 

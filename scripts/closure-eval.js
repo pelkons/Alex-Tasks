@@ -13,6 +13,8 @@
 //   node scripts/closure-eval.js cases [--judge] [--extra T:M,...]   the closings of the owner (and the evidence mail for each); the judge is haiku
 //   node scripts/closure-eval.js measure --label X [--context file] [--sample 200]   recall of required / of the task list, required per mail
 //   node scripts/closure-eval.js check --label X              the closure check (lib/closure.js) on the cases and on a sample: precision, cost
+//   node scripts/closure-eval.js recall --label X             the sweep on the assistant's own past closings (one task each, just after the evidence mail)
+//   node scripts/closure-eval.js sweep --label X [--points 5 --step 2]   the daily sweep replayed (dry) on past days: what it would have closed, and what really happened
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -363,18 +365,77 @@ async function checkStep(app, label) {
 }
 
 
-// ---------------------------------------------------------------------------------------------------------------- the nightly sweep (section 4) on the copy, as of the time of the snapshot: what card would the owner have got?
+// ---------------------------------------------------------------------------------------------------------------- the daily sweep (section 4) on the copy, replayed day by day
+// For each of --points days (every --step days back from the last mail, at 16:15 Jerusalem time) the copy is put back to that moment (asOf: later closings undone, later tasks gone)
+// and the sweep decides (dry: nothing is changed) with the mail window of one step. Each task it would have closed is compared with what really happened after that moment:
+// closed later by the owner or the assistant ("confirmed"), or still open at the snapshot (to be read by hand: really resolved, or a wrong closing). Recall: the non-bulk closings
+// of the replayed period, and how many the sweep would have made before the real closing.
 async function sweepStep(app, label) {
   const { db, closure, store } = app;
-  const last = db.prepare(`SELECT MAX(${MAIL_DATE}) d FROM emails e`).get().d;
-  asOf(app, '9999'); // the state of the snapshot itself
-  const captured = []; const proposals = { createBatch: (kind, title, items) => { captured.push(...items); return 1; } };
-  const cost0 = costTotal;
-  const res = await closure.sweep({ ask: async (prompt) => (await haiku(db, prompt, 'closure')).text, proposals, force: true, nowDate: new Date(String(last)) });
-  const rows = captured.map((c) => { const pl = JSON.parse(c.payload); const mail = pl.email_id ? mailInfo(db, pl.email_id) : null; return { task: c.target_id, title: clip(store.getTask(c.target_id).title, 100), verdict: pl.verdict, quote: pl.quote, mail: pl.email_id, mail_subject: mail ? clip(mail.original_subject || mail.subject, 70) : null, mail_dir: mail ? mail.direction : 'chat', label: null }; });
-  const rep = { label, at: new Date().toISOString(), now: String(last), result: res, cost_usd: +(costTotal - cost0).toFixed(4), cards: rows.length };
-  writeJson(`sweep-${label}.json`, { ...rep, rows });
-  console.log(JSON.stringify(rep, null, 1)); for (const r of rows) console.log(`  #${r.task} [${r.verdict}] ${r.title}\n      «${r.quote}» — ${r.mail_dir} ${r.mail_subject || ''}`);
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='eval_closed'").get()) prepare(app);
+  const last = new Date(String(db.prepare(`SELECT MAX(${MAIL_DATE}) d FROM emails e`).get().d));
+  const points = +arg('points', 5), step = +arg('step', 2);
+  const at1615 = (d) => { const x = new Date(d); x.setUTCHours(14, 15, 0, 0); return x; }; // 16:15 in Israel in winter
+  const times = []; for (let i = points - 1; i >= 0; i--) times.push(at1615(new Date(+last - i * step * 86400000)));
+  const real = new Map(db.prepare('SELECT * FROM eval_closed').all().map((c) => [c.task_id, c]));
+  const cost0 = costTotal; const runs = []; const proposed = new Map(); const diag = [];
+  for (const T of times) {
+    const E = T.toISOString(); asOf(app, E);
+    const c0 = costTotal;
+    const res = await closure.sweep({ ask: arg('nomodel') ? async () => '[]' : async (prompt) => (await haiku(db, prompt, 'closure')).text, dry: true, nowDate: T, mailDays: step + 1 });
+    const sure = new Set(res.closed);
+    for (const v of res.verdicts) {
+      const rc = real.get(v.task); const later = rc && rc.closed_at > E ? rc : null;
+      const row = { at: E.slice(0, 10), task: v.task, title: clip(store.getTask(v.task).title, 100), verdict: v.verdict, confidence: v.confidence, closes: sure.has(v.task), reason: v.reason, quote: v.quote, message: v.message,
+        outcome: later ? `closed later (${later.actor_id === 1 ? 'owner' : 'assistant/' + (later.trigger || '-')}${later.bulk ? ', bulk' : ''}, ${String(later.closed_at).slice(0, 10)})` : 'open at the snapshot' };
+      if (row.closes && !proposed.has(v.task)) proposed.set(v.task, row);
+      runs.push(row);
+    }
+    const nextE = new Date(+T + step * 86400000).toISOString();
+    const gs = new Map((res.groups || []).map((g, i) => [g.task, { ...g, rank: i + 1 }]));
+    const realNext = [...real.values()].filter((c) => !c.bulk && c.closed_at > E && c.closed_at <= nextE && c.trigger !== 'chat');
+    diag.push(...realNext.map((c) => ({ at: E.slice(0, 10), task: c.task_id, by: c.actor_id === 1 ? 'owner' : c.trigger || '-', title: clip(store.getTask(c.task_id).title, 80), group: gs.get(c.task_id) || null, verdict: res.verdicts.find((v) => v.task === c.task_id) || null })));
+    console.log(E.slice(0, 16), JSON.stringify({ tasks: res.tasks, mails: res.mails, chats: res.chats, candidates: res.candidates, asked: res.asked, verdicts: res.verdicts.length, closes: res.closed.length, real_next: realNext.length, real_in_groups: realNext.filter((c) => gs.has(c.task_id)).length, cost: +(costTotal - c0).toFixed(4) }));
+  }
+  asOf(app, '9999');
+  const closes = [...proposed.values()];
+  const from = times[0].toISOString(), to = new Date(+times[times.length - 1] + step * 86400000).toISOString();
+  const realIn = [...real.values()].filter((c) => !c.bulk && c.closed_at > from && c.closed_at <= to);
+  const caught = realIn.filter((c) => proposed.has(c.task_id) && proposed.get(c.task_id).at <= String(c.closed_at).slice(0, 10));
+  const rep = { label, at: new Date().toISOString(), points: times.map((t) => t.toISOString().slice(0, 10)), step, calls, cost_usd: +(costTotal - cost0).toFixed(4),
+    verdicts: runs.length, would_close: closes.length, confirmed_later: closes.filter((r) => r.outcome.startsWith('closed later')).length, open_at_snapshot: closes.filter((r) => r.outcome === 'open at the snapshot').length,
+    real_closings_in_period: realIn.length, caught_before_real: caught.length };
+  writeJson(`sweep-${label}.json`, { ...rep, closes, runs, diag });
+  console.log(JSON.stringify(rep, null, 1));
+  for (const r of closes) console.log(`  ${r.at} #${r.task} [${r.verdict} ${r.confidence}] ${r.title}\n      ${r.reason} | «${clip(r.quote, 140)}» (${r.message}) -> ${r.outcome}`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- the sweep's recall on known cases
+// The assistant's own closings with an evidence mail (decisions.email_id): put the copy back to just after that mail (the task open again) and ask the sweep about that one task.
+// Would the daily sweep have closed it, had the mail run missed it? One small call per case.
+async function sweepRecall(app, label) {
+  const { db, closure, store } = app;
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='eval_closed'").get()) prepare(app);
+  const rows = db.prepare(`SELECT c.task_id, c.closed_at, d.email_id, d.reason, ${MAIL_DATE} md, t.source_email_id src FROM eval_closed c JOIN tasks t ON t.id=c.task_id
+    JOIN decisions d ON d.task_id=c.task_id AND d.action='close' AND d.email_id IS NOT NULL JOIN emails e ON e.id=d.email_id
+    WHERE c.actor_id<>1 AND c.bulk=0 AND COALESCE(c.trigger,'') IN ('import','email','batch','reconcile') GROUP BY c.task_id ORDER BY c.closed_at`).all();
+  const cost0 = costTotal; const out = [];
+  for (const r of rows) {
+    if (r.email_id === r.src) continue; // closed by its own source mail (a duplicate): not a sweep case
+    const created = db.prepare('SELECT created_at FROM tasks WHERE id=?').get(r.task_id).created_at;
+    const T = new Date(Math.max(Date.parse(r.md), Date.parse(created)) + 60000); asOf(app, T.toISOString()); // just after the mail, or after the task was made from an older mail
+    if (store.getTask(r.task_id).status_closed) continue;
+    const mailDays = Math.min(14, Math.max(3, Math.ceil((+T - Date.parse(r.md)) / 86400000) + 1));
+    const res = await closure.sweep({ ask: async (prompt) => (await haiku(db, prompt, 'closure')).text, dry: true, nowDate: T, mailDays, minAgeDays: 0, onlyTasks: [r.task_id] });
+    const g = (res.groups || [])[0] || null; const v = res.verdicts[0] || null;
+    const row = { task: r.task_id, title: clip(store.getTask(r.task_id).title, 90), evidence: r.email_id, real_reason: clip(r.reason, 120), in_items: !!(g && g.items.includes(`email ${r.email_id}`)), asked: !!g,
+      verdict: v ? v.verdict : null, confidence: v ? v.confidence : null, reason: v ? v.reason : null, quote: v ? clip(v.quote, 120) : null, closes: res.closed.includes(r.task_id) };
+    out.push(row); console.log(JSON.stringify(row));
+  }
+  asOf(app, '9999');
+  const rep = { label, cases: out.length, asked: out.filter((x) => x.asked).length, evidence_in_items: out.filter((x) => x.in_items).length, any_verdict: out.filter((x) => x.verdict).length, would_close: out.filter((x) => x.closes).length, calls, cost_usd: +(costTotal - cost0).toFixed(4) };
+  writeJson(`recall-${label}.json`, { ...rep, out });
+  console.log(JSON.stringify(rep, null, 1));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- main
@@ -388,6 +449,7 @@ async function sweepStep(app, label) {
   if (cmd === 'measure') return measure(app, String(arg('label', 'run')));
   if (cmd === 'features') return features(app, String(arg('label', 'run')));
   if (cmd === 'sweep') return sweepStep(app, String(arg('label', 'run')));
+  if (cmd === 'recall') return sweepRecall(app, String(arg('label', 'run')));
   if (cmd === 'check') return checkStep(app, String(arg('label', 'run')));
   console.error('usage: closure-eval.js snapshot|prepare|cases|measure|check (see the header of this file)'); process.exit(2);
 })().catch((e) => { console.error(e.stack || e.message); process.exit(1); });

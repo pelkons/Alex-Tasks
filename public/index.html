@@ -223,8 +223,8 @@
           </ul>
         </div>
         <div class="tc-actions">
-          <button type="button" class="btn small tc-done" :class="detail.status_done ? 'ghost' : 'primary'" @click="toggleDone(detail, $event)" data-test="card-done"
-            x-text="detail.status_done ? '↩ פתיחה מחדש' : '✓ סימון כבוצע'"></button>
+          <button type="button" class="btn small tc-done" :class="detail.status_closed ? 'ghost' : 'primary'" @click="toggleDone(detail, $event)" data-test="card-done"
+            x-text="detail.status_closed ? '↩ פתיחה מחדש' : '✓ סימון כבוצע'"></button>
         </div>
         <div class="open-mail" x-show="mailList().length" x-data="{menu: false}" @click.outside="menu=false" @keydown.escape="menu=false">
           <span class="split-btn"><button class="btn small ghost mail-btn" @click="go('/email/'+mailList()[0].id)"><span aria-hidden="true">📧</span> פתיחת המייל</button><button class="btn small ghost mail-btn caret" x-show="mailList().length>1" @click="menu=!menu" :aria-expanded="menu" aria-haspopup="menu" aria-label="מיילים נוספים בקשר למשימה" title="מיילים נוספים">▾</button></span>
@@ -1520,6 +1520,7 @@
             <div class="set-row set-col"><small>כשאתה סוגר משימה ביד, אלכס מחפש את המייל שסגר אותה בפועל ורושם אם המערכת הייתה צריכה לתפוס אותה לבד, ולמה לא. כך רואים אם הזיהוי משתפר. אין כאן פעולה: רק מידע.</small></div>
             <div class="set-row" x-show="cq"><span class="set-l"><b>30 הימים האחרונים</b><small x-text="cq ? (cq.closings + ' סגירות ידניות · ' + cq.with_evidence + ' עם מייל שהוכיח את זה · ' + cq.missed + ' פספוסים' + (cq.pending ? ' · ' + cq.pending + ' בבדיקה' : '')) : ''"></small></span>
               <span class="set-v" data-test="cq-recall" x-text="cq && cq.recall !== null ? Math.round(cq.recall * 100) + '% נתפסו' : 'אין עדיין נתונים'"></span></div>
+            <div class="set-row" x-show="cq && cq.auto_closed"><span class="set-l"><b>סגר אלכס לבד</b></span><span class="set-v" data-test="cq-auto" x-text="cq ? cq.auto_closed + ' · נפתחו מחדש ' + cq.auto_reopened : ''"></span></div>
             <template x-for="r in (cq ? cq.by_reason : [])" :key="r.reason"><div class="set-row"><span class="set-l"><b x-text="r.label"></b></span><span class="set-v" x-text="r.n"></span></div></template>
             <div class="set-row set-col" x-show="cq && (cq.recurring.people.length || cq.recurring.projects.length)"><small x-text="'חוזרים: ' + [...(cq ? cq.recurring.people : []), ...(cq ? cq.recurring.projects : [])].map((x) => x.name + ' (' + x.n + ')').join(', ')"></small></div>
             <details class="set-row set-col set-more" x-show="cq && cq.misses.length"><summary>הפספוסים האחרונים</summary>
@@ -2042,8 +2043,8 @@
         <div class="prop-card" x-show="m.proposal_batch" x-cloak x-init="m.proposal_batch && loadProposals(m.proposal_batch)">
           <template x-if="m.proposal_batch && proposalCards[m.proposal_batch]">
             <div>
-              <div class="imp-t"><b x-text="proposalCards[m.proposal_batch].title"></b><span class="muted" x-text="proposalCards[m.proposal_batch].open+' ממתינות · '+proposalCards[m.proposal_batch].applied+' אושרו · '+proposalCards[m.proposal_batch].rejected+' נדחו'"></span></div>
-              <div class="prop-actions" x-show="proposalCards[m.proposal_batch].open>0 && proposalCards[m.proposal_batch].kind!=='bench' && proposalCards[m.proposal_batch].kind!=='project'"><button class="btn small primary" @click="approveProposals(m.proposal_batch)" x-text="proposalCards[m.proposal_batch].kind==='closure' ? '✓ סגור הכל' : 'אשר הכל'">אשר הכל</button><button class="btn small" @click="approveProposals(m.proposal_batch, true)">אשר נבחרים</button><button class="btn small ghost" @click="selectProposals(m.proposal_batch, true)">סמן הכל</button><button class="btn small ghost" @click="selectProposals(m.proposal_batch, false)">נקה</button></div>
+              <div class="imp-t"><b x-text="proposalCards[m.proposal_batch].title"></b><span class="muted" x-show="proposalCards[m.proposal_batch].kind!=='closed'" x-text="proposalCards[m.proposal_batch].open+' ממתינות · '+proposalCards[m.proposal_batch].applied+' אושרו · '+proposalCards[m.proposal_batch].rejected+' נדחו'"></span></div>
+              <div class="prop-actions" x-show="proposalCards[m.proposal_batch].open>0 && !['bench','project','closed'].includes(proposalCards[m.proposal_batch].kind)"><button class="btn small primary" @click="approveProposals(m.proposal_batch)" x-text="proposalCards[m.proposal_batch].kind==='closure' ? '✓ סגור הכל' : 'אשר הכל'">אשר הכל</button><button class="btn small" @click="approveProposals(m.proposal_batch, true)">אשר נבחרים</button><button class="btn small ghost" @click="selectProposals(m.proposal_batch, true)">סמן הכל</button><button class="btn small ghost" @click="selectProposals(m.proposal_batch, false)">נקה</button></div>
               <div class="prop-list">
                 <template x-for="it in proposalCards[m.proposal_batch].items" :key="it.id">
                   <div class="prop-row" :class="[it.status, it.email ? 'pq' : '']">
@@ -2074,7 +2075,14 @@
                         <div class="muted sm" x-show="it.status!=='open'" x-text="(it.status==='failed' ? '⚠ ' : '✓ ')+(it.result||'')"></div>
                       </div>
                     </template>
-                    <template x-if="!it.email && !it.pq_project">
+                    <template x-if="it.kind==='task_reopen'">
+                      <div class="prop-plain prop-closed" data-test="closed-row">
+                        <div class="prop-main"><a :href="'/task/'+it.target_id" @click.prevent="go('/task/'+it.target_id)" x-text="it.text"></a><div class="muted sm" x-text="it.reason"></div></div>
+                        <button class="btn small" x-show="it.status==='open'" @click="decideProposal(it,'approve')" x-text="it.approve_label" data-test="closed-reopen"></button>
+                        <span class="muted sm" x-show="it.status!=='open'" x-text="it.status==='failed' ? '⚠ '+(it.result||'') : '↩ נפתחה'"></span>
+                      </div>
+                    </template>
+                    <template x-if="!it.email && !it.pq_project && it.kind!=='task_reopen'">
                       <div class="prop-plain">
                     <input type="checkbox" x-show="it.status==='open'" :checked="!!propSel[it.id]" @change="propSel[it.id]=$event.target.checked" :aria-label="it.text">
                     <div class="prop-main"><span class="prop-k" x-text="it.kind_he"></span> <span x-text="it.text"></span><div class="muted sm" x-show="it.reason" x-text="it.reason"></div><div class="muted sm" x-show="it.status!=='open'" x-text="it.status==='applied' ? '✓ '+(it.result||'') : it.status==='rejected' ? '✕ נדחתה' : '⚠ '+(it.result||'')"></div></div>

@@ -431,12 +431,13 @@ function app() {
     },
     async toggleDone(t, ev) {
       if (!t || t._bad) return;
-      const closing = !t.status_done;
-      const target = closing ? this.boot.statuses.find((s) => s.is_done) : this.boot.statuses.find((s) => !s.is_closed);
+      const closing = !t.status_closed;
+      const target = this.boot.statuses.find((s) => s.is_done);
       const prev = t.status_id;
       const btn = ev && ev.currentTarget; const row = btn && btn.closest ? btn.closest('.row') : null;
       try {
-        const call = this.api('PATCH', '/api/tasks/' + t.id, { status: target.id });
+        // reopening goes through the server's reopen: a closing by Alex is undone there (he learns from it)
+        const call = closing ? this.api('PATCH', '/api/tasks/' + t.id, { status: target.id }) : this.api('POST', '/api/tasks/' + t.id + '/reopen', {});
         if (closing && row && !this.reducedMotion()) await this.animateDone(row, btn);
         await call;
         if (closing) {
@@ -1398,7 +1399,7 @@ function app() {
       try { const r = await this.api('GET', '/api/archive?' + p); const items = this.normTasks(r.items); a.items = more ? [...a.items, ...items] : items; a.total = r.total; } catch (e) { this.fail(e); }
       a.loading = false;
     },
-    async reopenTask(t) { try { await this.api('PATCH', '/api/tasks/' + t.id, { status: 'בטיפול' }); this.toast('המשימה נפתחה מחדש'); await this.loadArchive(); } catch (e) { this.fail(e); } },
+    async reopenTask(t) { try { await this.api('POST', '/api/tasks/' + t.id + '/reopen', {}); this.toast('המשימה נפתחה מחדש'); await this.loadArchive(); } catch (e) { this.fail(e); } },
     async runSearch() {
       const q = this.sq.q.trim();
       this.sErr = '';

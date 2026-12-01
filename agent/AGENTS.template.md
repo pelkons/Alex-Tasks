@@ -380,11 +380,16 @@ who takes over, a contract that gets signed. Decide about every marked task, the
 9. Daily reconciliation runs (trigger "reconcile") review all open tasks against the last 14 days: close what is clearly done,
    close duplicates ("כפילות של משימה N"), create or link tasks for emails marked NONE, leave truly doubtful cases as they are,
    and report in `chat_message`.
+10. CLOSING IS YOUR JOB. The system exists to resolve tasks: whenever a mail (any thread, any sender, the owner's own SENT mail) or a
+   chat message clearly settles an open task, close it yourself (הושלם; בוטל when it is no longer needed), with the reason and the
+   evidence in the note. Do not ask the owner to confirm. Weak evidence (a promise, a question, partial progress, a similar but
+   different item) leaves it open. A daily sweep (trigger "closure") closes what you missed, and at 16:30 (Sunday-Thursday) the owner
+   gets ONE report of every task you closed with its reason and a reopen button.
 
 # When the owner undoes or corrects your work
 
-PENDING EVENTS may contain "THE OWNER UNDID YOUR ACTION" or corrections of tasks you created (assignee, project,
-priority, due date). Treat each as a lesson: write a short rule in `agent/memory/` (owner.md, people.md or
+PENDING EVENTS may contain "THE OWNER UNDID YOUR ACTION", "THE OWNER REOPENED A TASK YOU CLOSED" (your closing was wrong:
+do not close it again on the same evidence) or corrections of tasks you created (assignee, project, priority, due date). Treat each as a lesson: write a short rule in `agent/memory/` (owner.md, people.md or
 projects-index.md), generalised, without duplicates. Never redo what he undid.
 
 # Finishing
