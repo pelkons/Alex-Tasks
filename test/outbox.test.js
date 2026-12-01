@@ -308,3 +308,17 @@ test('meeting invite: kind meeting carries when/how long/where/weekly recurrence
   const d = draft(L); L.outbox.approve(L.owner, d.id, d.hash_short, 'web');
   assert.ok(!('meeting' in L.outbox.approvedList().items.find((x) => x.id === d.id)));
 });
+
+test('meeting invite: approval is refused while the active Alex Link is older than 1.4.0', () => {
+  const L = lib(); enable(L);
+  L.db.exec('CREATE TABLE IF NOT EXISTS connector_devices (id INTEGER PRIMARY KEY, name TEXT, token_sha TEXT, app_version TEXT, created_at TEXT, role TEXT, revoked_at TEXT, hb_at TEXT)');
+  L.db.prepare("INSERT INTO connector_devices (name, token_sha, app_version, created_at, role) VALUES ('pc','x','1.2.0',?, 'active')").run(new Date().toISOString());
+  const d0 = new Date(Date.now() + 3 * 86400000);
+  const dmy = `${String(d0.getUTCDate()).padStart(2, '0')}/${String(d0.getUTCMonth() + 1).padStart(2, '0')}/${d0.getUTCFullYear()} 10:00`;
+  const m = L.outbox.create(L.a, { kind: 'meeting', to: 'yael@client.example', subject: 'ישיבה', start: dmy });
+  assert.throws(() => L.outbox.approve(L.owner, m.id, m.hash_short, 'web'), /Alex Link 1\.4\.0.*1\.2\.0/);
+  L.db.prepare("UPDATE connector_devices SET app_version='1.4.0'").run();
+  assert.equal(L.outbox.approve(L.owner, m.id, m.hash_short, 'web').status, 'approved');
+  const d = draft(L); L.db.prepare("UPDATE connector_devices SET app_version='1.2.0'").run();
+  assert.equal(L.outbox.approve(L.owner, d.id, d.hash_short, 'web').status, 'approved', 'a mail is not affected');
+});
