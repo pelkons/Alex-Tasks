@@ -64,6 +64,8 @@
         if (seg === 'sugg') return !!t.sugg;
         if (seg === 'mine') return t.mine && t.status !== 'ממתין';
         if (seg === 'wait') return t.status === 'ממתין' || !t.mine;
+        if (seg === 'late') return this.tvLate(t); // from the home page's "באיחור" tile (a one-time filter, not remembered)
+        if (seg === 'new') { const c = t.created_at; if (!c) return false; const p = jerusalemParts(new Date(c)); return `${p.year}-${p.month}-${p.day}` === todayISO(); }
         return true;
       },
       tvCount(seg) { return this.tv.list.filter((t) => this.tvIn(t, seg)).length; },

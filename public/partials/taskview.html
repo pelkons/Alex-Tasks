@@ -5,6 +5,7 @@
     <div class="tv-top">
       <h1>משימות <small x-text="tv.list.length + ' פתוחות'"></small></h1>
       <div class="tv-seg" role="tablist">
+        <button type="button" class="on tv-seg-x" x-show="tv.seg==='late' || tv.seg==='new'" @click="tvSetSeg('mine')" data-test="tv-seg-x"><span x-text="tv.seg==='late' ? 'באיחור' : 'חדשות היום'"></span><b x-text="tvCount(tv.seg)"></b><span aria-label="הסר" x-html="tvIc('x', 14)"></span></button>
         <button type="button" class="ok" :class="{on: tv.seg==='sugg'}" @click="tvSetSeg('sugg')" data-test="tv-seg-sugg">אולי נפתרו<b x-text="tvCount('sugg')"></b></button>
         <button type="button" :class="{on: tv.seg==='mine'}" @click="tvSetSeg('mine')" data-test="tv-seg-mine">עליי<b x-text="tvCount('mine')"></b></button>
         <button type="button" :class="{on: tv.seg==='wait'}" @click="tvSetSeg('wait')" data-test="tv-seg-wait">מחכה לאחרים<b x-text="tvCount('wait')"></b></button>

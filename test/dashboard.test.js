@@ -22,6 +22,8 @@ test('dashboard: numbers, projects by load, feed and today', async () => {
   const t4 = store.createTask(me, { title: 'משימה שנסגרה', project: b.id });
   store.updateTask(me, t4.id, { status: st('הושלם') });
   db.prepare('INSERT INTO calendar_items (title, start, end, all_day, created_at) VALUES (?,?,?,0,?)').run('ישיבת תיאום', new Date().toISOString(), new Date(Date.now() + 3600000).toISOString(), new Date().toISOString());
+  const tomorrow = new Date(Date.parse(today + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
+  db.prepare('INSERT INTO calendar_items (title, start, end, all_day, created_at) VALUES (?,?,?,0,?)').run('סיור באתר', tomorrow + 'T07:00:00.000Z', tomorrow + 'T08:00:00.000Z', new Date().toISOString());
 
   const r = await app.inject({ method: 'GET', url: '/api/dashboard', headers: await app.ownerH() });
   assert.equal(r.statusCode, 200, r.body); const d = r.json();
@@ -35,6 +37,19 @@ test('dashboard: numbers, projects by load, feed and today', async () => {
   assert.equal(d.today_items.meetings.length, 1);
   assert.deepEqual(d.today_items.waiting.map((t) => t.id), [t3.id]); assert.ok(d.today_items.waiting[0].days >= 8);
   assert.equal(d.mode, 'auto'); assert.ok(t2.id);
+  // the tiles' lists (each tile switches the home list to one of these)
+  assert.equal(d.numbers.waiting, 1);
+  assert.deepEqual(d.lists.overdue.map((t) => t.id), [t2.id]); assert.ok(d.lists.overdue[0].days > 300, 'days late');
+  assert.deepEqual(d.lists.waiting.map((t) => t.id), [t3.id]); assert.ok(d.lists.waiting[0].days >= 8, 'days waiting');
+  assert.deepEqual(d.lists.fresh.map((t) => t.id).sort(), [t1.id, t2.id, t4.id].sort(), 'created today (t3 is back-dated)');
+  assert.deepEqual(d.lists.closed.map((t) => t.id), [t4.id]); assert.ok(d.lists.closed[0].closed_at);
+  assert.ok(Array.isArray(d.lists.proposals));
+  // the trend: open tasks at the end of each day, today last
+  const last = d.open_trend[d.open_trend.length - 1];
+  assert.ok(d.open_trend.length >= 1 && d.open_trend.length <= 14);
+  assert.equal(last.day, today); assert.equal(last.open, 3); assert.equal(last.closed, 1);
+  // tomorrow's first meetings (shown when today's are over)
+  assert.deepEqual(d.today_items.tomorrow.map((m) => m.title), ['סיור באתר']);
 });
 
 test('the SPA serves /tasks (the task list) with the dashboard partial included', async () => {

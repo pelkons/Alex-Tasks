@@ -1,87 +1,140 @@
-<!-- ===== THE HOME DASHBOARD (route "/"; lib/dashboard.js, dash* methods in assets/app.js) ===== -->
+<!-- ===== THE HOME DASHBOARD (route "/"; lib/dashboard.js, dash* methods in assets/app.js) =====
+     The number tiles choose the list shown in the "focus" card (each list opens whole on its own page); the day card follows the clock
+     (a finished meeting folds away, the current one and the next are on top); the trend is the open-task count, day by day. -->
 <template x-if="route.name==='dash'">
 <div class="dash" data-test="dash">
-  <div class="page-h"><h1>ראשי</h1><span class="ap-mode" x-show="dash && dash.mode_he" x-text="dash ? dash.mode_he : ''" @click="go('/settings?c=mode')" title="מצב עבודה"></span></div>
+  <div class="page-h dash-h">
+    <h1>ראשי</h1>
+    <span class="dash-date muted" x-text="dashDateLong()"></span>
+    <span class="ap-mode" x-show="dash && dash.mode_he" x-text="dash ? dash.mode_he : ''" @click="go('/settings?c=mode')" title="מצב עבודה"></span>
+  </div>
   <p class="error" x-show="dashErr" x-text="dashErr"></p>
   <template x-if="dash">
   <div class="dash-grid">
 
-    <!-- numbers -->
-    <section class="dash-nums" aria-label="מספרים">
-      <button type="button" class="dn" @click="dashGo('all')"><b x-text="dash.numbers.open"></b><span>פתוחות</span></button>
-      <button type="button" class="dn" :class="{bad: dash.numbers.overdue}" @click="dashGo('all')"><b x-text="dash.numbers.overdue"></b><span>באיחור</span></button>
-      <button type="button" class="dn" @click="dashGo('all')"><b x-text="dash.numbers.new_today"></b><span>חדשות היום</span></button>
-      <button type="button" class="dn" @click="go('/archive')"><b x-text="dash.numbers.closed_week"></b><span>נסגרו השבוע</span></button>
-      <button type="button" class="dn" :class="{hot: dash.numbers.pending}" @click="go('/approvals')" data-test="dash-pending"><b x-text="dash.numbers.pending"></b><span>הצעות</span></button>
-      <div class="dn dn-trend" role="img" :aria-label="dashTrendLabel()">
-        <div class="tr-bars">
-          <template x-for="d in dash.numbers.trend" :key="d.day">
-            <div class="tr-day" :title="dashDay(d.day)+' · נוצרו '+d.created+' · נסגרו '+d.closed">
-              <i class="tr-c" :class="{clip: dashClip(d.created)}" :style="'height:'+dashBar(d.created)+'%'"></i><i class="tr-x" :class="{clip: dashClip(d.closed)}" :style="'height:'+dashBar(d.closed)+'%'"></i>
-            </div>
-          </template>
-        </div>
-        <span class="tr-leg"><span class="muted">7 ימים</span><i class="tr-c"></i>נוצרו <i class="tr-x"></i>נסגרו</span>
-      </div>
+    <!-- the numbers: each one chooses the list below (פתוחות opens the task list) -->
+    <section class="dash-nums" aria-label="מספרים" role="tablist">
+      <button type="button" class="dn" @click="dashGo('all')" data-test="dn-open"><b x-text="dash.numbers.open"></b><span>פתוחות</span></button>
+      <template x-for="k in dashTabs()" :key="k.id">
+        <button type="button" class="dn" role="tab" :aria-selected="dashTab===k.id" :class="{on: dashTab===k.id, bad: k.bad && k.n, hot: k.hot && k.n}" @click="dashSetTab(k.id)" :data-test="'dn-'+k.id">
+          <b x-text="k.n"></b><span x-text="k.label"></span>
+        </button>
+      </template>
     </section>
 
-    <!-- today -->
-    <section class="dash-card dash-today" aria-labelledby="dt-h">
-      <h2 id="dt-h">היום <span class="muted sm" x-text="dashDay(dash.today)"></span></h2>
-      <div class="dt-group" x-show="dash.today_items.meetings.length">
-        <h3><span x-html="dashIc('cal')"></span>פגישות</h3>
-        <template x-for="m in dash.today_items.meetings" :key="'m'+m.id">
-          <button type="button" class="dt-row" @click="m.task_id ? go('/task/'+m.task_id) : go('/calendar')"><span class="dt-time" x-text="m.all_day ? 'כל היום' : dashTime(m.start)"></span><span class="dt-t" x-text="m.title" dir="auto"></span></button>
-        </template>
+    <!-- the list of the chosen number -->
+    <section class="dash-card dash-focus" aria-labelledby="dfo-h" data-test="dash-focus">
+      <div class="dc-h">
+        <h2 id="dfo-h"><span x-html="dashIc(dashTabDef().icon)"></span><span x-text="dashTabDef().title"></span> <span class="muted sm" x-text="dashTabDef().n"></span></h2>
+        <button type="button" class="dc-all" @click="dashTabOpen()" x-show="dashTabDef().n" data-test="dash-focus-all">לכל הרשימה</button>
       </div>
-      <div class="dt-group" x-show="dash.today_items.due.length">
-        <h3><span x-html="dashIc('flag')"></span>יעד היום</h3>
-        <template x-for="t in dash.today_items.due" :key="'d'+t.id">
-          <button type="button" class="dt-row" @click="go('/task/'+t.id)"><span class="dt-time" :class="{urgent: t.priority==='דחוף'}" x-text="'#'+t.id"></span><span class="dt-t" x-text="t.title" dir="auto"></span></button>
-        </template>
+      <template x-for="r in dashFocusRows()" :key="dashTab+r.id">
+        <button type="button" class="fo-row" @click="dashFocusGo(r)">
+          <span class="fo-main">
+            <span class="fo-t" x-text="r.title || '(ללא כותרת)'" dir="auto"></span>
+            <span class="fo-meta">
+              <span class="fo-proj" x-show="r.project"><i :style="'background:'+(r.color||'var(--muted)')"></i><span x-text="r.project"></span></span>
+              <span class="fo-tag" x-show="r.tag" :class="r.tagCls" x-text="r.tag"></span>
+            </span>
+          </span>
+          <span class="fo-side" :class="r.sideCls" x-text="r.side"></span>
+        </button>
+      </template>
+      <p class="dash-empty" x-show="!dashFocusAll().length" x-text="dashTabDef().empty"></p>
+      <button type="button" class="dc-more" x-show="!dashMore && dashFocusAll().length > dashFocusRows().length" @click="dashMore = true" x-text="'עוד '+(dashFocusAll().length - dashFocusRows().length)"></button>
+    </section>
+
+    <!-- the day: follows the clock -->
+    <section class="dash-card dash-day" aria-labelledby="dd-h" data-test="dash-day">
+      <div class="dc-h"><h2 id="dd-h"><span x-html="dashIc('cal')"></span>היום</h2><button type="button" class="dc-all" @click="go('/calendar')">יומן</button></div>
+      <template x-for="m in dashMeet().now" :key="'n'+m.id">
+        <button type="button" class="dm-row dm-now" @click="dashMeetGo(m)" data-test="dash-now">
+          <span class="dm-when"><b>עכשיו</b><span x-show="m.end" x-text="'עד '+dashTime(m.end)"></span></span>
+          <span class="dm-t" x-text="m.title" dir="auto"></span>
+          <span class="dm-prog" aria-hidden="true"><i :style="'width:'+dashProg(m)+'%'"></i></span>
+        </button>
+      </template>
+      <template x-for="(m, i) in dashMeet().next" :key="'x'+m.id">
+        <button type="button" class="dm-row" :class="{'dm-next': i===0}" @click="dashMeetGo(m)">
+          <span class="dm-when"><b x-text="m.all_day ? 'כל היום' : dashTime(m.start)"></b><span x-show="i===0 && !m.all_day" x-text="dashIn(m.start)"></span></span>
+          <span class="dm-t" x-text="m.title" dir="auto"></span>
+        </button>
+      </template>
+      <p class="dash-empty" x-show="!dashMeet().now.length && !dashMeet().next.length" x-text="dashMeet().past.length ? 'אין עוד פגישות היום' : 'אין פגישות היום'"></p>
+      <template x-if="!dashMeet().now.length && !dashMeet().next.length && dash.today_items.tomorrow.length">
+        <div class="dm-tom">
+          <h3>מחר</h3>
+          <template x-for="m in dash.today_items.tomorrow" :key="'t'+m.id">
+            <button type="button" class="dm-row dm-sm" @click="dashMeetGo(m)"><span class="dm-when"><b x-text="m.all_day ? 'כל היום' : dashTime(m.start)"></b></span><span class="dm-t" x-text="m.title" dir="auto"></span></button>
+          </template>
+        </div>
+      </template>
+      <button type="button" class="dm-past" x-show="dashMeet().past.length" @click="dashPast = !dashPast" :aria-expanded="dashPast">
+        <span x-text="'הסתיימו '+dashMeet().past.length"></span><span class="chev" :class="{open: dashPast}" x-html="dashIc('chev')"></span>
+      </button>
+      <template x-if="dashPast">
+        <div>
+          <template x-for="m in dashMeet().past" :key="'p'+m.id">
+            <button type="button" class="dm-row dm-sm dm-done" @click="dashMeetGo(m)"><span class="dm-when"><b x-text="dashTime(m.start)"></b></span><span class="dm-t" x-text="m.title" dir="auto"></span></button>
+          </template>
+        </div>
+      </template>
+      <template x-if="dashTodo().length">
+        <div class="dd-todo">
+          <h3><span x-html="dashIc('flag')"></span>לטיפול היום</h3>
+          <template x-for="t in dashTodo()" :key="'d'+t.k">
+            <button type="button" class="dm-row dm-sm" @click="go('/task/'+t.id)">
+              <span class="dm-when" :class="{late: t.late}"><span x-html="dashIc(t.icon)"></span><b x-text="t.when"></b></span>
+              <span class="dm-t" x-text="t.title" dir="auto"></span>
+            </button>
+          </template>
+        </div>
+      </template>
+    </section>
+
+    <!-- the trend: open tasks day by day -->
+    <section class="dash-card dash-trend" aria-labelledby="dtr-h" data-test="dash-trend">
+      <div class="dc-h">
+        <h2 id="dtr-h"><span x-html="dashIc('trend')"></span>משימות פתוחות</h2>
+        <span class="tr-sum" x-html="dashTrendSum()"></span>
       </div>
-      <div class="dt-group" x-show="dash.today_items.reminders.length">
-        <h3><span x-html="dashIc('bell')"></span>תזכורות</h3>
-        <template x-for="t in dash.today_items.reminders" :key="'r'+t.id">
-          <button type="button" class="dt-row" @click="go('/task/'+t.id)"><span class="dt-time" x-text="dashTime(t.remind_at)"></span><span class="dt-t" x-text="t.title" dir="auto"></span></button>
-        </template>
+      <div class="tr-wrap" @mousemove="dashHover($event)" @mouseleave="dashHov = -1" @touchstart.passive="dashHover($event)" @touchmove.passive="dashHover($event)" role="img" :aria-label="dashTrendLabel()">
+        <div x-html="dashChart()"></div>
+        <div class="tr-tip" x-show="dashHov >= 0" :style="dashTipPos()" x-html="dashTip()"></div>
       </div>
-      <div class="dt-group" x-show="dash.today_items.waiting.length">
-        <h3><span x-html="dashIc('clock')"></span>ממתין לתשובה <span class="muted sm" x-text="dash.today_items.waiting.length"></span></h3>
-        <template x-for="t in dashWaiting()" :key="'w'+t.id">
-          <button type="button" class="dt-row" @click="go('/task/'+t.id)"><span class="dt-time" x-text="t.days+' ימ׳'"></span><span class="dt-t" x-text="t.title" dir="auto"></span></button>
-        </template>
-        <button type="button" class="btn small ghost" x-show="dash.today_items.waiting.length > 6" @click="dashGo('wait')" x-text="'עוד '+(dash.today_items.waiting.length-6)"></button>
-      </div>
-      <p class="muted sm" x-show="!dash.today_items.meetings.length && !dash.today_items.due.length && !dash.today_items.reminders.length && !dash.today_items.waiting.length">אין</p>
+      <details class="tr-table"><summary>טבלה</summary>
+        <table><thead><tr><th>יום</th><th>פתוחות</th><th>נפתחו</th><th>נסגרו</th></tr></thead>
+          <tbody><template x-for="d in dash.open_trend" :key="'r'+d.day"><tr><td x-text="dashDay(d.day)"></td><td x-text="d.open"></td><td x-text="d.created"></td><td x-text="d.closed"></td></tr></template></tbody></table>
+      </details>
     </section>
 
     <!-- projects by load -->
     <section class="dash-card dash-proj" aria-labelledby="dp-h">
-      <h2 id="dp-h">פרויקטים</h2>
-      <template x-for="p in dash.projects" :key="'p'+p.id">
-        <button type="button" class="dp-row" @click="go('/projects/'+p.id)" :title="p.open+' פתוחות'+(p.overdue ? ' · '+p.overdue+' באיחור' : '')+(p.urgent ? ' · '+p.urgent+' דחופות' : '')">
+      <div class="dc-h"><h2 id="dp-h"><span x-html="dashIc('folder')"></span>פרויקטים</h2><button type="button" class="dc-all" @click="go('/projects')">כולם</button></div>
+      <template x-for="p in dashProjects()" :key="'p'+p.id">
+        <button type="button" class="dp-row" @click="go('/projects/'+p.id)" :title="p.open+' פתוחות'+(p.overdue ? ', '+p.overdue+' באיחור' : '')">
           <span class="dp-name" dir="auto"><i class="dp-dot" :style="'background:'+(p.color||'var(--muted)')"></i><span x-text="p.name_he"></span></span>
-          <span class="dp-bar"><i :style="'width:'+dashLoad(p.open)+'%'"></i></span>
+          <span class="dp-bar" aria-hidden="true"><i class="dp-ok" :style="'width:'+dashLoad(p.open - p.overdue)+'%'"></i><i class="dp-bad" x-show="p.overdue" :style="'width:'+dashLoad(p.overdue)+'%'"></i></span>
           <b class="dp-n" x-text="p.open"></b>
-          <span class="dp-late" x-text="p.overdue ? p.overdue : ''"></span>
         </button>
       </template>
-      <div class="dp-leg muted sm"><span>פתוחות</span><span class="dp-late">באיחור</span></div>
+      <div class="dp-leg" x-show="dash.projects.some((p) => p.overdue)"><i class="dp-ok"></i>פתוחות<i class="dp-bad"></i>באיחור</div>
+      <button type="button" class="dc-more" x-show="dash.projects.length > dashProjects().length" @click="dashAllProj = true" x-text="'עוד '+(dash.projects.length - dashProjects().length)"></button>
     </section>
 
     <!-- what happened -->
     <section class="dash-card dash-feed" aria-labelledby="df-h">
-      <h2 id="df-h">מה קרה</h2>
-      <template x-for="(f, i) in dash.feed" :key="'f'+i">
-        <button type="button" class="df-row" @click="f.kind==='proposal' && !f.task_id ? go('/approvals') : (f.task_id ? go('/task/'+f.task_id) : null)">
+      <div class="dc-h"><h2 id="df-h"><span x-html="dashIc('clock')"></span>מה קרה</h2></div>
+      <template x-for="(f, i) in dashFeedRows()" :key="'f'+i">
+        <button type="button" class="df-row" @click="f.go ? go(f.go) : (f.task_id ? go('/task/'+f.task_id) : null)">
           <span class="df-ic" :class="'k-'+f.kind" x-html="dashIc(dashFeedIc(f.kind))"></span>
-          <span class="df-what" x-text="dashFeedHe(f)"></span>
+          <span class="df-what" x-text="f.what || dashFeedHe(f)"></span>
           <span class="df-t" x-text="f.text" dir="auto"></span>
           <span class="df-at muted sm" x-text="dashWhen(f.at)"></span>
         </button>
       </template>
-      <p class="muted sm" x-show="!dash.feed.length">אין</p>
+      <p class="dash-empty" x-show="!dash.feed.length">אין</p>
+      <button type="button" class="dc-more" x-show="!dashFeedAll && dashFeedGroups().length > 8" @click="dashFeedAll = true" x-text="'עוד '+(dashFeedGroups().length - 8)"></button>
     </section>
 
   </div>

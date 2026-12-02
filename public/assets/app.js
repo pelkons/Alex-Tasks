@@ -62,7 +62,7 @@ function app() {
     ap: MesimotApprovals.state(), ...MesimotApprovals.methods, // the "הצעות" screen (assets/approvals.js)
     tv: MesimotTaskView.state(), ...MesimotTaskView.methods, // the second task view (assets/taskview.js), Settings "תצוגת משימות חדשה" // web push on this device (assets/push.js)
     ready: false, boot: { statuses: [], priorities: [], people: [], projects: [], today: '' },
-    route: { name: 'dash', id: null }, dash: null, dashErr: '', tasks: [], overdue: [], openTasks: [], attention: [], detail: null, detailError: '',
+    route: { name: 'dash', id: null }, dash: null, dashErr: '', dashTab: (() => { try { return localStorage.getItem('dashTab') || 'overdue'; } catch (e) { return 'overdue'; } })(), dashMore: false, dashPast: false, dashAllProj: false, dashFeedAll: false, dashHov: -1, tasks: [], overdue: [], openTasks: [], attention: [], detail: null, detailError: '',
     filters: { q: '', project: null, assignee: null, status: null, requester: null, priority: null, group: false }, showAttn: false, showFilters: false, 
     quickTitle: '', noteText: '', newProject: '', newPerson: { name: '', email: '', role: 'contact' },
     colors: ['#2563eb', '#0d9488', '#d97706', '#9333ea', '#db2777', '#16a34a', '#0891b2', '#dc6b2f', '#6366f1', '#65a30d'],
@@ -266,21 +266,138 @@ function app() {
     async loadBoot() { this.boot = await this.api('GET', '/api/bootstrap'); },
     // ---------- the home dashboard (partials/dash.html, lib/dashboard.js)
     async loadDash() { try { this.dash = await this.api('GET', '/api/dashboard'); this.dashErr = ''; if (this.boot) this.boot.approvals_open = this.dash.numbers.pending; } catch (e) { if (!this.dash) this.dashErr = e.message || 'טעינה נכשלה'; } },
-    dashGo(seg) { if (this.tv && seg) this.tvSetSeg(seg); this.go('/tasks'); },
+    // a number tile opens its list on the task page; "late" and "new" are one-time filters there (not remembered)
+    dashGo(seg) { if (this.tv && seg) { if (seg === 'late' || seg === 'new') this.tv.seg = seg; else this.tvSetSeg(seg); } this.go('/tasks'); },
     dashIc(k) {
-      const P = { cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', flag: '<path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>' };
+      const P = { cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', flag: '<path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>', trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', chev: '<path d="M6 9l6 6 6-6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', hourglass: '<path d="M6 2h12M6 22h12M7 2v4l5 6 5-6V2M7 22v-4l5-6 5 6v4"/>' };
       return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || ''}</svg>`;
     },
     dashDay(ymd) { if (!ymd) return ''; const [, m, d] = String(ymd).slice(0, 10).split('-'); return `${+d}/${+m}`; },
     dashTime(iso) { if (!iso) return ''; const p = jerusalemParts(new Date(iso)); return `${p.hour}:${p.minute}`; },
     dashWhen(iso) { if (!iso) return ''; const p = jerusalemParts(new Date(iso)); const d = `${p.year}-${p.month}-${p.day}`; return (d === todayISO() ? '' : `${+p.day}/${+p.month} `) + `${p.hour}:${p.minute}`; },
-    // one import day (hundreds of tasks) must not flatten the week: the scale is the second-highest value when the top one is far above it, and that bar is cut (dashClip)
-    dashMax() { const v = this.dash.numbers.trend.flatMap((d) => [d.created, d.closed]).sort((a, b) => b - a); return Math.max(1, v[0] > 2 * (v[1] || 0) && v[1] ? Math.round(v[1] * 1.4) : v[0]); },
-    dashBar(n) { return n ? Math.max(6, Math.min(100, Math.round((n / this.dashMax()) * 100))) : 0; },
-    dashClip(n) { return n > this.dashMax(); },
-    dashLoad(n) { const max = Math.max(1, ...this.dash.projects.map((p) => p.open)); return Math.round((n / max) * 100); },
-    dashTrendLabel() { return (this.dash ? this.dash.numbers.trend : []).map((d) => `${this.dashDay(d.day)}: נוצרו ${d.created}, נסגרו ${d.closed}`).join('; '); },
-    dashWaiting() { return this.dash.today_items.waiting.slice(0, 6); },
+    dashDateLong() { try { return new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem' }).format(new Date(this.nowTick || Date.now())); } catch (e) { return ''; } },
+    dashLoad(n) { const max = Math.max(1, ...this.dash.projects.map((p) => p.open)); return Math.max(0, Math.round((n / max) * 100)); },
+    dashProjects() { return this.dashAllProj ? this.dash.projects : this.dash.projects.slice(0, 7); },
+
+    // ---- the number tiles and the list each one chooses
+    dashTabs() {
+      const n = this.dash.numbers;
+      return [
+        { id: 'overdue', label: 'באיחור', n: n.overdue, bad: true },
+        { id: 'waiting', label: 'ממתין לתשובה', n: n.waiting || 0 },
+        { id: 'fresh', label: 'חדשות היום', n: n.new_today },
+        { id: 'proposals', label: 'הצעות', n: n.pending, hot: true },
+        { id: 'closed', label: 'נסגרו השבוע', n: n.closed_week },
+      ];
+    },
+    dashTabDef() {
+      const n = this.dash.numbers;
+      return {
+        overdue: { title: 'באיחור', icon: 'flag', n: n.overdue, empty: 'אין משימות באיחור' },
+        waiting: { title: 'ממתין לתשובה', icon: 'hourglass', n: n.waiting || 0, empty: 'אין משימות שממתינות לתשובה' },
+        fresh: { title: 'חדשות היום', icon: 'plus', n: n.new_today, empty: 'היום לא נפתחו משימות' },
+        proposals: { title: 'הצעות', icon: 'inbox', n: n.pending, empty: 'אין הצעות פתוחות' },
+        closed: { title: 'נסגרו השבוע', icon: 'check', n: n.closed_week, empty: 'השבוע לא נסגרו משימות' },
+      }[this.dashTab] || { title: '', icon: '', n: 0, empty: '' };
+    },
+    dashSetTab(id) { this.dashTab = id; this.dashMore = false; try { localStorage.setItem('dashTab', id); } catch (e) { /* no storage */ } },
+    dashTabOpen() { const t = this.dashTab; if (t === 'proposals') this.go('/approvals'); else if (t === 'closed') this.go('/archive'); else this.dashGo({ overdue: 'late', waiting: 'wait', fresh: 'new' }[t]); },
+    dashFocusAll() {
+      const L = (this.dash && this.dash.lists) || {}; const t = this.dashTab;
+      const days = (d) => (d === 1 ? 'יום' : d + ' ימים');
+      const KIND = { new: 'משימה חדשה', update: 'עדכון', close: 'סגירה' };
+      if (t === 'overdue') return (L.overdue || []).map((r) => ({ ...r, tag: r.priority === 'דחוף' ? 'דחוף' : '', tagCls: 'urgent', side: days(r.days), sideCls: 'late' }));
+      if (t === 'waiting') return (L.waiting || []).map((r) => ({ ...r, side: r.days ? days(r.days) : 'היום', sideCls: r.days >= 7 ? 'warn' : '' }));
+      if (t === 'fresh') return (L.fresh || []).map((r) => ({ ...r, side: this.dashTime(r.created_at) }));
+      if (t === 'proposals') return (L.proposals || []).map((r) => ({ ...r, tag: KIND[r.kind] || '', tagCls: 'k-' + r.kind, side: this.dashWhen(r.created_at), go: '/approvals' }));
+      if (t === 'closed') return (L.closed || []).map((r) => ({ ...r, tag: r.status === 'בוטל' ? 'בוטלה' : '', side: this.dashWhen(r.closed_at) }));
+      return [];
+    },
+    dashFocusRows() { const a = this.dashFocusAll(); return a.slice(0, this.dashMore ? 20 : 6); },
+    dashFocusGo(r) { this.go(r.go || '/task/' + r.id); },
+
+    // ---- the day: meetings by the clock (nowTick moves every 20 s; the data reloads every minute)
+    dashMeet() {
+      const now = this.nowTick || Date.now(); const out = { past: [], now: [], next: [] };
+      for (const m of (this.dash ? this.dash.today_items.meetings : [])) {
+        if (m.all_day) { out.next.unshift(m); continue; }
+        const a = Date.parse(m.start), b = m.end ? Date.parse(m.end) : a + 3600000;
+        if (b <= now) out.past.push(m); else if (a <= now) out.now.push(m); else out.next.push(m);
+      }
+      return out;
+    },
+    dashProg(m) { const a = Date.parse(m.start), b = m.end ? Date.parse(m.end) : a + 3600000; return Math.max(2, Math.min(100, Math.round(((this.nowTick || Date.now()) - a) / Math.max(1, b - a) * 100))); },
+    dashIn(iso) { const m = Math.max(0, Math.round((Date.parse(iso) - (this.nowTick || Date.now())) / 60000)); if (m < 1) return 'מתחילה'; if (m < 60) return `בעוד ${m} דק׳`; const h = Math.floor(m / 60), r = m % 60; return `בעוד ${h} שע׳` + (r ? ` ${r} דק׳` : ''); },
+    dashMeetGo(m) { this.go(m.task_id ? '/task/' + m.task_id : '/calendar'); },
+    // what is to be done today: reminders by their time (an older one stays, marked late), then the tasks due today
+    dashTodo() {
+      const T = this.dash.today_items, seen = new Set(), out = [], today = todayISO();
+      for (const r of T.reminders || []) {
+        if (seen.has(r.id)) continue; seen.add(r.id);
+        const p = jerusalemParts(new Date(r.remind_at)); const d = `${p.year}-${p.month}-${p.day}`;
+        out.push({ k: 'r' + r.id, id: r.id, title: r.title, icon: 'bell', when: d === today ? `${p.hour}:${p.minute}` : `${+p.day}/${+p.month}`, late: d < today });
+      }
+      for (const t of T.due || []) { if (seen.has(t.id)) continue; seen.add(t.id); out.push({ k: 'd' + t.id, id: t.id, title: t.title, icon: 'flag', when: 'יעד', late: false }); }
+      return out.slice(0, 8);
+    },
+
+    // ---- the trend: the open-task count at the end of each day (one series, zero baseline, a hover crosshair, a table view)
+    dashTrendGeo() {
+      const d = this.dashTrendData();
+      const W = 640, H = 180, L = 38, R = 46, T = 14, B = 26, pw = W - L - R, ph = H - T - B;
+      // a line (no area), so the scale may start above zero: the change of the pile is what matters, not its distance from zero
+      const max = Math.max(1, ...d.map((x) => x.open)), min = Math.min(...d.map((x) => x.open), max);
+      const span = Math.max(4, max - min);
+      const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((s) => span / s <= 3) || 1000;
+      const bottom = Math.max(0, Math.floor((min - step * 0.3) / step) * step), top = Math.ceil((max + step * 0.15) / step) * step;
+      const x = (i) => L + (d.length < 2 ? pw : (i * pw) / (d.length - 1)), y = (v) => T + ph - ((v - bottom) / Math.max(1, top - bottom)) * ph;
+      return { d, W, H, L, R, T, B, pw, ph, top, bottom, step, x, y };
+    },
+    dashTrendData() { const d = (this.dash && this.dash.open_trend) || []; const peak = Math.max(0, ...d.map((x) => x.open)); const i = d.findIndex((x) => x.open >= peak / 4); return i > 0 ? d.slice(i) : d; },
+    dashChart() {
+      const g = this.dashTrendGeo(); const { d, W, H, L, T, ph, top, bottom, step, x, y } = g;
+      if (!d.length) return '';
+      const grid = []; for (let v = bottom; v <= top; v += step) grid.push(`<line x1="${L}" x2="${W - g.R + 6}" y1="${y(v)}" y2="${y(v)}" class="tg"/><text x="${L - 8}" y="${y(v) + 4}" class="tl" text-anchor="end">${v}</text>`);
+      const pts = d.map((p, i) => `${x(i).toFixed(1)},${y(p.open).toFixed(1)}`);
+      const every = Math.max(1, Math.ceil(d.length / 7));
+      const xl = d.map((p, i) => ((d.length - 1 - i) % every === 0 ? `<text x="${x(i)}" y="${T + ph + 18}" class="tl" text-anchor="middle">${i === d.length - 1 ? 'היום' : this.dashDay(p.day)}</text>` : '')).join('');
+      const li = d.length - 1, h = this.dashHov;
+      const hov = h >= 0 && h < d.length ? `<line x1="${x(h)}" x2="${x(h)}" y1="${T}" y2="${T + ph}" class="tx"/><circle cx="${x(h)}" cy="${y(d[h].open)}" r="5" class="td"/>` : '';
+      return `<svg viewBox="0 0 ${W} ${H}" class="tr-svg" aria-hidden="true">${grid.join('')}<polyline points="${pts.join(' ')}" class="tline"/>`
+        + `${xl}<circle cx="${x(li)}" cy="${y(d[li].open)}" r="4.5" class="td"/><text x="${x(li) + 9}" y="${y(d[li].open) + 5}" class="tv">${d[li].open}</text>${hov}</svg>`;
+    },
+    dashHover(ev) {
+      const el = ev.currentTarget; const r = el.getBoundingClientRect(); const pt = ev.touches ? ev.touches[0] : ev;
+      const g = this.dashTrendGeo(); if (!g.d.length) return;
+      const vx = ((pt.clientX - r.left) / r.width) * g.W;
+      this.dashHov = Math.max(0, Math.min(g.d.length - 1, Math.round(((vx - g.L) / g.pw) * (g.d.length - 1))));
+    },
+    dashTipPos() { const g = this.dashTrendGeo(); const h = this.dashHov; if (h < 0 || !g.d[h]) return 'display:none'; const left = Math.max(14, Math.min(86, (g.x(h) / g.W) * 100)); const top = (g.y(g.d[h].open) / g.H) * 100; return `left:${left}%;top:${top}%`; },
+    dashTip() { const p = this.dashTrendData()[this.dashHov]; if (!p) return ''; return `<b>${this.dashDay(p.day)}</b> · ${p.open} פתוחות<br><span>נפתחו ${p.created} · נסגרו ${p.closed}</span>`; },
+    dashTrendSum() {
+      const d = this.dashTrendData(); if (d.length < 2) return '';
+      const back = d[Math.max(0, d.length - 8)], now = d[d.length - 1], diff = now.open - back.open;
+      const span = d.length >= 8 ? 'בשבוע' : `ב-${d.length - 1} ימים`;
+      if (!diff) return `<span class="muted">ללא שינוי ${span}</span>`;
+      return `<span class="tr-delta ${diff < 0 ? 'down' : 'up'}">${this.dashIc(diff < 0 ? 'down' : 'up')}${Math.abs(diff)}</span><span class="muted">${span}</span>`;
+    },
+    dashTrendLabel() { return (this.dash ? this.dash.open_trend : []).map((d) => `${this.dashDay(d.day)}: ${d.open} פתוחות, נפתחו ${d.created}, נסגרו ${d.closed}`).join('; '); },
+
+    // ---- what happened: the proposals of one day are one row
+    dashFeedGroups() {
+      const out = [], prop = new Map();
+      for (const f of (this.dash ? this.dash.feed : [])) {
+        if (f.kind === 'proposal') {
+          const day = String(f.at).slice(0, 10); const g = prop.get(day);
+          if (g) { g.n++; g.text = `${g.n} הצעות לאישור`; continue; }
+          const row = { ...f, n: 1, what: 'הצעה', go: '/approvals' }; prop.set(day, row); out.push(row); continue;
+        }
+        out.push(f);
+      }
+      for (const r of prop.values()) if (r.n > 1) r.what = 'הצעות';
+      return out;
+    },
+    dashFeedRows() { const a = this.dashFeedGroups(); return this.dashFeedAll ? a : a.slice(0, 8); },
     dashFeedIc(k) { return { create: 'plus', close: 'check', cancel: 'x', sent: 'mail', meeting: 'cal', proposal: 'inbox' }[k] || 'plus'; },
     dashFeedHe(f) { return { create: f.by === 'alex' ? 'אלכס פתח' : 'נפתחה', close: 'נסגרה', cancel: 'בוטלה', sent: 'נשלח', meeting: 'זימון', proposal: 'הצעה' }[f.kind] || ''; },
     async loadLists() { await Promise.all([this.loadTasks(), this.loadOpen()]); },
