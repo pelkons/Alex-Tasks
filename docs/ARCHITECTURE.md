@@ -62,11 +62,14 @@ a required decision is missing.
 
 **Validation gate** (`lib/gate.js`), after every run: project set, requester correct, dates, people linked or dismissed, language, duplicates,
 email report, attachments (summary, project link and facts checked per file), project-card facts, protocol owners, and for chat answers the
-"not found" ladder (the run log must show `ask` with synonyms, the project card, the attachment chunks, the chat history and 3 distinct phrasings).
-Each violation is a specific question quoting the source; two rounds, then it is accepted, logged and shown as an attention item.
+"not found" ladder (the run log must show `ask` with synonyms, the project card, for a role question the people of the project, the attachment chunks
+that match the question, the chat history and 3 distinct phrasings), "which project?" in a pinned chat, and "I didn't check". A gate round of a pinned run
+carries the same pinned block as the first pass. Each violation is a specific question quoting the source; two rounds, then it is accepted, logged and shown as an attention item.
 
 **Questions and answers.** `mesimot ask` expands a question with a small Hebrew construction-domain synonym list, searches keyword and semantic,
-fuses the lists, restricts to the detected project and returns chunks with file, page and section. When an answer comes from a document it is saved as a
+fuses the lists, restricts to the detected project and returns chunks with file, page and section. A question about a role ("who is the structural
+engineer") first gets the people of the project (`lib/projectpeople.js`, `mesimot project people`): its contact lists, who writes in its mail (from/to/cc,
+recent first, per organisation), their signatures and the facts; what is found is saved as a project fact with its source. When an answer comes from a document it is saved as a
 project fact so the next time is instant.
 
 **Attachments.** Every non-signature attachment must end with a summary, a project link and facts extracted; poor OCR (photos, drawings) makes the agent

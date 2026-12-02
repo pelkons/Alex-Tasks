@@ -99,6 +99,7 @@ test('the real MCP server against the real API: every tool is called for real', 
     assert.equal((await ok('file_list', { project: proj.id })).json.length, 1);
     assert.ok((await ok('project_list', {})).json.length >= 2);
     assert.equal((await ok('project_list', { find: 'example tower' })).json[0].id, proj.id);
+    assert.equal((await ok('project_people', { project: proj.id, role: 'architect' })).json.project.id, proj.id);
 
     // ---- chat, pending, attention, ack
     await ok('chat_send', { text: 'עדכנתי את המשימה', task: [task.id] });

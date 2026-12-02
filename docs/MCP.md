@@ -85,6 +85,7 @@ Names are `mcp__mesimot__<name>`. The CLI column is the parity table: the test `
 | `task_list` | List tasks. Filters: open, project, assignee, requester, status, priority, person, q (text), stale_days, overdue, include_hidden, closed (the archive), from/to (last change date), limit. | full, import, apply_only | `task list` |
 | `search` | Search tasks, notes, mail, files and knowledge (keyword, semantic or hybrid). | full, import, apply_only | `search` |
 | `ask` | Answer a question from the knowledge base (synonyms, keyword and semantic retrieval, with file and page). | full, import, apply_only | `ask` |
+| `project_people` | Who works on a project (contact lists, correspondents, signatures, facts); with a role: who holds it. Before attachments for "who is the X". | full | `project people` |
 | `project_list` | List projects, or find one by name or alias with "find". | full, import | `project list`, `project find` |
 | `person_find` | Find people by name, email or company. | full, import | `person find`, `person list` |
 | `file_list` | List stored files, optionally of one project. | full, import, apply_only | `file list` |

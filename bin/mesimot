@@ -92,7 +92,7 @@ function setWebPassword(opt) {
 
 const USAGE = `mesimot <command>
   task list|show|add|update      note add      draft add
-  project list|find|propose|add (owner only)|update|merge|resolve|show|pending   person list|find|add [--status partial --company --role-text --phones "054-1234567,03-1234567"]|update [--phones ... --company --role-text]|merge|resolve|show
+  project list|find|propose|add (owner only)|update|merge|resolve|show|pending|people [--role R]   person list|find|add [--status partial --company --role-text --phones "054-1234567,03-1234567"]|update [--phones ... --company --role-text]|merge|resolve|show
   pending     ack <id...>        attention add|list|update
   usage [--days N] [--by kind|model] [--json]   (agent usage, API-equivalent cost)
   chat send --text "..." [--file FILEID[,FILEID]]   (--file sends the document(s) to the owner: web chip + Telegram document)
@@ -297,6 +297,7 @@ async function main() {
       if (sub === 'update') { if (!arg) fail('missing project'); return out(await api('PATCH', `/api/projects/${encodeURIComponent(arg)}`, pick(opt, ['name', 'aliases', 'description', 'status', 'color', 'summary', 'partial']))); }
       if (sub === 'resolve') { if (!arg) fail('usage: project resolve <vague> --into <project> | --name ... --aliases ...'); const b = pick(opt, ['into', 'name', 'aliases', 'description']); return out(await api('POST', `/api/projects/${encodeURIComponent(arg)}/resolve`, b)); }
       if (sub === 'merge') { if (!arg || !pos[3]) fail('usage: project merge <from> <into>'); return out(await api('POST', `/api/projects/${encodeURIComponent(arg)}/merge`, { into: pos[3] })); }
+      if (sub === 'people') { if (!arg) fail('usage: project people <project> [--role "קונסטרוקטור"] [--q "<the question>"]'); return out(await api('GET', `/api/projects/${encodeURIComponent(arg)}/people` + qs(opt, ['role', 'q', 'limit']))); } // who works on the project: contact lists, correspondents, signatures, facts
       break;
     case 'health': { // the full system check (opens the real UI in headless Chrome); not for the assistant
       if (process.env.MESIMOT_AGENT_MODE) fail('this command is not available to the assistant');
