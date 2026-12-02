@@ -2078,3 +2078,54 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .tv-pop-q summary { cursor: pointer; }
 .tv-pop-q div { white-space: pre-line; overflow-wrap: anywhere; margin-top: 6px; }
 .tv-pop .tv-go { margin-top: 14px; }
+
+/* ===== TASK MODES: the "הצעות" screen (partials/approvals.html, assets/approvals.js) ===== */
+.mode-pill { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 99px; font-size: .72rem; padding: 2px 9px; margin-inline-start: 6px; cursor: pointer; line-height: 1.5; }
+.mode-pill.m-semi { color: var(--primary); border-color: var(--primary); }
+.mode-pill.m-manual { color: var(--warn); border-color: var(--warn); }
+.ap-page { max-width: 820px; margin: 0 auto; padding: 0 4px 80px; }
+.ap-page .page-h { display: flex; align-items: center; gap: 10px; }
+.ap-mode { font-size: .78rem; color: var(--muted); border: 1px solid var(--border); border-radius: 99px; padding: 1px 10px; cursor: pointer; }
+.ap-list { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.ap-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.ap-card.k-close { border-inline-start: 4px solid #16a34a; }
+.ap-card.k-update { border-inline-start: 4px solid #2563eb; }
+.ap-card.k-new { border-inline-start: 4px solid var(--primary); }
+.ap-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ap-kind { font-size: .74rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.ap-src { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 1; border: 0; background: transparent; padding: 0; color: inherit; font-size: .82rem; cursor: pointer; text-align: start; }
+.ap-src svg { width: 15px; height: 15px; flex: none; color: var(--muted); }
+.ap-src > span:not(.ap-subj) { color: var(--muted); white-space: nowrap; }
+.ap-subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--muted); }
+.ap-body { display: flex; flex-direction: column; gap: 8px; }
+.ap-title { width: 100%; font-size: 1.02rem; font-weight: 600; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; }
+.ap-desc { width: 100%; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .9rem; background: var(--surface); color: inherit; }
+.ap-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.ap-fields label { display: flex; flex-direction: column; gap: 2px; font-size: .74rem; color: var(--muted); }
+.ap-fields select, .ap-fields input { font-size: .88rem; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 0; }
+.ap-ask { display: flex; align-items: center; gap: 4px; border: 1px dashed var(--border); border-radius: 10px; padding: 2px 4px 2px 2px; }
+.ap-ask input { flex: 1; border: 0; background: transparent; padding: 6px 8px; font-size: .88rem; color: inherit; min-width: 0; }
+.ap-ask input:focus { outline: none; }
+.ap-ask.busy { opacity: .7; }
+.ap-ask .icon-btn svg { width: 18px; height: 18px; }
+.ap-sim { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .85rem; }
+.ap-sim-i { display: inline-flex; align-items: center; gap: 4px; background: var(--bg); border-radius: 8px; padding: 2px 4px 2px 8px; max-width: 100%; }
+.ap-sim-i a, .ap-sim-i > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.ap-task { font-size: .98rem; color: inherit; text-decoration: none; }
+.ap-chg { margin: 0; padding-inline-start: 18px; font-size: .88rem; }
+.ap-why { margin: 0; font-size: .88rem; white-space: pre-line; }
+.ap-title-ro { font-weight: 600; }
+.ap-res { margin: 0; }
+.ap-acts .btnrow { display: flex; gap: 8px; }
+.ap-acts .btn svg { width: 16px; height: 16px; vertical-align: -3px; }
+.ap-form { max-width: 620px; width: calc(100vw - 32px); display: flex; flex-direction: column; gap: 8px; }
+.ap-form > div { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 600px) { .ap-fields { grid-template-columns: 1fr 1fr; } .ap-sim-i a, .ap-sim-i > span { max-width: 200px; } }
+.tab .badge { display: inline-block; vertical-align: 1px; margin-inline-start: 4px; }
+.tab { white-space: nowrap; }
+@media (min-width: 900px) {
+  .picker-bg.ap-modal { background: rgba(0,0,0,.35); }
+  .ap-modal .picker { left: 50%; top: 8dvh; right: auto; bottom: auto; transform: translateX(-50%); max-height: 84dvh; }
+  .ap-modal .ap-dlg { width: 380px; }
+}
+.ap-modal .picker { padding: 14px 16px; }

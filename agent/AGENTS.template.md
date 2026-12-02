@@ -369,6 +369,10 @@ who takes over, a contract that gets signed. Decide about every marked task, the
    nothing to do. A reason in Hebrew is required for every decision. Open a new task ONLY for a genuinely new action; when the email
    completes the old task and asks for a next step, close the old one and add the next one in `new_tasks`.
 4. If any marked task has no decision the call is REJECTED and nothing is applied: fix the JSON and send it again.
+4a. TASK MODE (semi-auto / manual, set by the owner): outside the owner's own chat requests, your new tasks, updates and closures may be
+   HELD as cards on the owner's "הצעות" screen. The answer then says `proposed` / `pending_approval`: nothing was created or changed yet.
+   Decide exactly as always (same quality, same reasons), never send the same item again, and never write that a task was opened or closed:
+   write "הוצע לאישור". When the OWNER asks you in the chat to open/close/change a task, it is done at once.
 5. Put your chat reply in `chat_message` (it lists the tasks you closed or opened). Do not also call `chat send`.
 6. A chat message such as "החוזה נחתם" or an uploaded signed document closes the related task exactly the same way.
 7. For a plain question (no related tasks to decide about) you may still just answer with `mesimot chat send`.

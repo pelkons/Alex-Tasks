@@ -1,0 +1,26 @@
+<!-- the "make a task" form (from a mail, or new): Alex's wording first -->
+<div class="picker-bg ap-modal" x-show="ap.form" x-cloak @click.self="ap.form=null" @keydown.escape.window="ap.form=null">
+  <div class="picker ap-form" role="dialog" aria-modal="true" x-show="ap.form" data-test="ap-form">
+    <template x-if="ap.form">
+      <div>
+        <div class="pk-head"><b>משימה חדשה</b><button class="icon-btn" @click="ap.form=null" aria-label="סגירה" x-html="apIcon('x')"></button></div>
+        <input class="ap-title" type="text" x-model="ap.form.title" placeholder="כותרת" aria-label="כותרת" dir="auto">
+        <textarea class="ap-desc" rows="3" x-model="ap.form.description" placeholder="תיאור" aria-label="תיאור" dir="auto"></textarea>
+        <div class="ap-fields">
+          <label><span>פרויקט</span><select x-model="ap.form.project"><option value="">ללא</option><template x-for="p in boot.projects" :key="p.id"><option :value="p.id" :selected="+p.id===+ap.form.project" x-text="p.name_he"></option></template></select></label>
+          <label><span>מבקש</span><input list="ap-people-f" x-model="ap.form.requester"></label>
+          <label><span>אחראי</span><input list="ap-people-f" x-model="ap.form.assignee"></label>
+          <label><span>יעד</span><input type="date" x-model="ap.form.due"></label>
+          <label><span>חשיבות</span><select x-model="ap.form.priority"><option value="">רגיל</option><template x-for="p in boot.priorities" :key="p.id"><option :value="p.name_he" x-text="p.name_he"></option></template></select></label>
+        </div>
+        <div class="ap-sim" x-show="ap.form.similar.length">
+          <span class="muted sm">דומה ל:</span>
+          <template x-for="s in ap.form.similar" :key="s.id"><span class="ap-sim-i"><span x-text="'#'+s.id+' '+s.title" dir="auto"></span><button type="button" class="btn small ghost" @click="apFormSave(s.id)">צרף</button></span></template>
+        </div>
+        <p class="error" x-show="ap.form.err" x-text="ap.form.err"></p>
+        <div class="btnrow"><button class="btn primary" @click="apFormSave()" :disabled="ap.form.saving" data-test="ap-form-save">יצירה</button><button class="btn" @click="ap.form=null">ביטול</button></div>
+        <datalist id="ap-people-f"><template x-for="p in apPeople()" :key="'apf'+p.id"><option :value="p.name_he"></option></template></datalist>
+      </div>
+    </template>
+  </div>
+</div>

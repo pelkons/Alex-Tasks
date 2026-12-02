@@ -1,0 +1,75 @@
+<!-- ===== THE "הצעות" SCREEN (assets/approvals.js, lib/approvals.js) ===== -->
+<template x-if="route.name==='approvals'">
+<div class="ap-page" data-test="approvals">
+  <div class="page-h"><h1>הצעות</h1><span class="ap-mode" x-text="ap.counts.mode_he || ''" @click="go('/settings?c=mode')" title="מצב עבודה"></span></div>
+  <div class="bin-kinds" role="tablist" aria-label="סינון">
+    <button class="chip" :class="{on: ap.seg==='open'}" @click="apLoad('open')" x-text="'ממתינות '+ap.counts.open" data-test="ap-seg-open"></button>
+    <button class="chip" :class="{on: ap.seg==='rejected'}" @click="apLoad('rejected')" x-text="'נדחו '+ap.counts.rejected" data-test="ap-seg-rejected"></button>
+    <button class="chip" :class="{on: ap.seg==='done'}" @click="apLoad('done')" x-text="'אושרו '+ap.counts.done"></button>
+  </div>
+  <p class="error" x-show="ap.err" x-text="ap.err"></p>
+  <div class="ap-list">
+    <template x-for="it in ap.items" :key="it.id">
+      <article class="ap-card" :class="'k-'+it.kind+' s-'+it.status" data-test="ap-card">
+        <header class="ap-head">
+          <span class="ap-kind" x-text="apKindHe(it)"></span>
+          <button type="button" class="ap-src" x-show="it.source" @click="go('/email/'+it.source.email_id)" :title="it.source ? it.source.subject : ''">
+            <span x-html="apIcon('mail')"></span><b x-text="it.source ? it.source.sender : ''"></b><span x-text="apWhen(it)"></span><span class="ap-subj" x-text="it.source ? it.source.subject : ''"></span>
+          </button>
+          <span class="ap-more muted sm" x-show="it.mails > 1" x-text="'+'+(it.mails-1)"></span>
+        </header>
+
+        <!-- a NEW task: every field editable -->
+        <template x-if="it.kind==='new' && ap.seg==='open'">
+          <div class="ap-body">
+            <input class="ap-title" type="text" :value="it.fields.title" @input="it.fields.title=$event.target.value; apSetText(it, 'title', $event.target.value)" aria-label="כותרת" dir="auto" :disabled="apWorking(it)">
+            <textarea class="ap-desc" rows="2" :value="it.fields.description" @input="it.fields.description=$event.target.value; apSetText(it, 'description', $event.target.value)" placeholder="תיאור" aria-label="תיאור" dir="auto" :disabled="apWorking(it)"></textarea>
+            <div class="ap-fields">
+              <label><span>פרויקט</span><select @change="apSet(it, 'project', $event.target.value)"><template x-for="p in boot.projects" :key="p.id"><option :value="p.id" :selected="p.id===it.fields.project_id" x-text="p.name_he"></option></template></select></label>
+              <label><span>מבקש</span><input list="ap-people" :value="it.fields.requester_name || ''" @change="apSet(it, 'requester', $event.target.value)"></label>
+              <label><span>אחראי</span><input list="ap-people" :value="it.fields.assignee_name || ''" @change="apSet(it, 'assignee', $event.target.value)"></label>
+              <label><span>יעד</span><input type="date" :value="it.fields.due_date || ''" @change="apSet(it, 'due_date', $event.target.value)"></label>
+              <label><span>חשיבות</span><select @change="apSet(it, 'priority', $event.target.value)"><option value="" :selected="!it.fields.priority">רגיל</option><template x-for="p in boot.priorities" :key="p.id"><option :value="p.name_he" :selected="p.name_he===it.fields.priority" x-text="p.name_he"></option></template></select></label>
+            </div>
+            <div class="ap-ask" :class="{busy: apWorking(it)}">
+              <input type="text" :placeholder="apWorking(it) ? 'אלכס מנסח…' : 'נסח מחדש…'" x-model="ap.ask[it.id]" @keydown.enter.prevent="apRephrase(it)" :disabled="apWorking(it)" aria-label="ניסוח מחדש">
+              <button type="button" class="icon-btn" :class="{rec: ap.listening===String(it.id)}" @click="apMic(it)" aria-label="הקלטה" title="הקלטה" x-html="apIcon('mic')" :disabled="apWorking(it)"></button>
+              <button type="button" class="icon-btn" @click="apRephrase(it)" aria-label="שליחה" title="שליחה" x-html="apIcon('send')" :disabled="apWorking(it) || !(ap.ask[it.id]||'').trim()"></button>
+            </div>
+            <div class="ap-sim" x-show="(it.similar||[]).length">
+              <span class="muted sm">דומה ל:</span>
+              <template x-for="s in it.similar" :key="s.id"><span class="ap-sim-i"><a :href="'/task/'+s.id" @click.prevent="go('/task/'+s.id)" x-text="'#'+s.id+' '+s.title" dir="auto"></a><button type="button" class="btn small ghost" @click="apApprove(it, s.id)" title="צירוף למשימה הזו במקום משימה חדשה">צרף</button></span></template>
+            </div>
+          </div>
+        </template>
+
+        <!-- an UPDATE or a CLOSURE of an existing task -->
+        <template x-if="it.kind!=='new'">
+          <div class="ap-body">
+            <a class="ap-task" :href="'/task/'+it.task.id" @click.prevent="!it.task.gone && go('/task/'+it.task.id)" dir="auto"><b x-text="'#'+it.task.id"></b> <span x-text="it.task.title"></span><span class="muted sm" x-text="it.task.project ? ' · '+it.task.project : ''"></span></a>
+            <ul class="ap-chg" x-show="(it.changes||[]).length"><template x-for="c in (it.changes||[])" :key="c.field"><li><span x-text="c.label"></span>: <b x-text="c.value"></b></li></template></ul>
+            <p class="ap-why" x-show="it.reason" x-text="it.reason" dir="auto"></p>
+            <p class="ap-why muted" x-show="it.note" x-text="it.note" dir="auto"></p>
+          </div>
+        </template>
+
+        <!-- decided / rejected: a short line -->
+        <template x-if="it.kind==='new' && ap.seg!=='open'">
+          <div class="ap-body"><div class="ap-title-ro" x-text="it.fields.title" dir="auto"></div><div class="muted sm" x-text="[it.fields.project, it.fields.requester_name].filter(Boolean).join(' · ')"></div></div>
+        </template>
+        <p class="ap-res muted sm" x-show="ap.seg!=='open' && it.result" x-text="it.result"></p>
+
+        <footer class="ap-acts">
+          <template x-if="ap.seg==='open'">
+            <span class="btnrow"><button class="btn primary" @click="apApprove(it)" :disabled="it.busy || apWorking(it)" data-test="ap-approve"><span x-html="apIcon('check')"></span> אישור</button><button class="btn" @click="apReject(it)" :disabled="it.busy" data-test="ap-reject"><span x-html="apIcon('x')"></span> דחייה</button></span>
+          </template>
+          <template x-if="ap.seg==='rejected'"><button class="btn small" @click="apRestore(it)" data-test="ap-restore"><span x-html="apIcon('undo')"></span> שחזור</button></template>
+          <template x-if="ap.seg==='done' && it.result_task_id"><a class="btn small ghost" :href="'/task/'+it.result_task_id" @click.prevent="go('/task/'+it.result_task_id)" x-text="'#'+it.result_task_id"></a></template>
+        </footer>
+      </article>
+    </template>
+  </div>
+  <p class="bin-empty muted" x-show="!ap.loading && !ap.items.length" x-text="ap.seg==='open' ? 'אין הצעות ממתינות' : 'אין'"></p>
+  <datalist id="ap-people"><template x-for="p in apPeople()" :key="'app'+p.id"><option :value="p.name_he"></option></template></datalist>
+</div>
+</template>

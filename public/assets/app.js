@@ -15,7 +15,7 @@ const todayISO = () => { const p = jerusalemParts(new Date()); return `${p.year}
 
 // the settings categories (order = the order on the screen) and their icons
 const SET_CATS = [
-  { id: 'notify', title: 'התראות וטלגרם' }, { id: 'outlook', title: 'מחשב Outlook' }, { id: 'drive', title: 'תיקיית עבודה' }, { id: 'mail', title: 'דואר' }, { id: 'priority', title: 'כללי חשיבות' }, { id: 'styles', title: 'סגנונות כתיבה' },
+  { id: 'mode', title: 'מצב עבודה' }, { id: 'notify', title: 'התראות וטלגרם' }, { id: 'outlook', title: 'מחשב Outlook' }, { id: 'drive', title: 'תיקיית עבודה' }, { id: 'mail', title: 'דואר' }, { id: 'priority', title: 'כללי חשיבות' }, { id: 'styles', title: 'סגנונות כתיבה' },
   { id: 'calendar', title: 'יומן באאוטלוק' }, { id: 'ai', title: 'מודלים ועלויות' }, { id: 'tasks', title: 'סטטוסים ודחיפויות' },
   { id: 'trash', title: 'סל מחזור ושמירה' }, { id: 'backup', title: 'גיבוי והצפנה' }, { id: 'updates', title: 'עדכונים' }, { id: 'account', title: 'חשבון ואבטחה' }, { id: 'system', title: 'מצב המערכת' },
   { id: 'setup', title: 'אשף הגדרה ראשונית' },
@@ -33,6 +33,7 @@ const WZ_STEPS = [
   { id: 'summary', title: 'סיכום', intro: 'כל השלבים ומצבם האמיתי.' },
 ];
 const SET_ICONS = {
+  mode: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   notify: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   outlook: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   drive: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -53,6 +54,7 @@ const SET_ICONS = {
 function app() {
   return {
     push: MesimotPush.state(), ...MesimotPush.methods,
+    ap: MesimotApprovals.state(), ...MesimotApprovals.methods, // the "הצעות" screen (assets/approvals.js)
     tv: MesimotTaskView.state(), ...MesimotTaskView.methods, // the second task view (assets/taskview.js), Settings "תצוגת משימות חדשה" // web push on this device (assets/push.js)
     ready: false, boot: { statuses: [], priorities: [], people: [], projects: [], today: '' },
     route: { name: 'home', id: null }, tasks: [], overdue: [], openTasks: [], attention: [], detail: null, detailError: '',
@@ -63,7 +65,7 @@ function app() {
     toastMsg: '', toastErr: false, _toastT: null, dlg: null,
     // stage 2
     chatMsgs: [], cpSel: 'ctx', lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
-    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any', earlier: true }, fprev: null, purgeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, drv: { st: null, edit: null, val: '', busy: false, err: '' }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, devDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
+    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any', earlier: true }, fprev: null, purgeDlg: null, modeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, drv: { st: null, edit: null, val: '', busy: false, err: '' }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, devDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
     sq: { q: '', kind: '', project: '', person: '', from: '', to: '', archive: false, mailArchive: true }, arc: { q: '', project: '', person: '', from: '', to: '', items: [], total: 0, loading: false },  sres: null, sErr: '',
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
@@ -173,6 +175,7 @@ function app() {
       if (path === '/mail') return { name: 'mail', id: null };
       if (path === '/archive') return { name: 'archive', id: null };
       if (path === '/trash') return { name: 'trash', id: null };
+      if (path === '/approvals') return { name: 'approvals', id: null };
       return { name: 'home', id: null };
     },
     go(path, replace) {
@@ -203,6 +206,7 @@ function app() {
         else if (r.name === 'activity') { await this.loadBoot(); await this.loadActivity(); }
         else if (r.name === 'archive') { await this.loadBoot(); await this.loadArchive(); }
         else if (r.name === 'trash') { await this.loadBoot(); await this.loadBin(); }
+        else if (r.name === 'approvals') { await this.loadBoot(); await this.apLoad(); }
         else if (r.name === 'search') { const q = new URLSearchParams(location.search).get('q'); if (q) this.sq.q = q; await this.loadBoot(); if (this.sq.q) this.runSearch(); }
         else if (r.name === 'mail') await this.mailEnter(prev);
         else if (r.name === 'email') { this.mailThreadOpen = null; await this.loadEmail(r.id); }
@@ -1231,12 +1235,13 @@ function app() {
       if (this._rec) { this._rec.stop(); return; }
       const rec = new SR();
       rec.lang = { he: 'he-IL', ru: 'ru-RU', en: 'en-US' }[this.micLang()] || 'he-IL'; rec.interimResults = true; rec.continuous = false;
-      const obj = target === 'tv' ? this.tv : this; const key = target === 'tv' ? 'ask' : 'chatText'; // the task view's "מה לשנות" has its own text
+      const custom = target && typeof target === 'object'; // {obj, key, flag}: a field of another screen (the "הצעות" card's rephrase field)
+      const obj = custom ? target.obj : target === 'tv' ? this.tv : this; const key = custom ? target.key : target === 'tv' ? 'ask' : 'chatText'; // the task view's "מה לשנות" has its own text
       const base = obj[key] ? obj[key].trimEnd() + ' ' : '';
       rec.onresult = (ev) => { let t = ''; for (const r of ev.results) t += r[0].transcript; obj[key] = base + t; };
-      rec.onend = () => { this.listening = false; this.listeningTask = false; this.tv.listening = false; this._rec = null; };
-      rec.onerror = () => { this.listening = false; this.tv.listening = false; this._rec = null; this.toast('לא הצלחתי להקליט. נסו שוב', true); };
-      this._rec = rec; this.listening = target !== 'tv'; this.listeningTask = target === 'task'; this.tv.listening = target === 'tv'; rec.start();
+      rec.onend = () => { this.listening = false; this.listeningTask = false; this.tv.listening = false; this.ap.listening = ''; this._rec = null; };
+      rec.onerror = () => { this.listening = false; this.tv.listening = false; this.ap.listening = ''; this._rec = null; this.toast('לא הצלחתי להקליט. נסו שוב', true); };
+      this._rec = rec; this.listening = !custom && target !== 'tv'; this.listeningTask = target === 'task'; this.tv.listening = target === 'tv'; this.ap.listening = custom ? String(target.key) : ''; rec.start();
     },
     // links to the main or the mirror address stay on whichever host the owner is using now
     localize(t) { let s = String(t || ''); for (const u of [this.boot?.urls?.main, this.boot?.urls?.mirror].filter(Boolean)) { try { s = s.split(new URL(u).origin).join(location.origin); } catch { /* bad url */ } } return s; },
@@ -1846,6 +1851,7 @@ function app() {
         case 'styles': { const a = this.sty.list.filter((x) => x.status === 'active').length, pr = this.sty.list.filter((x) => x.status === 'proposed').length; return a + ' פעילים' + (pr ? ' · ' + pr + ' הצעות' : '') + (this.sty.sugg.length ? ' · ' + this.sty.sugg.length + ' לעדכון' : ''); }
         case 'calendar': return 'קישור מנוי לאאוטלוק';
         case 'ai': { const o = st.agent && st.agent.options.find((x) => x.name === st.agent.name); return (o ? o.label : '') + (st.daily_budget_usd ? ' · תקרה ' + this.usd(st.daily_budget_usd) : ''); }
+        case 'mode': return ({ auto: 'אוטומטי', semi: 'חצי אוטומטי', manual: 'ידני' })[st.task_mode] || '';
         case 'tasks': return st.statuses.length + ' סטטוסים · ' + st.priorities.length + ' דחיפויות';
         case 'trash': return (+st.trash_days ? st.trash_days + ' ימים בסל' : 'הסל לא מתרוקן');
         case 'backup': return this.bk.st ? 'גיבוי אחרון: ' + (this.bk.st.offsite.last_success_at ? this.fmtDateTime(this.bk.st.offsite.last_success_at) : 'אין') : '';
@@ -1875,6 +1881,13 @@ function app() {
     setOther: null,
     pickModel(key, v, save) { if (v === '__other') { this.setOther = key; this.$nextTick(() => { const el = document.querySelector('[data-other="' + key + '"]'); if (el) el.focus(); }); return; } this.setOther = null; save(v); },
     async loadSettings() { this.loadDrive(); this.loadCostgate(); this.loadStyles(); this.loadSysHealth(); this.loadOutbox(); this.loadIngest(); this.loadConnector(); this.loadBackup(); this.loadUpdates(); this.loadSetupBrief(); this.loadFilters(); this.loadPrio(); this.api('GET', '/api/health').then((h) => { this.health = h; }).catch(() => {}); this.api('GET', '/api/storage').then((s) => { this.storage = s; }).catch(() => {}); this.st = await this.api('GET', '/api/settings'); },
+    // the task mode: leaving manual asks which of the hidden proposals surface (lib/approvals.js setMode)
+    async setTaskMode(m) {
+      const st = this.st; if (m === st.task_mode) return;
+      if (st.task_mode === 'manual' && st.task_mode_hidden) { this.modeDlg = { to: m, surface: 'week', since: '' }; return; }
+      await this.saveSet({ task_mode: m }); this.apCounts();
+    },
+    async confirmMode() { const d = this.modeDlg; if (!d) return; if (d.surface === 'since' && !d.since) { this.toast('יש לבחור תאריך', true); return; } this.modeDlg = null; await this.saveSet({ task_mode: d.to, surface: d.surface, since: d.since }); this.apCounts(); },
     async saveSet(b) { try { await this.api('PATCH', '/api/settings', b); this.toast('נשמר'); await this.loadSettings(); } catch (e) { this.fail(e); await this.loadSettings(); } },
     async renameItem(table, s, name) { try { await this.api('PATCH', `/api/${table}/${s.id}`, { name_he: name }); this.toast('נשמר'); await Promise.all([this.loadSettings(), this.loadBoot()]); } catch (e) { this.fail(e); await this.loadSettings(); } },
     async copyText(t) {
