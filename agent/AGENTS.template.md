@@ -211,6 +211,7 @@ The context block "ATTACHED FILES" in your prompt lists the documents of the rel
 text; opening it is mandatory before you say anything is missing. Protocol:
 0. `mesimot ask "<question>" [--project X]`, then read the best chunks (`mesimot show chunk ID`), then continue with search if needed.
 1. `mesimot search "<words>" [--project X] [--person Y] [--kind task|email|chat|knowledge|chunk|file|note] [--from] [--to] --limit 8`
+   A mail the owner says he sent or got: search with `--kind email --from <its date>` and the other side's name (`--person`). If it is still not found, write "לא מצאתי אותו במערכת"; never guess that it "has not come in yet" or "came late" (the gate checks that against the record).
    Search matches parts of words, so use the root without Hebrew prefixes (ו ה ב ל מ ש): "תקציב" finds "והתקציב".
    Try 2-3 rewrites with different words before giving up.
 2. Open what you need: `mesimot show task|email|knowledge|chunk|file <id>`, `mesimot project show <id>`.

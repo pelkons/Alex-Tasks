@@ -189,6 +189,20 @@ test('gate: "I didn\'t check" in a reply is sent back to be checked; "I opened n
   assert.equal((await unchecked('ההצעה היא 40,000 ש"ח (קובץ 3, עמוד 2).')).length, 0);
 });
 
+test('gate: "the mail has not come in / came late" is sent back with the mail that really came in and when', async () => {
+  const claim = async (text, q = 'קיבלת את המייל ששלחתי לדנה?') => {
+    const x = setup();
+    x.mail({ mid: 'm-wall', from: 'owner@example.com', to: 'dana@neighbour.example', subject: 'פירוק הקיר בגבול המגרש', at: iso(Date.now() - 25 * 60000), body: 'נשמח לתשובתכם להצעה לפרק את הקיר.', parts: [] });
+    const r0 = x.run(); x.chat.sendChat(x.a, { text });
+    return (await x.gate.check(r0, { chats: [Q(q)] })).filter((v) => v.code === 'mail_absent');
+  };
+  const v = await claim('המייל עצמו שנשלח לדנה עדיין לא נכנס למערכת, אז אין לי נמענים.');
+  assert.equal(v.length, 1); assert.match(v[0].question, /פירוק הקיר בגבול המגרש/); assert.match(v[0].question, /נכנס למערכת \d\d/);
+  assert.equal((await claim('המייל נכנס עכשיו, כנראה הגיע באיחור מהסנכרון.')).length, 1);
+  assert.equal((await claim('המייל נכנס למערכת ב-18:42 (מייל 5). קישרתי אותו למשימה.')).length, 0, 'a checked answer passes');
+  assert.equal((await claim('התשובה של דנה עדיין לא הגיעה. אזכיר לך מחר.', 'דנה ענתה?')).length, 0, 'waiting for a reply is not a claim about the system');
+});
+
 test('gate rounds of a pinned run carry the pinned block and the scope rule', () => {
   const { db, owner, store, proj, run } = setup();
   const runner = require('../lib/runner').createRunner(db);
