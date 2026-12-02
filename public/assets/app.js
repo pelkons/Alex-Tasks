@@ -70,7 +70,7 @@ function app() {
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
     wz: { st: null, step: 'profile', form: { name_he: '', name_en: '', emails: '', role: '', company: '', timezone: '', assistant_he: 'אלכס', assistant_en: 'Alex' }, formLoaded: false, busy: '', env: {}, story: '', proj: '', projRes: '', tgToken: '', timer: null }, tg: { code: null, link: '', busy: false, poll: null }, an: null, anEst: null, cg: null, setupBrief: null,
-    pp: null, ppErr: '', ppSearch: { q: '', results: [] }, pjSumOpen: false, pjEdit: null, pjAddProc: false, pjFq: '', pjHist: false, pjMore: {}, pjClosedMap: (() => { try { return JSON.parse(localStorage.getItem('pjClosed') || '{}'); } catch (e) { return {}; } })(), projQ: '', showNewProj: false, kNote: '', menuOpen: false,
+    pp: null, ppErr: '', ppSearch: { q: '', results: [] }, pjSumOpen: false, pjEdit: null, pjAddProc: false, pjFq: '', pjHist: false, pjMore: {}, pjClosedMap: (() => { try { return JSON.parse(localStorage.getItem('pjClosed') || '{}'); } catch (e) { return {}; } })(), projQ: '', pjDrag: null, showNewProj: false, kNote: '', menuOpen: false,
 
     async init() {
       // the copy buttons inside chat messages (chatHtml): one listener for every chat on every screen
@@ -852,9 +852,30 @@ function app() {
       if (s.type === 'file') { ev.preventDefault(); window.open(s.link, '_blank', 'noopener'); return; }
       ev.preventDefault(); this.go(s.link);
     },
+    // the projects tab: the owner's order (drag by the ⋮⋮ handle), alphabetical until he moves one; the default project last
+    projSorted() {
+      const ord = this.boot.project_order || []; const ix = (id) => { const i = ord.indexOf(id); return i < 0 ? 1e6 : i; };
+      return [...(this.boot.projects || [])].sort((a, b) => (a.is_default - b.is_default) || (ix(a.id) - ix(b.id)) || a.name_he.localeCompare(b.name_he, 'he'));
+    },
+    pjDragStart(p, ev) {
+      if (this.projQ.trim() || p.is_default) return;
+      this.pjDrag = { id: p.id, list: this.projSorted().filter((x) => !x.is_default).map((x) => x.id), moved: false };
+      try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (e) { /* old browser */ }
+    },
+    pjDragMove(ev) {
+      const d = this.pjDrag; if (!d) return;
+      const row = document.elementsFromPoint(ev.clientX, ev.clientY).find((e) => e.dataset && e.dataset.pid);
+      const over = row ? +row.dataset.pid : null; if (!over || over === d.id) return;
+      const to = d.list.indexOf(over); if (to < 0) return;
+      d.list.splice(d.list.indexOf(d.id), 1); d.list.splice(to, 0, d.id); d.moved = true; this.boot.project_order = [...d.list];
+    },
+    async pjDragEnd() {
+      const d = this.pjDrag; this.pjDrag = null; if (!d || !d.moved) return;
+      try { await this.api('PUT', '/api/projects/order', { ids: d.list }); } catch (e) { this.fail(e); }
+    },
     filteredProjects() {
       const q = this.projQ.trim().toLowerCase();
-      return this.boot.projects.filter((p) => !q || p.name_he.toLowerCase().includes(q) || p.aliases.some((a) => a.toLowerCase().includes(q)));
+      return this.projSorted().filter((p) => !q || p.name_he.toLowerCase().includes(q) || p.aliases.some((a) => a.toLowerCase().includes(q)));
     },
     async addKnowledge() {
       const body = this.kNote.trim();

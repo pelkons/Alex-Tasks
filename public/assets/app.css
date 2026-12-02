@@ -2188,3 +2188,18 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
   .dash-grid { grid-template-columns: 1fr 1fr 1fr; }
   .dash-feed { grid-column: auto; }
 }
+
+/* the projects tab: drag handles (pointer events, also on touch) */
+.prow .pr-grip { flex: none; display: grid; place-items: center; width: 22px; height: 30px; margin-inline-start: -6px; color: var(--muted); cursor: grab; touch-action: none; border-radius: 6px; opacity: .55; }
+.prow:hover .pr-grip { opacity: 1; }
+.prow .pr-grip:active { cursor: grabbing; }
+.prow .pr-grip svg { width: 18px; height: 18px; }
+.prow.dragging { background: var(--primary-soft); box-shadow: 0 2px 10px rgba(0,0,0,.12); position: relative; z-index: 2; }
+/* the project page: its numbers on top */
+.pj-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.pj-nums .dn { padding: 9px 10px; }
+.pj-nums .dn b { font-size: 1.35rem; }
+.pj-nums div.dn { cursor: default; }
+.pj-nums div.dn:hover { border-color: var(--border); }
+@media (max-width: 520px) { .pj-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pj-nums { order: 0; } .pj-events { order: 2; } /* after the status (same order, later in the page), before the tasks */

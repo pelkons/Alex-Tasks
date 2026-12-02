@@ -42,3 +42,18 @@ test('the SPA serves /tasks (the task list) with the dashboard partial included'
   const app = attachOwner(build({ db, token: 'tok', loginDelayMs: 0 }), db);
   const r = await app.inject({ method: 'GET', url: '/tasks', headers: await app.ownerH() }); assert.equal(r.statusCode, 200); assert.match(r.body, /data-test="dash"/);
 });
+
+test('a project page carries its numbers and events; the owner sets the projects order', async () => {
+  const db = open(':memory:'); const store = createStore(db);
+  const app = attachOwner(build({ db, token: 'tok', loginDelayMs: 0 }), db); const h = await app.ownerH();
+  const me = store.ownerId();
+  const a = store.createProject(me, { name: 'מגדל הדוגמה' }); const b = store.createProject(me, { name: 'בית הניסוי' });
+  const t = store.createTask(me, { title: 'משימה בפרויקט', project: a.id, due: '2020-01-01' }); store.createTask(me, { title: 'משימה אחרת', project: b.id });
+  const pg = (await app.inject({ method: 'GET', url: `/api/projects/${a.id}/page`, headers: h })).json();
+  assert.equal(pg.dash.numbers.open, 1); assert.equal(pg.dash.numbers.overdue, 1);
+  assert.deepEqual(pg.dash.feed.map((f) => f.task_id), [t.id], 'only this project\'s events');
+  assert.equal((await app.inject({ method: 'PUT', url: '/api/projects/order', headers: { authorization: 'Bearer tok' }, payload: { ids: [b.id, a.id] } })).statusCode, 403, 'not the assistant');
+  const r = await app.inject({ method: 'PUT', url: '/api/projects/order', headers: h, payload: { ids: [b.id, a.id, 'x'] } });
+  assert.equal(r.statusCode, 200, r.body); assert.deepEqual(r.json().ids, [b.id, a.id]);
+  assert.deepEqual((await app.inject({ method: 'GET', url: '/api/bootstrap', headers: h })).json().project_order, [b.id, a.id]);
+});

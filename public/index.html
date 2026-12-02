@@ -736,8 +736,8 @@
     <div class="rows ptable">
       <div class="ptable-h" aria-hidden="true"><span>פרויקט</span><span>פתוחות</span><span>באיחור</span><span>יעד קרוב</span><span>מצב אחרון</span><span>עדכון אחרון</span></div>
       <template x-for="p in filteredProjects()" :key="p.id">
-        <button class="prow" :class="{sel: route.id===p.id, def: p.is_default}" @click="openProject(p.id)" :style="'--pcol:'+pc({project_color:p.color, project_default:p.is_default})">
-          <span class="pr-name" :title="p.name_he"><i class="pr-dot" aria-hidden="true"></i><span x-text="p.name_he"></span></span>
+        <button class="prow" :class="{sel: route.id===p.id, def: p.is_default, dragging: pjDrag && pjDrag.id===p.id}" :data-pid="p.id" @click="openProject(p.id)" :style="'--pcol:'+pc({project_color:p.color, project_default:p.is_default})">
+          <span class="pr-name" :title="p.name_he"><span class="pr-grip" x-show="!p.is_default && !projQ.trim()" @click.stop.prevent @pointerdown.stop.prevent="pjDragStart(p, $event)" @pointermove="pjDragMove($event)" @pointerup="pjDragEnd()" @pointercancel="pjDragEnd()" aria-label="גרירה לשינוי הסדר" title="גרירה לשינוי הסדר" data-test="pr-grip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span><i class="pr-dot" aria-hidden="true"></i><span x-text="p.name_he"></span></span>
           <span class="pr-open" :title="'משימות פתוחות'"><b x-text="p.open_count"></b><small> פתוחות</small></span>
           <span class="pr-late" :class="{zero: !p.overdue_count}" :title="'משימות באיחור'"><b x-text="p.overdue_count || '—'"></b><small x-show="p.overdue_count"> באיחור</small></span>
           <span class="pr-due" x-text="p.next_due ? shortDate(p.next_due) : '—'" title="היעד הקרוב"></span>
@@ -775,6 +775,15 @@
 
         <div class="pj-cols">
           <div class="pj-main">
+
+            <!-- numbers of the project (lib/dashboard.js forProject) -->
+            <div class="pj-nums" x-show="pp.dash" data-test="pj-nums">
+              <button type="button" class="dn" @click="filterByProject(pp.project.id)"><b x-text="pp.dash ? pp.dash.numbers.open : ''"></b><span>פתוחות</span></button>
+              <button type="button" class="dn" :class="{bad: pp.dash && pp.dash.numbers.overdue}" @click="filterByProject(pp.project.id)"><b x-text="pp.dash ? pp.dash.numbers.overdue : ''"></b><span>באיחור</span></button>
+              <button type="button" class="dn" @click="filterByProject(pp.project.id)"><b x-text="pp.dash ? pp.dash.numbers.urgent : ''"></b><span>דחופות</span></button>
+              <button type="button" class="dn" @click="filterByProject(pp.project.id)"><b x-text="pp.dash ? pp.dash.numbers.waiting : ''"></b><span>ממתינות</span></button>
+              <div class="dn"><b x-text="pp.dash ? pp.dash.numbers.closed_week : ''"></b><span>נסגרו השבוע</span></div>
+            </div>
 
             <!-- A. passport -->
             <section class="pj-card pj-pass" aria-labelledby="pj-pass-h">
@@ -865,6 +874,19 @@
             </section>
 
             <!-- facts grouped by topic -->
+            <!-- what happened in the project (14 days) -->
+            <section class="pj-card pj-events" aria-labelledby="pj-ev-h" x-show="pp.dash && pp.dash.feed.length">
+              <div class="pj-ch"><h2 id="pj-ev-h">מה קרה</h2></div>
+              <template x-for="(f, i) in (pp.dash ? pp.dash.feed : [])" :key="'pf'+i">
+                <button type="button" class="df-row" @click="f.task_id ? go('/task/'+f.task_id) : go('/approvals')">
+                  <span class="df-ic" :class="'k-'+f.kind" x-html="dashIc(dashFeedIc(f.kind))"></span>
+                  <span class="df-what" x-text="dashFeedHe(f)"></span>
+                  <span class="df-t" x-text="f.text" dir="auto"></span>
+                  <span class="df-at muted sm" x-text="dashWhen(f.at)"></span>
+                </button>
+              </template>
+            </section>
+
             <section class="pj-card pj-facts" aria-labelledby="pj-f-h">
               <div class="pj-ch"><h2 id="pj-f-h">מידע על הפרויקט</h2><span class="pj-count" x-text="(pp.facts||[]).length"></span><span class="spacer"></span>
                 <button class="btn small ghost" @click="openFactAdd()">+ נתון</button></div>
