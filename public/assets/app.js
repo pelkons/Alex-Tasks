@@ -670,7 +670,7 @@ function app() {
       try {
         const r = await this.api('POST', `/api/trash/${id}/restore`, {}); this.restoredBins[id] = true; this.purgeUndo = null;
         this.toast((r.renamed ? 'שוחזר בשם: ' : 'שוחזר: ') + r.title);
-        await Promise.all([this.loadLists(), this.loadBoot(), this.loadChat(), this.route.name === 'trash' ? this.loadBin() : null, this.route.name === 'settings' && this.loadFilters ? this.loadFilters() : null]);
+        await Promise.all([this.loadLists(), this.loadBoot(), this.loadChat(), this.route.name === 'trash' ? this.loadBin() : null, (this.route.name === 'home' || this.route.name === 'task') && this.tvLoad ? this.tvLoad() : null, this.route.name === 'dash' && this.loadDash ? this.loadDash() : null, this.route.name === 'settings' && this.loadFilters ? this.loadFilters() : null]);
       } catch (e) { this.fail(e); }
     },
     // ---- the recycle bin page

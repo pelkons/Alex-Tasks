@@ -1949,6 +1949,7 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .tv-qa { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .tv-qa button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 1rem; display: grid; place-items: center; color: var(--text); }
 .tv-qa .done { color: var(--tv-green); font-weight: 700; }
+.tv-qa .del, .tv-acts button.del { color: var(--danger); }
 .tv-empty { padding: 24px 14px; text-align: center; }
 .tv-task { background: var(--bg); }
 .tv-head { background: var(--surface); padding: 14px 16px 12px; border-bottom: 1px solid var(--border); }
@@ -1981,7 +1982,7 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .tv-more { color: var(--primary); font-size: .86rem; margin-top: 4px; border: 0; background: none; padding: 0; }
 .tv-loading { padding: 10px; text-align: center; }
 .tv-bar { background: var(--surface); border-top: 1px solid var(--border); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
-.tv-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tv-acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .tv-acts button { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 7px 4px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .84rem; font-weight: 600; color: var(--text); }
 .tv-acts button i { font-style: normal; font-size: 1.15rem; line-height: 1; }
 .tv-acts button.c { background: var(--tv-green); border-color: var(--tv-green); color: #fff; }

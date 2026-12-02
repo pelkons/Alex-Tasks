@@ -33,6 +33,7 @@
           <div class="tv-qa">
             <button type="button" class="done" @click.stop="tvClose(t, $event)" aria-label="לסגור" title="לסגור" x-html="tvIc('check')"></button>
             <button type="button" @click.stop="tvMail(t)" aria-label="מייל" title="מייל" x-html="tvIc('mail')"></button>
+            <button type="button" class="del" @click.stop="tvDel(t, $event)" aria-label="למחוק" title="למחוק" x-html="tvIc('trash')" data-test="tv-row-del"></button>
           </div>
         </div>
       </template>
@@ -102,6 +103,7 @@
             <button type="button" @click="tvMail()" data-test="tv-mail"><i x-html="tvIc('mail', 20)"></i>מייל</button>
             <button type="button" @click="tvWait()" :class="{on: tvTask().status==='ממתין'}"><i x-html="tvIc('clock', 20)"></i>מחכה</button>
             <button type="button" @click="tvSnooze($event)"><i x-html="tvIc('cal', 20)"></i>לדחות</button>
+            <button type="button" class="del" @click="tvDel(null, $event)" data-test="tv-del"><i x-html="tvIc('trash', 20)"></i>למחוק</button>
           </div>
           <form class="tv-say" @submit.prevent="tvAskSend()">
             <input type="text" x-model="tv.ask" placeholder="מה לשנות? (אלכס יעשה)" aria-label="מה לשנות">
