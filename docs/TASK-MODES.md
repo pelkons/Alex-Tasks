@@ -18,6 +18,10 @@ The owner chooses how much the assistant may do with tasks on its own (Settings 
   or none (`PATCH /api/settings {task_mode, surface: since|week|day|new, since}`); the rest are filed as `expired`.
 - One card per request: a later mail about the same request (same thread or the same wording) updates the open card and adds its mail.
   One open card per task and kind for updates and closures.
+- Update proposals from mail: in `semi`/`manual` a mail that brings news for an open task becomes an update card (decision `advance`
+  or `update` with a `note`). The card shows the mail and an editable text of what will be added to the task's history
+  (`PATCH /api/approvals/:id {text}`); approving adds that text as a note and links the mail. The assistant's notes outside a chat
+  run (`POST /api/notes`, `POST /api/tasks/:id/notes`) are held the same way.
 - Approving: a new task is created with the card's fields (the owner's priority is locked); "צרף" merges the card into a similar open
   task (its mails are linked, the wording becomes a note); updates and closures are applied as the owner's act.
 - Rejecting teaches: a later new-task proposal from the same sender that looks like a rejected one (same thread, or title word overlap

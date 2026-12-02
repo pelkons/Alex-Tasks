@@ -48,8 +48,10 @@
           <div class="ap-body">
             <a class="ap-task" :href="'/task/'+it.task.id" @click.prevent="!it.task.gone && go('/task/'+it.task.id)" dir="auto"><b x-text="'#'+it.task.id"></b> <span x-text="it.task.title"></span><span class="muted sm" x-text="it.task.project ? ' · '+it.task.project : ''"></span></a>
             <ul class="ap-chg" x-show="(it.changes||[]).length"><template x-for="c in (it.changes||[])" :key="c.field"><li><span x-text="c.label"></span>: <b x-text="c.value"></b></li></template></ul>
-            <p class="ap-why" x-show="it.reason" x-text="it.reason" dir="auto"></p>
-            <p class="ap-why muted" x-show="it.note" x-text="it.note" dir="auto"></p>
+            <template x-if="ap.seg==='open'">
+              <textarea class="ap-desc ap-upd" rows="3" :value="it.text" @input="it.text=$event.target.value; apSetText(it, 'text', $event.target.value)" :placeholder="it.kind==='close' ? 'סיבת הסגירה' : 'מה להוסיף למשימה'" :aria-label="it.kind==='close' ? 'סיבת הסגירה' : 'העדכון שיתווסף למשימה'" dir="auto" data-test="ap-text"></textarea>
+            </template>
+            <p class="ap-why" x-show="ap.seg!=='open' && it.text" x-text="it.text" dir="auto"></p>
           </div>
         </template>
 

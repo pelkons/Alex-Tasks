@@ -26,7 +26,7 @@
         this.apPollRephrase();
       },
       async apCounts() { try { const c = await this.api('GET', '/api/approvals/counts'); this.ap.counts = c; if (this.boot) { this.boot.approvals_open = c.open; this.boot.task_mode = c.mode; } } catch (e) { /* offline */ } },
-      apKindHe(it) { return { new: 'משימה חדשה', update: 'עדכון', close: it.verdict === 'obsolete' ? 'ביטול' : 'סגירה' }[it.kind] || it.kind; },
+      apKindHe(it) { return { new: 'משימה חדשה', update: it.action === 'advance' ? 'התקדמות' : 'עדכון', close: it.verdict === 'obsolete' ? 'ביטול' : 'סגירה' }[it.kind] || it.kind; },
       apPeople() { return (this.boot.people || []).filter((p) => p.role !== 'assistant'); },
       apPersonId(name) { const n = String(name || '').trim(); if (!n) return null; const p = this.apPeople().find((x) => x.name_he === n); return p ? p.id : undefined; },
       // a field changed in the card: saved at once (text fields after a short pause)
@@ -34,7 +34,7 @@
         const f = it.fields; const body = {};
         if (key === 'assignee' || key === 'requester') { const id = this.apPersonId(val); if (id === undefined) { this.toast('לא נמצא איש בשם הזה', true); return; } body[key] = id; f[key] = id; f[key + '_name'] = val || null; }
         else if (key === 'project') { body.project = +val || null; f.project_id = +val || null; }
-        else { body[key] = val; f[key] = val; }
+        else { body[key] = val; if (f) f[key] = val; else it[key] = val; }
         try { const v = await this.api('PATCH', `/api/approvals/${it.id}`, body); Object.assign(it, { similar: v.similar }); } catch (e) { this.fail(e); }
       },
       apSetText(it, key, val) { clearTimeout(it['_t' + key]); it['_t' + key] = setTimeout(() => this.apSet(it, key, val), 600); },
@@ -44,6 +44,7 @@
         try {
           const body = mergeInto ? { merge_into: mergeInto } : {};
           if (it.kind === 'new' && !mergeInto) Object.assign(body, { title: it.fields.title, description: it.fields.description });
+          if (it.kind !== 'new') { clearTimeout(it._ttext); body.text = it.text || ''; }
           const v = await this.api('POST', `/api/approvals/${it.id}/approve`, body);
           this.apDrop(it); this.ap.counts.open = Math.max(0, this.ap.counts.open - 1); this.ap.counts.done++;
           if (this.boot) this.boot.approvals_open = this.ap.counts.open;

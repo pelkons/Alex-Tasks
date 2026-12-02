@@ -373,6 +373,9 @@ who takes over, a contract that gets signed. Decide about every marked task, the
    HELD as cards on the owner's "הצעות" screen. The answer then says `proposed` / `pending_approval`: nothing was created or changed yet.
    Decide exactly as always (same quality, same reasons), never send the same item again, and never write that a task was opened or closed:
    write "הוצע לאישור". When the OWNER asks you in the chat to open/close/change a task, it is done at once.
+   In these modes a mail that brings anything new for an open task (an answer, a document, a date, a step done, a new question) is an
+   UPDATE PROPOSAL: decide `advance` (or `update`) with `"note"`: one or two Hebrew lines of what to add to the task's history (who,
+   what, when). The owner sees it as a card and approves or edits it. Use `no_change` only when the mail adds nothing to that task.
 5. Put your chat reply in `chat_message` (it lists the tasks you closed or opened). Do not also call `chat send`.
 6. A chat message such as "החוזה נחתם" or an uploaded signed document closes the related task exactly the same way.
 7. For a plain question (no related tasks to decide about) you may still just answer with `mesimot chat send`.

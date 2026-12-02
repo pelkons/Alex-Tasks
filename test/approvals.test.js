@@ -128,3 +128,34 @@ test('the closure sweep holds its closing as a card outside auto mode', () => {
   assert.equal(done, false); assert.equal(store.getTask(t.id).status_closed, 0);
   const a = db.prepare("SELECT * FROM approvals WHERE kind='close'").get(); assert.equal(a.task_id, t.id); assert.equal(a.status, 'open'); assert.match(a.reason, /מאושר/);
 });
+
+test('semi mode: a mail about an existing task becomes an UPDATE proposal; the owner edits the text and approves', async () => {
+  const { db, store, app, p, mail, run } = setup('semi');
+  const t = store.createTask(store.ownerId(), { title: 'לקבל אישור יועץ הקונסטרוקציה', project: p.id });
+  const m = mail('dan@example.com', 'תשובת היועץ'); run();
+  const r = await app.inject({ method: 'POST', url: '/api/apply', headers: bearer, payload: { email: m, decisions: [{ task: t.id, action: 'advance', reason: 'היועץ ענה', note: 'היועץ אישר את הפרט, נשאר לחתום' }] } });
+  assert.equal(r.statusCode, 200, r.body); assert.equal(r.json().proposed.length, 1);
+  const notesBefore = db.prepare('SELECT COUNT(*) n FROM notes WHERE task_id=?').get(t.id).n;
+  const h = await app.ownerH();
+  const card = (await app.inject({ method: 'GET', url: '/api/approvals?status=open', headers: h })).json().items.find((x) => x.task && x.task.id === t.id);
+  assert.equal(card.kind, 'update'); assert.equal(card.action, 'advance'); assert.match(card.text, /היועץ אישר את הפרט/); assert.equal(card.source.email_id, m);
+  const e = await app.inject({ method: 'PATCH', url: `/api/approvals/${card.id}`, headers: h, payload: { text: 'היועץ אישר. לחתום עד יום ה׳' } });
+  assert.equal(e.statusCode, 200, e.body); assert.equal(e.json().text, 'היועץ אישר. לחתום עד יום ה׳');
+  const a = await app.inject({ method: 'POST', url: `/api/approvals/${card.id}/approve`, headers: h, payload: {} });
+  assert.equal(a.statusCode, 200, a.body);
+  const notes = db.prepare('SELECT text FROM notes WHERE task_id=? ORDER BY id').all(t.id).map((n) => n.text);
+  assert.equal(notes.length, notesBefore + 1); assert.match(notes.at(-1), /לחתום עד יום ה׳/);
+  assert.ok(db.prepare('SELECT 1 FROM task_emails WHERE task_id=? AND email_id=?').get(t.id, m), 'the mail is linked to the task');
+});
+
+test('semi mode: the assistant\'s note outside a chat run waits as an update card; in a chat run it is written at once', async () => {
+  const { db, store, app, p, run, finish } = setup('semi');
+  const t = store.createTask(store.ownerId(), { title: 'לתאם ביקור באתר', project: p.id });
+  run('email');
+  const r = await app.inject({ method: 'POST', url: '/api/notes', headers: bearer, payload: { task: t.id, text: 'המפקח ביקש לדחות לשבוע הבא' } });
+  assert.equal(r.statusCode, 202, r.body); assert.equal(r.json().pending_approval, true);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM notes WHERE task_id=?').get(t.id).n, 0);
+  finish(); run('chat');
+  const c = await app.inject({ method: 'POST', url: `/api/tasks/${t.id}/notes`, headers: bearer, payload: { text: 'הבעלים ביקש לרשום' } });
+  assert.equal(c.statusCode, 201, c.body);
+});
