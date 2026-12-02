@@ -5,6 +5,10 @@
 (function () {
   const SEGS = ['sugg', 'mine', 'wait', 'all'];
   const readSeg = () => { try { const s = localStorage.getItem('tvSeg'); return SEGS.includes(s) ? s : 'mine'; } catch (e) { return 'mine'; } };
+  // the list's sort and project filter, remembered on this device
+  const SORTS = [['last', 'עדכון אחרון'], ['new', 'חדשות'], ['old', 'ישנות'], ['due', 'יעד'], ['prio', 'עדיפות']];
+  const readPref = (k, ok, def) => { try { const v = localStorage.getItem(k); return v !== null && ok(v) ? v : def; } catch (e) { return def; } };
+  const savePref = (k, v) => { try { if (v === '' || v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
   const norm = (s) => String(s == null ? '' : s).replace(/\r\n/g, '\n');
   const sameList = (a, b) => JSON.stringify((a || []).map((x) => String(x.email || x.name || x).toLowerCase())) === JSON.stringify((b || []).map((x) => String(x.email || x.name || x).toLowerCase()));
 
@@ -22,13 +26,14 @@
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   };
   const ICON = (n, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
   window.MesimotTaskView = {
-    state: () => ({ seg: readSeg(), q: '', list: [], loaded: false, d: null, more: false, ask: '', askId: 0, askReply: '', listening: false, pop: null,
+    state: () => ({ seg: readSeg(), q: '', sort: readPref('tvSort', (v) => SORTS.some((x) => x[0] === v), 'last'), proj: readPref('tvProj', (v) => /^\d+$/.test(v), ''), opts: false, list: [], loaded: false, d: null, more: false, ask: '', askId: 0, askReply: '', listening: false, pop: null,
       mail: { open: false, to: null, cc: [], atts: [], subject: '', body: '', typed: false, ai: false, after: 'wait', drafting: false, draftId: null, since: '', reply: null, sending: false, pick: false, pq: '', err: '' } }),
     methods: {
       tvOn() { return !!(this.boot && this.boot.task_view); },
@@ -73,12 +78,33 @@
       tvSetSeg(s) { this.tv.seg = s; try { localStorage.setItem('tvSeg', s); } catch (e) { /* no storage */ } },
       tvAt(t) { return String((t.last && t.last.at) || t.source_date || t.created_at || ''); },
       tvRows() {
-        const q = this.tv.q.trim().toLowerCase(); const num = /^#?(\d+)$/.exec(q);
+        const q = this.tv.q.trim().toLowerCase(); const num = /^#?(\d+)$/.exec(q); const pj = this.tv.proj;
+        const got = (t) => String(t.source_date || t.created_at || '');
+        const cmp = {
+          last: (a, b) => (this.tvLate(b) - this.tvLate(a)) || this.tvAt(b).localeCompare(this.tvAt(a)),
+          new: (a, b) => got(b).localeCompare(got(a)) || b.id - a.id,
+          old: (a, b) => got(a).localeCompare(got(b)) || a.id - b.id,
+          due: (a, b) => (!a.due_date - !b.due_date) || String(a.due_date || '').localeCompare(String(b.due_date || '')) || this.tvAt(b).localeCompare(this.tvAt(a)),
+          prio: (a, b) => ((a.priority_sort || 9) - (b.priority_sort || 9)) || (this.tvLate(b) - this.tvLate(a)) || this.tvAt(b).localeCompare(this.tvAt(a)),
+        }[this.tv.sort] || ((a, b) => 0);
         return this.tv.list
           .filter((t) => this.tvIn(t, this.tv.seg))
+          .filter((t) => !pj || String(t.project_id) === pj)
           .filter((t) => !q || (num && t.id === +num[1]) || [t.title, t.project, t.requester, t.assignee, t.description].some((v) => String(v || '').toLowerCase().includes(q)))
-          .sort((a, b) => (this.tvLate(b) - this.tvLate(a)) || this.tvAt(b).localeCompare(this.tvAt(a)));
+          .sort(cmp);
       },
+      tvSorts() { return SORTS.map(([id, label]) => ({ id, label })); },
+      tvSetSort(id) { this.tv.sort = id; savePref('tvSort', id === 'last' ? '' : id); },
+      // the projects that have tasks in the current segment, busiest first (the filter's chips)
+      tvProjects() {
+        const m = new Map();
+        for (const t of this.tv.list) { if (!t.project_id || t.project_default || !this.tvIn(t, this.tv.seg)) continue; const k = String(t.project_id); const x = m.get(k) || { id: k, name: t.project, color: t.project_color, n: 0 }; x.n++; m.set(k, x); }
+        return [...m.values()].sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name)));
+      },
+      tvSetProj(id) { this.tv.proj = this.tv.proj === id ? '' : id; savePref('tvProj', this.tv.proj); },
+      tvProjName() { const t = this.tv.list.find((x) => String(x.project_id) === this.tv.proj); return t ? t.project : ''; },
+      tvOptsOn() { return (this.tv.sort !== 'last' ? 1 : 0) + (this.tv.proj ? 1 : 0); },
+      tvOptsReset() { this.tvSetSort('last'); this.tv.proj = ''; savePref('tvProj', ''); },
       tvMeta(t) { return [t.project, t.requester ? 'מאת ' + t.requester : '', 'התקבל ' + this.tvDay(t.source_date || t.created_at)].filter(Boolean).join(' · '); },
       tvLast(t) {
         const l = t.last;

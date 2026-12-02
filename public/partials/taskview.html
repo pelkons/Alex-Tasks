@@ -14,8 +14,19 @@
     </div>
     <div class="tv-search">
       <input type="search" x-model="tv.q" placeholder="חיפוש" aria-label="חיפוש">
-      <button type="button" class="tv-add" @click="showManual=!showManual" :aria-expanded="showManual" aria-label="הוספת משימה" title="הוספת משימה"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" class="tv-tool" :class="{on: tv.opts}" @click="tv.opts=!tv.opts" :aria-expanded="tv.opts" aria-label="מיון וסינון" title="מיון וסינון" data-test="tv-opts"><span x-html="tvIc('sliders', 18)"></span><b x-show="tvOptsOn()" x-text="tvOptsOn()"></b></button>
+      <button type="button" class="tv-tool" :class="{on: showManual}" @click="showManual=!showManual" :aria-expanded="showManual" aria-label="הוספת משימה" title="הוספת משימה"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
+    <div class="tv-opts" x-show="tv.opts" x-cloak data-test="tv-opts-panel">
+      <div class="tv-or"><span>מיון</span>
+        <div class="tv-chips"><template x-for="o in tvSorts()" :key="o.id"><button type="button" :class="{on: tv.sort===o.id}" @click="tvSetSort(o.id)" x-text="o.label" :data-test="'tv-sort-'+o.id"></button></template></div>
+      </div>
+      <div class="tv-or" x-show="tvProjects().length"><span>פרויקט</span>
+        <div class="tv-chips"><template x-for="p in tvProjects()" :key="'p'+p.id"><button type="button" :class="{on: tv.proj===p.id}" @click="tvSetProj(p.id)" :data-test="'tv-proj-'+p.id"><i :style="'background:'+(p.color||'var(--muted)')"></i><span x-text="p.name"></span><b x-text="p.n"></b></button></template></div>
+      </div>
+      <button type="button" class="tv-reset" x-show="tvOptsOn()" @click="tvOptsReset()">איפוס</button>
+    </div>
+    <div class="tv-fbar" x-show="!tv.opts && tv.proj" x-cloak><button type="button" class="on" @click="tvSetProj(tv.proj)"><span x-text="tvProjName()"></span><span aria-label="הסר" x-html="tvIc('x', 14)"></span></button></div>
     <form class="tv-new" x-show="showManual" x-cloak @submit.prevent="quickAdd().then(() => tvLoad())">
       <input type="text" x-model="quickTitle" placeholder="כותרת" aria-label="כותרת המשימה" autocomplete="off">
       <button class="btn small primary" type="submit" :disabled="!quickTitle.trim()">הוספה</button>

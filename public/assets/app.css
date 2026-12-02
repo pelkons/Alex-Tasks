@@ -1931,7 +1931,22 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .tv-seg button.on b { color: inherit; opacity: .75; }
 .tv-search { display: flex; gap: 8px; padding: 8px 14px 8px; }
 .tv-search input { flex: 1; min-height: 42px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); }
-.tv-add { flex: none; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 1.3rem; line-height: 1; color: var(--text); }
+.tv-tool { flex: none; position: relative; width: 42px; height: 42px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); display: grid; place-items: center; padding: 0; }
+.tv-tool.on { background: var(--tv-ink); color: var(--tv-ink-text); }
+.tv-tool b { position: absolute; top: -5px; inset-inline-end: -5px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: .72rem; display: grid; place-items: center; padding: 0 4px; }
+.tv-opts { padding: 2px 14px 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); }
+.tv-or { display: flex; align-items: flex-start; gap: 8px; }
+.tv-or > span { flex: none; width: 52px; padding-top: 6px; font-size: .82rem; color: var(--muted); }
+.tv-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.tv-chips button, .tv-fbar button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: .85rem; color: var(--text); white-space: nowrap; max-width: 100%; }
+.tv-chips button span { overflow: hidden; text-overflow: ellipsis; }
+.tv-chips button i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.tv-chips button b { font-weight: 600; color: var(--muted); }
+.tv-chips button.on, .tv-fbar button.on { background: var(--tv-ink); color: var(--tv-ink-text); border-color: var(--tv-ink); }
+.tv-chips button.on b { color: inherit; opacity: .75; }
+.tv-reset { align-self: flex-start; border: 0; background: none; color: var(--primary); font-size: .85rem; padding: 2px 0; }
+.tv-fbar { padding: 0 14px 8px; }
+.tv-fbar svg { opacity: .8; }
 .tv-new { display: flex; gap: 8px; padding: 0 14px 10px; }
 .tv-new input { flex: 1; min-height: 42px; }
 .tv-row { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--border); align-items: flex-start; cursor: pointer; }
