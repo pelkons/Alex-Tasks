@@ -147,12 +147,14 @@ Schedule in the program: only `scope: "recent"` with `since` = now minus 14 days
 ## Work folder (drive jobs) (implemented, Alex Link 1.3.0)
 
 The owner picks ONE folder on his PC in Alex Link ("תיקיית עבודה": usually his OneDrive; Google Drive, Dropbox or a plain folder work the same way). Inside it each project has its own folder.
-The cloud client on the PC syncs whatever lands there: the server never talks to Microsoft, Google or Dropbox. Every action is a JOB that Alex Link fetches, checks and does inside that folder.
+The cloud client on the PC syncs whatever lands there: with Alex Link the server never talks to Microsoft, Google or Dropbox. Every action is a JOB that Alex Link fetches, checks and does inside that folder.
+The other executor, Google Drive through its API on the server (no PC needed), is described in [GOOGLE-DRIVE.md](GOOGLE-DRIVE.md); the owner picks one in Settings, "תיקיית עבודה" → "דרך".
 Server code: `lib/drive.js` is the core and assumes no particular executor (the job queue, the project mapping, the assistant's tools, the deletion card, the owner's line, the site
 routes in `lib/server.js`). The jobs are done by an EXECUTOR registered on the core: today only Alex Link (`lib/drive-device.js`: the folder state of the active computer, availability,
-the job signature, the Tailscale routes in `lib/ingest.js`). Each job row remembers its executor (`drive_jobs.executor`, `device` for Alex Link); the setting `drive_executor` picks the
-executor for new jobs (default: the first registered). An executor is `{name, title_he, trash_he, errors?, availability(), state(), onCreate(row)?, kick(id)?}`; a server-side one (for
-example Google Drive through its API) claims a job with `drive.claimJob(id)` and ends it with `drive.complete(id, {ok, result | code, error})`, exactly like Alex Link's result route.
+the job signature, the Tailscale routes in `lib/ingest.js`) and Google Drive (`lib/drive-google.js`, server-side). Each job row remembers its executor (`drive_jobs.executor`, `device` for Alex Link); the setting `drive_executor` picks the
+executor for new jobs (default: the first registered). An executor is `{name, title_he, trash_he, errors?, availability(), state(), onCreate(row)?, kick(id)?, read(b)?, search(b)?}`; a server-side one
+(Google Drive) claims a job with `drive.claimJob(id)` and ends it with `drive.complete(id, {ok, result | code, error})`, exactly like Alex Link's result route. `read` and `search` are direct
+read-only calls, not jobs; Alex Link has neither, so `drive_read` and `drive_search` answer with one Hebrew line when it is the executor.
 Deletion card in `lib/confirm.js` (kind `drive_delete`), tests in `test/drive.test.js`. Alex Link: `connector/windows/src/alexconn/drive.py`, the loop in `worker.py`, tests in
 `connector/windows/tests/test_drive.py`.
 

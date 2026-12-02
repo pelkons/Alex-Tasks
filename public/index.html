@@ -1318,10 +1318,40 @@
             <div class="set-row"><span class="set-l"><b>תיקיית עבודה</b><small x-text="drv.st && drv.st.executor_he ? 'דרך '+drv.st.executor_he : ''"></small></span>
               <span class="set-val"><b dir="auto" data-test="drv-folder" x-text="drv.st && drv.st.folder && drv.st.folder.configured ? drv.st.folder.label+' · '+drv.st.folder.kind_he : 'לא נבחרה'"></b><small x-text="drvState()"></small></span></div>
             <div class="set-row" x-show="drv.st && !drv.st.available && drv.st.reason_he"><span class="set-l"><small class="cn-err" data-test="drv-reason" x-text="drv.st ? drv.st.reason_he : ''"></small></span></div>
+            <div class="set-row" x-show="drv.st && drv.st.executors && drv.st.executors.length > 1"><span class="set-l"><b>דרך</b></span>
+              <select data-test="drv-exec" aria-label="דרך" :disabled="drv.busy" @change="drvExec($event.target.value)">
+                <template x-for="x in (drv.st ? drv.st.executors : [])" :key="'dx'+x.name"><option :value="x.name" :selected="drv.st && drv.st.executor === x.name" x-text="x.title_he"></option></template>
+              </select></div>
             <details class="set-row set-col set-more"><summary>איך זה עובד</summary>
               <p>אלכס שומר קבצים בתיקיית העבודה שלך (בדרך כלל OneDrive; גם Google Drive, Dropbox או תיקייה רגילה), רק כשביקשת: "תשמור את זה בוואן דרייב". לכל פרויקט יש תיקייה משלו בתוכה. מחיקה רק באישור שלך, והפריט עובר לסל ואפשר לשחזר אותו.</p>
               <p x-show="drv.st && drv.st.executor === 'device'">את התיקייה בוחרים במחשב: בתפריט של Alex Link (ליד השעון) ← "בחר תיקיית עבודה…". צריך Alex Link בגרסה 1.3.0 ומעלה.</p></details>
           </div>
+          <template x-if="gd.v && (gd.v.configured || (drv.st && drv.st.executor === 'google'))">
+            <div>
+              <h3 class="set-h">Google Drive</h3>
+              <div class="set-group gd-g" data-test="gd">
+                <div class="set-row"><span class="set-l"><b>חשבון</b></span>
+                  <span class="set-val"><b dir="ltr" data-test="gd-acct" x-text="gd.v.connected ? (gd.v.email || 'מחובר') : 'לא מחובר'"></b><small class="cn-err" x-show="gd.v.error_he" x-text="gd.v.error_he"></small></span></div>
+                <div class="set-row" x-show="gd.v.connected"><span class="set-l"><b>תיקייה</b></span>
+                  <span class="set-val"><b dir="auto" data-test="gd-root" x-text="gd.v.root ? gd.v.root.name : 'לא נבחרה'"></b></span>
+                  <button class="btn small ic-btn" x-show="!gd.pick" @click="gdPick()" :disabled="gd.busy"><span x-html="lineIcon('folder')"></span>בחירה</button></div>
+                <form class="set-row set-col gd-ed" x-show="gd.pick" @submit.prevent="gdRoot()">
+                  <input type="text" dir="auto" x-model="gd.root" list="gd-fl" placeholder="שם תיקייה ב-My Drive" aria-label="תיקייה ב-My Drive">
+                  <datalist id="gd-fl"><template x-for="f in gd.folders" :key="'gf'+f.id"><option :value="f.name"></option></template></datalist>
+                  <div class="btnrow"><button type="submit" class="btn small primary" :disabled="gd.busy || !gd.root.trim()">שמירה</button><button type="button" class="btn small" @click="gd.pick = false">ביטול</button></div></form>
+                <div class="set-row" x-show="!gd.v.connected"><span class="set-l"><b>Redirect URI</b><small dir="ltr" class="set-ltr gd-uri" data-test="gd-uri" x-text="gd.v.redirect_uri"></small></span></div>
+                <details class="set-row set-col set-more" :open="!gd.v.configured"><summary>Client ID</summary>
+                  <form class="gd-ed gd-cl" @submit.prevent="gdClient()">
+                    <input type="text" dir="ltr" x-model="gd.cid" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com" aria-label="Client ID">
+                    <input type="password" dir="ltr" x-model="gd.sec" autocomplete="new-password" :placeholder="gd.v.has_secret ? 'Client Secret ••••••' : 'Client Secret'" aria-label="Client Secret">
+                    <div class="btnrow"><button type="submit" class="btn small primary" :disabled="gd.busy || (!gd.cid.trim() && !gd.sec.trim())">שמירה</button></div></form></details>
+                <small class="cn-err gd-err" x-show="gd.err" x-text="gd.err"></small>
+                <div class="set-row gd-act" x-show="gd.v.configured || gd.v.connected">
+                  <button class="btn small primary ic-btn" data-test="gd-connect" x-show="gd.v.configured && !gd.v.connected" @click="gdConnect()" :disabled="gd.busy"><span x-html="lineIcon('link')"></span>חבר Google Drive</button>
+                  <button class="btn small danger ic-btn" data-test="gd-disconnect" x-show="gd.v.connected || gd.v.status === 'auth_failed'" @click="gdDisconnect()" :disabled="gd.busy"><span x-html="lineIcon('unlink')"></span>נתק</button></div>
+              </div>
+            </div>
+          </template>
           <h3 class="set-h">פרויקטים ותיקיות</h3>
           <div class="set-group drv-maps">
             <template x-for="m in (drv.st ? drv.st.mapping : [])" :key="'dm'+m.project_id">

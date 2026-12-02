@@ -167,6 +167,8 @@ Names are `mcp__mesimot__<name>`. The CLI column is the parity table: the test `
 | `drive_rename` | Owner asked only: rename (no overwrite). | full | `drive rename` |
 | `drive_delete` | Asks the owner to confirm; on yes it goes to the trash. | full | `drive delete` |
 | `drive_cancel` | Cancel a job not started yet. | full | `drive cancel` |
+| `drive_read` | Read-only, any run: the text of a document in the work folder (Google Drive only); Docs and Sheets exported as text and CSV. | full | `drive read` |
+| `drive_search` | Read-only, any run: find files below the work folder by name or by the words inside (Google Drive only). | full | `drive search` |
 
 Deviations from the CLI worth knowing: `health` returns the stored result of the system checks (the CLI runs a browser smoke test and is refused to the assistant); `push_status` and `health` were refused to the assistant by the CLI (`MESIMOT_AGENT_MODE`) and are read-only here; `filter_add` returns the rule and the 30-day preview like the CLI; dates accept `YYYY-MM-DD` and `DD/MM/YYYY`, as the server does.
 

@@ -32,6 +32,11 @@ const WZ_STEPS = [
   { id: 'backup', title: 'גיבוי ועדכונים', intro: 'שמרו את המפתח, ובדקו שהגיבוי פועל.' },
   { id: 'summary', title: 'סיכום', intro: 'כל השלבים ומצבם האמיתי.' },
 ];
+const LINE_ICONS = { // small line icons inside buttons
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  unlink: '<path d="M18.8 13.4l1.7-1.7a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M5.2 10.6l-1.7 1.7a5 5 0 0 0 7 7l1.7-1.7"/><path d="M8 2v3M2 8h3M16 22v-3M22 16h-3"/>',
+};
 const SET_ICONS = {
   mode: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   notify: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -65,7 +70,7 @@ function app() {
     toastMsg: '', toastErr: false, _toastT: null, dlg: null,
     // stage 2
     chatMsgs: [], cpSel: 'ctx', lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
-    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any', earlier: true }, fprev: null, purgeDlg: null, modeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, drv: { st: null, edit: null, val: '', busy: false, err: '' }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, devDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
+    showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any', earlier: true }, fprev: null, purgeDlg: null, modeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, drv: { st: null, edit: null, val: '', busy: false, err: '' }, gd: { v: null, pick: false, root: '', folders: [], cid: '', sec: '', busy: false, err: '' }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, devDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
     sq: { q: '', kind: '', project: '', person: '', from: '', to: '', archive: false, mailArchive: true }, arc: { q: '', project: '', person: '', from: '', to: '', items: [], total: 0, loading: false },  sres: null, sErr: '',
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
@@ -1713,6 +1718,35 @@ function app() {
     async loadSysHealth() { try { this.sysHealth = await this.api('GET', '/api/system-health'); } catch (e) { /* optional */ } },
     // THE WORK FOLDER (lib/drive.js): the folder, the project <-> folder mapping (the owner may change it) and the last jobs
     async loadDrive() { try { this.drv.st = await this.api('GET', '/api/drive'); } catch (e) { /* optional */ } },
+    // Google Drive as the work folder (lib/drive-google.js): the owner's own OAuth client, the connection and the root folder. The secret is write-only.
+    async loadGd() {
+      try { this.gd.v = await this.api('GET', '/api/drive/google'); if (!this.gd.cid) this.gd.cid = this.gd.v.client_id || ''; } catch (e) { /* not the owner's session */ }
+      const g = new URLSearchParams(location.search).get('g');
+      if (g) {
+        this.toast(g === 'ok' ? 'Google Drive מחובר' : { denied: 'החיבור בוטל', state: 'החיבור פג, נסה שוב', exchange: 'Google לא אישר את החיבור', not_configured: 'חסר Client ID' }[g] || 'החיבור נכשל', g !== 'ok');
+        history.replaceState(history.state, '', '/settings?c=drive');
+        if (g === 'ok' && this.gd.v && this.gd.v.connected && !this.gd.v.root) this.gdPick();
+      }
+    },
+    async gdDo(fn) {
+      if (this.gd.busy) return; this.gd.busy = true; this.gd.err = '';
+      try { await fn(); } catch (e) { this.gd.err = (e && e.message) || 'הפעולה נכשלה'; } finally { this.gd.busy = false; }
+    },
+    drvExec(name) { return this.gdDo(async () => { this.drv.st = await this.api('POST', '/api/drive/executor', { executor: name }); await this.loadGd(); }); },
+    gdClient() { return this.gdDo(async () => { this.gd.v = await this.api('POST', '/api/drive/google/client', { client_id: this.gd.cid.trim(), client_secret: this.gd.sec.trim() }); this.gd.sec = ''; this.toast('נשמר'); await this.loadDrive(); }); },
+    gdConnect() { return this.gdDo(async () => { const r = await this.api('POST', '/api/drive/google/connect', {}); location.href = r.url; }); },
+    gdPick() { return this.gdDo(async () => { this.gd.root = this.gd.v && this.gd.v.root ? this.gd.v.root.name : ''; this.gd.folders = (await this.api('GET', '/api/drive/google/folders')).folders; this.gd.pick = true; }); },
+    gdRoot() {
+      return this.gdDo(async () => {
+        const name = this.gd.root.trim(); const hit = this.gd.folders.find((f) => f.name === name);
+        this.gd.v = await this.api('POST', '/api/drive/google/root', hit ? { id: hit.id } : { name }); this.gd.pick = false; await this.loadDrive();
+      });
+    },
+    async gdDisconnect() {
+      if (!window.confirm('לנתק את Google Drive?')) return;
+      await this.gdDo(async () => { this.gd.v = await this.api('POST', '/api/drive/google/disconnect', {}); await this.loadDrive(); });
+    },
+    lineIcon(id) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (LINE_ICONS[id] || '') + '</svg>'; },
     drvState() {
       const s = this.drv.st; if (!s) return '';
       const parts = [];
@@ -1923,7 +1957,7 @@ function app() {
     },
     setOther: null,
     pickModel(key, v, save) { if (v === '__other') { this.setOther = key; this.$nextTick(() => { const el = document.querySelector('[data-other="' + key + '"]'); if (el) el.focus(); }); return; } this.setOther = null; save(v); },
-    async loadSettings() { this.loadDrive(); this.loadCostgate(); this.loadStyles(); this.loadSysHealth(); this.loadOutbox(); this.loadIngest(); this.loadConnector(); this.loadBackup(); this.loadUpdates(); this.loadSetupBrief(); this.loadFilters(); this.loadPrio(); this.api('GET', '/api/health').then((h) => { this.health = h; }).catch(() => {}); this.api('GET', '/api/storage').then((s) => { this.storage = s; }).catch(() => {}); this.st = await this.api('GET', '/api/settings'); },
+    async loadSettings() { this.loadDrive(); this.loadGd(); this.loadCostgate(); this.loadStyles(); this.loadSysHealth(); this.loadOutbox(); this.loadIngest(); this.loadConnector(); this.loadBackup(); this.loadUpdates(); this.loadSetupBrief(); this.loadFilters(); this.loadPrio(); this.api('GET', '/api/health').then((h) => { this.health = h; }).catch(() => {}); this.api('GET', '/api/storage').then((s) => { this.storage = s; }).catch(() => {}); this.st = await this.api('GET', '/api/settings'); },
     // the task mode: leaving manual asks which of the hidden proposals surface (lib/approvals.js setMode)
     async setTaskMode(m) {
       const st = this.st; if (m === st.task_mode) return;

@@ -43,8 +43,8 @@ test('tools/list: the profile decides the tools; status and priority show the cu
 
 test('the tool list stays small: it is sent on every run', async () => {
   const list = JSON.stringify((await server(BOOT).handle(rpc(1, 'tools/list'))).result.tools);
-  assert.ok(list.length < 36500, // 30000 before the five priority_rule tools (about 3.6k characters); +500 for send_at (scheduled mail) on outbox_draft / outbox_update;
-     // +2000 for the eight drive_* tools (the work folder, about 2.6k characters after trimming their texts); +300 for filter_earlier (a filter on mail already stored); +700 for the meeting fields (kind meeting: start, duration, location, repeat ...)
+  assert.ok(list.length < 37000, // 30000 before the five priority_rule tools (about 3.6k characters); +500 for send_at (scheduled mail) on outbox_draft / outbox_update;
+     // +2000 for the eight drive_* tools (the work folder, about 2.6k characters after trimming their texts); +300 for filter_earlier (a filter on mail already stored); +700 for the meeting fields (kind meeting: start, duration, location, repeat ...); +500 for drive_read and drive_search (read-only, Google Drive)
      `the full list is ${list.length} characters`);
 });
 

@@ -236,6 +236,11 @@ test('the real MCP server against the real API: every tool is called for real', 
     await refused('drive_cancel', { id: 99999 }, /The server refused \(HTTP 404\)/);
     db.prepare('UPDATE claude_runs SET finished_at=? WHERE finished_at IS NULL').run(new Date().toISOString());
     assert.equal(db.prepare('SELECT COUNT(*) n FROM drive_jobs').get().n, 0, 'nothing was queued');
+    // read and search are read-only and open to any run; with Alex Link as the executor they answer with one Hebrew line
+    for (const [name, args] of [['drive_read', { path: 'חוזים/a.pdf' }], ['drive_search', { q: 'היתר' }]]) {
+      const r = (await ok(name, args)).json;
+      assert.equal(r.available, false, `${name}: ${JSON.stringify(r)}`); assert.match(r.reason_he, /Google Drive/);
+    }
 
     // the assistant's own changes are logged as the assistant, like the CLI
     const actors = db.prepare("SELECT DISTINCT actor_id FROM events WHERE entity='task' AND action='create'").all();

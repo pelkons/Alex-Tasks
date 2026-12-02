@@ -27,7 +27,8 @@ Start with the [README](../README.md) in the root. A coding agent should start w
 | [MCP.md](MCP.md) | The built-in tools of the assistant: switch, profiles, every tool, how to add one. |
 | [SKILLS.md](SKILLS.md) | Agent Skills: the rarer instructions as skills, which ones the code injects, the switch. |
 | [CONNECTOR-APP.md](CONNECTOR-APP.md) | Technical spec of Alex Link and its pairing and roles. |
-| [OUTLOOK-INGEST.md](OUTLOOK-INGEST.md) | The ingest API for mail and calendar, the archive mode and the mail presence check. |
+| [OUTLOOK-INGEST.md](OUTLOOK-INGEST.md) | The ingest API for mail and calendar, the archive mode, the mail presence check and the work folder jobs through Alex Link. |
+| [GOOGLE-DRIVE.md](GOOGLE-DRIVE.md) | The work folder on Google Drive, done by the server: the Google Cloud setup, the connection in Settings, the root folder guard, read and search. |
 | [OUTBOX-CONNECTOR.md](OUTBOX-CONNECTOR.md) | The contract for sending approved mail: signature, hash, claim, result. |
 | [COMPARING_AGENTS.md](COMPARING_AGENTS.md) | How to compare Claude Code, Codex and Antigravity CLI with the scenario suite. |
 

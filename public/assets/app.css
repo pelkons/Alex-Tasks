@@ -2203,3 +2203,11 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .pj-nums div.dn:hover { border-color: var(--border); }
 @media (max-width: 520px) { .pj-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .pj-nums { order: 0; } .pj-events { order: 2; } /* after the status (same order, later in the page), before the tasks */
+/* Google Drive in the work folder settings */
+.ic-btn { display: inline-flex; align-items: center; gap: 6px; }
+.ic-btn svg { width: 17px; height: 17px; flex: none; }
+.gd-ed { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.gd-ed input { width: 100%; box-sizing: border-box; }
+.gd-ed .btnrow { justify-content: flex-start; }
+.gd-uri { overflow-wrap: anywhere; user-select: all; }
+.gd-err { display: block; padding: 6px 0; }

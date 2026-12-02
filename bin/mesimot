@@ -106,6 +106,7 @@ const USAGE = `mesimot <command>
   outbox draft --to "a@b.com, Name (c@d.com)" --subject S --body TEXT [--kind new|reply|reply_all|forward] [--reply-email EMAILID] [--cc ..] [--bcc ..] [--attach FILEID,..] [--task ID] [--send-at "DD/MM/YYYY HH:mm" (only when the owner asked to send later)] | update <id> ... | cancel <id> | list | show <id>   (DRAFTS only: the owner approves with a button)
   outbox draft --kind meeting --to "a@b.com, c@d.com" [--cc optional@x.com] --subject S --start "DD/MM/YYYY HH:mm" [--duration 60] [--location X] [--repeat weekly [--days wed,thu] [--until DD/MM/YYYY | --count N] [--interval 2]] [--body TEXT]   (a real Outlook MEETING INVITE with attendees; body optional)
   drive status [job] | save <fileid,..> [--project P --subfolder S --name N] | list [path] [--project P] | mkdir <path> | move <path> --to <folder> | rename <path> --name N | delete <path> | cancel <job>   (the owner's work folder (OneDrive...): ONLY when he asks; delete asks him with a card)
+  drive read <path> [--project P --offset N --max N] | search "<words>" [--project P --names-only --limit N]   (read-only, Google Drive: the text of a document, a search in the work folder)
   confirm task-delete <id> | project-delete <project> --tasks move:<project>|unassign|delete | person-delete <id> | protocol-delete <id>   (asks the owner with two buttons; his "yes" moves it to the recycle bin)
   trash list [--kind task|project|person|protocol|calendar|chat|filter] | restore <trash id> | delete <trash id> | empty   (recycle bin; delete and empty are PERMANENT: they ask the owner like confirm)
   filter list|add|preview|delete|enable|disable   (owner mail filters: --sender/--domain/--text/--regex --action delete|skip|fyi|task [--project P] [--earlier])  filter earlier <id> [--apply]
@@ -399,7 +400,7 @@ async function main() {
         const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'mesimot-runner'), ...args], { stdio: 'inherit' });
         process.exit(r.status ?? 2); }
       fail('usage: style for|check|feedback|list|show|suggest|analyse|try'); }
-    case 'drive': { // THE WORK FOLDER (OneDrive / Google Drive / Dropbox / a folder; done by its executor, today Alex Link): ONLY when the owner asks in the chat. Paths are relative to
+    case 'drive': { // THE WORK FOLDER (OneDrive / Google Drive / Dropbox / a folder; done by its executor: Alex Link or Google Drive): writes ONLY when the owner asks in the chat. Paths are relative to
       // the work folder (or to the project folder with --project). delete only posts a confirmation card. The owner gets one chat line with each result.
       const P = pick(opt, ['project']);
       if (sub === 'status') return out(await api('GET', arg ? `/api/drive/jobs/${arg}` : '/api/drive'));
@@ -410,7 +411,10 @@ async function main() {
       if (sub === 'rename') { if (!arg || !opt.name) fail('usage: drive rename <path> --name "new name" [--project P]'); return out(await api('POST', '/api/drive/rename', { ...P, path: arg, name: opt.name })); }
       if (sub === 'delete') { if (!arg) fail('usage: drive delete <path> [--project P]   (asks the owner with a card; his yes moves it to the trash)'); return out(await api('POST', '/api/drive/delete', { ...P, path: arg })); }
       if (sub === 'cancel') { if (!arg) fail('usage: drive cancel <job id>'); return out(await api('POST', `/api/drive/jobs/${arg}/cancel`, {})); }
-      fail('usage: drive status [job id] | save | list | mkdir | move | rename | delete | cancel'); }
+      // read-only (Google Drive): the text of one document, a search below the work folder
+      if (sub === 'read') { if (!arg) fail('usage: drive read <path> [--project P] [--offset N] [--max N]'); return out(await api('POST', '/api/drive/read', { ...P, path: arg, ...(opt.offset ? { offset: +opt.offset } : {}), ...(opt.max ? { max_chars: +opt.max } : {}) })); }
+      if (sub === 'search') { if (!arg) fail('usage: drive search "<words>" [--project P] [--names-only] [--limit N]'); return out(await api('POST', '/api/drive/search', { ...P, q: arg, ...(opt['names-only'] ? { names_only: true } : {}), ...(opt.limit ? { limit: +opt.limit } : {}) })); }
+      fail('usage: drive status [job id] | save | list | mkdir | move | rename | delete | cancel | read | search'); }
     case 'confirm':
       if (sub === 'task-delete') { if (!arg) fail('usage: confirm task-delete <task id>'); return out(await api('POST', '/api/confirm', { kind: 'task_delete', id: arg })); }
       if (sub === 'project-delete') { if (!arg) fail('usage: confirm project-delete <project> --tasks move:<project>|unassign|delete'); return out(await api('POST', '/api/confirm', { kind: 'project_delete', id: arg, payload: { tasks: opt.tasks || 'unassign', ...(opt.facts ? { facts: opt.facts } : {}), ...(opt.protocols ? { protocols: opt.protocols } : {}) } })); }
