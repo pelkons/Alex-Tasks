@@ -57,7 +57,7 @@ function app() {
     ap: MesimotApprovals.state(), ...MesimotApprovals.methods, // the "הצעות" screen (assets/approvals.js)
     tv: MesimotTaskView.state(), ...MesimotTaskView.methods, // the second task view (assets/taskview.js), Settings "תצוגת משימות חדשה" // web push on this device (assets/push.js)
     ready: false, boot: { statuses: [], priorities: [], people: [], projects: [], today: '' },
-    route: { name: 'home', id: null }, tasks: [], overdue: [], openTasks: [], attention: [], detail: null, detailError: '',
+    route: { name: 'dash', id: null }, dash: null, dashErr: '', tasks: [], overdue: [], openTasks: [], attention: [], detail: null, detailError: '',
     filters: { q: '', project: null, assignee: null, status: null, requester: null, priority: null, group: false }, showAttn: false, showFilters: false, 
     quickTitle: '', noteText: '', newProject: '', newPerson: { name: '', email: '', role: 'contact' },
     colors: ['#2563eb', '#0d9488', '#d97706', '#9333ea', '#db2777', '#16a34a', '#0891b2', '#dc6b2f', '#6366f1', '#65a30d'],
@@ -113,7 +113,7 @@ function app() {
       try { this.seenId = +localStorage.getItem('seenChatId') || 0; this.chatTaskMsgs = localStorage.getItem('chatScopedMsgs') === '1'; } catch (e) {}
       await this.loadBoot();
       // a fresh installation: after the login the owner lands in the setup wizard (a snooze of one day when they chose "later")
-      try { const later = +localStorage.getItem('setup.later') || 0; if (!this.boot.setup_done && Date.now() - later > 86400000 && !new URLSearchParams(location.search).has('nosetup') && this.parseRoute().name === 'home' && !this.parseRoute().chat) history.replaceState({}, '', '/setup'); } catch (e) { /* no storage */ }
+      try { const later = +localStorage.getItem('setup.later') || 0; if (!this.boot.setup_done && Date.now() - later > 86400000 && !new URLSearchParams(location.search).has('nosetup') && this.parseRoute().name === 'dash' && !this.parseRoute().chat) history.replaceState({}, '', '/setup'); } catch (e) { /* no storage */ }
       setInterval(() => { if (this.route.name === 'setup' && !document.hidden) this.loadSetup(true).catch(() => {}); }, 4000);
       try { await this.loadChat(); } catch (e) { /* the chat retries on the next poll; the app still starts */ }
       this.ready = true;
@@ -169,14 +169,15 @@ function app() {
       if (path === '/setup') { const st = new URLSearchParams(location.search).get('s'); return { name: 'setup', id: null, step: WZ_STEPS.some((x) => x.id === st) ? st : null }; }
       if (path === '/settings') { const c = new URLSearchParams(location.search).get('c'); return { name: 'settings', id: null, cat: SET_CATS.some((x) => x.id === c) ? c : null }; }
       if ((m = /^\/protocols\/(\d+)$/.exec(path))) return { name: 'protocols', id: +m[1] };
-      if (path === '/chat') return { name: 'home', id: null, chat: true };
+      if (path === '/chat') return { name: 'dash', id: null, chat: true };
+      if (path === '/tasks') return { name: 'home', id: null };
       if (path === '/activity') return { name: 'activity', id: null };
       if (path === '/search') return { name: 'search', id: null };
       if (path === '/mail') return { name: 'mail', id: null };
       if (path === '/archive') return { name: 'archive', id: null };
       if (path === '/trash') return { name: 'trash', id: null };
       if (path === '/approvals') return { name: 'approvals', id: null };
-      return { name: 'home', id: null };
+      return { name: 'dash', id: null };
     },
     go(path, replace) {
       if (path.startsWith('/api/')) { window.open(path, '_blank'); return; }
@@ -199,8 +200,9 @@ function app() {
         await this.loadDetail();
       } else {
         this.detail = null;
-        if (r.name === 'home') {
-          await this.loadLists(); if (r.chat) this.openChat(true);
+        if (r.name === 'dash') { await this.loadBoot(); await this.loadDash(); if (r.chat) this.openChat(true); }
+        else if (r.name === 'home') {
+          await this.loadLists();
           if (prev && prev.name === 'task' && this.listScroll != null) this.$nextTick(() => { window.scrollTo(0, this.listScroll); this.restoreListSpot(); });
         }
         else if (r.name === 'activity') { await this.loadBoot(); await this.loadActivity(); }
@@ -247,6 +249,7 @@ function app() {
       try {
         await this.loadBoot();
         if (this.route.name === 'home' || this.route.name === 'task') await this.loadLists();
+        if (this.route.name === 'dash') await this.loadDash();
         const a = document.activeElement;
         const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('.pane-card');
         if (this.route.name === 'task' && !typing) await this.loadDetail(true);
@@ -256,6 +259,25 @@ function app() {
 
     // ---------- data
     async loadBoot() { this.boot = await this.api('GET', '/api/bootstrap'); },
+    // ---------- the home dashboard (partials/dash.html, lib/dashboard.js)
+    async loadDash() { try { this.dash = await this.api('GET', '/api/dashboard'); this.dashErr = ''; if (this.boot) this.boot.approvals_open = this.dash.numbers.pending; } catch (e) { if (!this.dash) this.dashErr = e.message || 'טעינה נכשלה'; } },
+    dashGo(seg) { if (this.tv && seg) this.tvSetSeg(seg); this.go('/tasks'); },
+    dashIc(k) {
+      const P = { cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', flag: '<path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>' };
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || ''}</svg>`;
+    },
+    dashDay(ymd) { if (!ymd) return ''; const [, m, d] = String(ymd).slice(0, 10).split('-'); return `${+d}/${+m}`; },
+    dashTime(iso) { if (!iso) return ''; const p = jerusalemParts(new Date(iso)); return `${p.hour}:${p.minute}`; },
+    dashWhen(iso) { if (!iso) return ''; const p = jerusalemParts(new Date(iso)); const d = `${p.year}-${p.month}-${p.day}`; return (d === todayISO() ? '' : `${+p.day}/${+p.month} `) + `${p.hour}:${p.minute}`; },
+    // one import day (hundreds of tasks) must not flatten the week: the scale is the second-highest value when the top one is far above it, and that bar is cut (dashClip)
+    dashMax() { const v = this.dash.numbers.trend.flatMap((d) => [d.created, d.closed]).sort((a, b) => b - a); return Math.max(1, v[0] > 2 * (v[1] || 0) && v[1] ? Math.round(v[1] * 1.4) : v[0]); },
+    dashBar(n) { return n ? Math.max(6, Math.min(100, Math.round((n / this.dashMax()) * 100))) : 0; },
+    dashClip(n) { return n > this.dashMax(); },
+    dashLoad(n) { const max = Math.max(1, ...this.dash.projects.map((p) => p.open)); return Math.round((n / max) * 100); },
+    dashTrendLabel() { return (this.dash ? this.dash.numbers.trend : []).map((d) => `${this.dashDay(d.day)}: נוצרו ${d.created}, נסגרו ${d.closed}`).join('; '); },
+    dashWaiting() { return this.dash.today_items.waiting.slice(0, 6); },
+    dashFeedIc(k) { return { create: 'plus', close: 'check', cancel: 'x', sent: 'mail', meeting: 'cal', proposal: 'inbox' }[k] || 'plus'; },
+    dashFeedHe(f) { return { create: f.by === 'alex' ? 'אלכס פתח' : 'נפתחה', close: 'נסגרה', cancel: 'בוטלה', sent: 'נשלח', meeting: 'זימון', proposal: 'הצעה' }[f.kind] || ''; },
     async loadLists() { await Promise.all([this.loadTasks(), this.loadOpen()]); },
     // every task row is normalised once: null/undefined text fields become '', and a row that is not an object becomes a visible "פריט פגום" placeholder (logged), so the list always renders
     normTasks(list) {
@@ -372,8 +394,8 @@ function app() {
 
     // ---------- filters / navigation helpers
     async setFilter(k, v) { this.filters[k] = v; await this.loadTasks(); },
-    filterByProject(id) { this.filters = { q: '', project: id, assignee: null, status: null, requester: null, priority: null, group: this.filters.group }; this.go('/'); },
-    filterByAssignee(id) { this.filters = { q: '', project: null, assignee: id, status: null, requester: null, priority: null, group: this.filters.group }; this.go('/'); },
+    filterByProject(id) { this.filters = { q: '', project: id, assignee: null, status: null, requester: null, priority: null, group: this.filters.group }; this.go('/tasks'); },
+    filterByAssignee(id) { this.filters = { q: '', project: null, assignee: id, status: null, requester: null, priority: null, group: this.filters.group }; this.go('/tasks'); },
     // THE LIST STAYS WHERE IT WAS: the row of the task you open is remembered with its place on the screen; when you come back that row is put at the same
     // place again, also when something above it loaded meanwhile (attention cards, a refreshed list), until you scroll yourself
     listScroller() { const m = document.querySelector('.pane-list'); return m && m.offsetParent !== null && m.scrollHeight > m.clientHeight + 2 && getComputedStyle(m).overflowY !== 'visible' ? m : null; },
@@ -401,7 +423,7 @@ function app() {
       if (this.route.name === 'home') { this.listScroll = window.scrollY; this.rememberListSpot(id); }
       return this.go('/task/' + id);
     },
-    closeTask() { return this.go('/'); },
+    closeTask() { return this.go('/tasks'); },
 
     // ---------- task actions
     async quickAdd() {
@@ -519,7 +541,7 @@ function app() {
     canRestore(c) { return !!(c && c.status === 'yes' && c.result && c.result.trash_id && !this.restoredBins[c.result.trash_id]); },
     async confirmPurge() {
       const t = this.purgeDlg?.t; if (!t) return;
-      try { const r = await this.api('DELETE', '/api/tasks/' + t.id); this.purgeDlg = null; this.showBinBar(r); this.go('/'); await Promise.all([this.loadLists(), this.loadBoot()]); } catch (e) { this.fail(e); }
+      try { const r = await this.api('DELETE', '/api/tasks/' + t.id); this.purgeDlg = null; this.showBinBar(r); this.go('/tasks'); await Promise.all([this.loadLists(), this.loadBoot()]); } catch (e) { this.fail(e); }
     },
     async undoPurge(x) {
       const id = x && (x.token || x.trash_id || (x.result && x.result.trash_id)); if (!id) return;

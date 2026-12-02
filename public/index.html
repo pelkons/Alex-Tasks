@@ -30,15 +30,22 @@
     <a class="brand" href="/" @click.prevent="go('/')" aria-label="מסך ראשי" title="מסך ראשי" data-test="brand-home"><img class="logo" src="/assets/logo-64.png?v=3" width="34" height="34" alt="" aria-hidden="true"><span dir="ltr">Alex Tasks</span></a>
     <button class="mode-pill" x-show="boot.task_mode" @click="go('/settings?c=mode')" :class="'m-'+boot.task_mode" :title="'מצב עבודה'" x-text="({auto:'אוטו', semi:'חצי', manual:'ידני'})[boot.task_mode] || ''" data-test="mode-pill"></button>
     <nav class="tabs" aria-label="ניווט ראשי">
-      <button class="tab" :class="{on: route.name==='home'||route.name==='task'}" @click="go('/')">ראשי</button>
+      <button class="tab" :class="{on: route.name==='dash'}" @click="go('/')" data-test="tab-dash">ראשי</button>
+      <button class="tab" :class="{on: route.name==='projects'}" @click="go('/projects')">פרויקטים</button>
+      <button class="tab" :class="{on: route.name==='home'||route.name==='task'}" @click="go('/tasks')" data-test="tab-tasks">משימות</button>
       <button class="tab" :class="{on: route.name==='approvals'}" @click="go('/approvals')" x-show="boot.task_mode && (boot.task_mode!=='auto' || boot.approvals_open)" data-test="tab-approvals">הצעות <span class="badge sm" x-show="boot.approvals_open" x-text="boot.approvals_open"></span></button>
       <button class="tab" :class="{on: route.name==='mail'||route.name==='email'}" @click="go('/mail')" data-test="tab-mail">דואר</button>
-      <button class="tab" :class="{on: route.name==='search'}" @click="go('/search')">חיפוש</button>
-      <button class="tab" :class="{on: route.name==='projects'}" @click="go('/projects')">פרויקטים</button>
-      <button class="tab" :class="{on: route.name==='protocols'}" @click="go('/protocols')">פרוטוקולים</button>
       <button class="tab" :class="{on: route.name==='calendar'}" @click="go('/calendar')">יומן</button>
-      <button class="tab" :class="{on: route.name==='activity'}" @click="go('/activity')">פעילות</button>
-      <button class="tab" :class="{on: route.name==='people'}" @click="go('/people')">אנשים</button>
+      <div class="tabs-more" x-data="{o: false}" @click.outside="o=false" @keydown.escape="o=false">
+        <button class="tab" :class="{on: ['search','protocols','activity','people','archive'].includes(route.name)}" @click="o=!o" :aria-expanded="o" aria-haspopup="menu" data-test="tab-more">עוד</button>
+        <div class="sort-menu tabs-menu" role="menu" x-show="o" x-cloak x-transition.opacity>
+          <button type="button" role="menuitem" @click="o=false; go('/search')">חיפוש</button>
+          <button type="button" role="menuitem" @click="o=false; go('/protocols')">פרוטוקולים</button>
+          <button type="button" role="menuitem" @click="o=false; go('/people')">אנשים</button>
+          <button type="button" role="menuitem" @click="o=false; go('/archive')">ארכיון</button>
+          <button type="button" role="menuitem" @click="o=false; go('/activity')">פעילות</button>
+        </div>
+      </div>
     </nav>
     <span class="spacer"></span>
     <span class="agent-status" :class="{busy: busy()}" x-text="statusText()" aria-live="polite"></span>
@@ -54,12 +61,14 @@
   </div>
 </header>
 
-<main class="page" :class="{pinpad: route.name==='home' || !!cpCtx()}" x-show="ready">
+<main class="page" :class="{pinpad: route.name==='home' || route.name==='dash' || !!cpCtx()}" x-show="ready">
 
 <!-- the wizard was left unfinished: a small way back -->
-<div class="wz-banner" x-show="route.name==='home' && boot && boot.setup_done === false" x-cloak data-test="wz-banner">
+<div class="wz-banner" x-show="(route.name==='home' || route.name==='dash') && boot && boot.setup_done === false" x-cloak data-test="wz-banner">
   <span>ההגדרה הראשונית עוד לא הסתיימה</span><button class="btn small primary" @click="go('/setup')">המשך להגדרה</button>
 </div>
+
+<!--#include dash-->
 
 <!-- ===== THE TASK VIEW (Settings "תצוגת משימות חדשה"; assets/taskview.js, lib/taskview.js) ===== -->
 <!--#include taskview-->
@@ -455,7 +464,7 @@
 <!-- ===== SEARCH ===== -->
 <template x-if="route.name==='archive'">
 <div class="archive-page">
-  <div class="page-h"><h1>ארכיון</h1><button class="btn small ghost" @click="go('/')">חזרה לרשימה</button></div>
+  <div class="page-h"><h1>ארכיון</h1><button class="btn small ghost" @click="go('/tasks')">חזרה לרשימה</button></div>
   <p class="muted sm">משימות שהושלמו או בוטלו, מהחדשות לישנות. כאן אפשר לחפש, לסנן ולפתוח משימה מחדש. החיפוש הכללי מוצא אותן רק עם "כולל ארכיון".</p>
   <form class="arc-filters" @submit.prevent="loadArchive()">
     <input type="search" x-model="arc.q" placeholder="חיפוש בארכיון" aria-label="חיפוש בארכיון" @input.debounce.400ms="loadArchive()">
@@ -1936,15 +1945,17 @@
 </div>
 
 <nav class="bottomnav" aria-label="ניווט ראשי">
-  <button :class="{on: route.name==='home'||route.name==='task'}" @click="go('/')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg>ראשי</button>
-  <button :class="{on: route.name==='mail'||route.name==='email'}" @click="go('/mail')" data-test="bar-mail">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>דואר</button>
+  <button :class="{on: route.name==='dash'}" @click="go('/')" data-test="bar-dash">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>ראשי</button>
   <button :class="{on: route.name==='projects'}" @click="go('/projects')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>פרויקטים</button>
+  <button :class="{on: route.name==='home'||route.name==='task'}" @click="go('/tasks')" data-test="bar-tasks">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg>משימות</button>
+  <button :class="{on: route.name==='mail'||route.name==='email'}" @click="go('/mail')" data-test="bar-mail">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>דואר</button>
   <button :class="{on: route.name==='calendar'}" @click="go('/calendar')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>יומן</button>
-  <button :class="{on: ['search','protocols','archive','trash','activity','people','settings'].includes(route.name) || moreOpen}" @click="moreOpen=!moreOpen">
+  <button :class="{on: ['search','protocols','archive','trash','activity','people','settings','approvals'].includes(route.name) || moreOpen}" @click="moreOpen=!moreOpen">
     <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>עוד</button>
 </nav>
 <div class="more-bg" x-show="moreOpen" @click="moreOpen=false">
@@ -1969,7 +1980,7 @@
   <span class="bar-label">פתיחת הצ׳אט</span>
   <span class="badge" x-show="unread()>0" x-text="unread()"></span>
 </button>
-<button class="chat-pin" x-show="(route.name==='home' || !!cpCtx()) && !chatOpen" @click="openChat(true)" aria-label="כתוב לי">
+<button class="chat-pin" x-show="(route.name==='home' || route.name==='dash' || !!cpCtx()) && !chatOpen" @click="openChat(true)" aria-label="כתוב לי">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
   <span class="pin-text" x-text="'כתוב לי…'"></span>
   <span class="badge" x-show="unread()>0" x-text="unread()"></span>

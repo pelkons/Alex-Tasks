@@ -43,7 +43,7 @@
     <template x-if="tvTask()">
       <div class="tv-in">
         <div class="tv-head">
-          <button type="button" class="tv-back" @click="go('/')">→ משימות</button>
+          <button type="button" class="tv-back" @click="go('/tasks')">→ משימות</button>
           <h2 x-text="tvTask().title"></h2>
           <div class="tv-facts">
             <span x-show="tvTask().requester">מאת <b x-text="tvTask().requester"></b></span>

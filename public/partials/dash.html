@@ -1,0 +1,90 @@
+<!-- ===== THE HOME DASHBOARD (route "/"; lib/dashboard.js, dash* methods in assets/app.js) ===== -->
+<template x-if="route.name==='dash'">
+<div class="dash" data-test="dash">
+  <div class="page-h"><h1>ראשי</h1><span class="ap-mode" x-show="dash && dash.mode_he" x-text="dash ? dash.mode_he : ''" @click="go('/settings?c=mode')" title="מצב עבודה"></span></div>
+  <p class="error" x-show="dashErr" x-text="dashErr"></p>
+  <template x-if="dash">
+  <div class="dash-grid">
+
+    <!-- numbers -->
+    <section class="dash-nums" aria-label="מספרים">
+      <button type="button" class="dn" @click="dashGo('all')"><b x-text="dash.numbers.open"></b><span>פתוחות</span></button>
+      <button type="button" class="dn" :class="{bad: dash.numbers.overdue}" @click="dashGo('all')"><b x-text="dash.numbers.overdue"></b><span>באיחור</span></button>
+      <button type="button" class="dn" @click="dashGo('all')"><b x-text="dash.numbers.new_today"></b><span>חדשות היום</span></button>
+      <button type="button" class="dn" @click="go('/archive')"><b x-text="dash.numbers.closed_week"></b><span>נסגרו השבוע</span></button>
+      <button type="button" class="dn" :class="{hot: dash.numbers.pending}" @click="go('/approvals')" data-test="dash-pending"><b x-text="dash.numbers.pending"></b><span>הצעות</span></button>
+      <div class="dn dn-trend" role="img" :aria-label="dashTrendLabel()">
+        <div class="tr-bars">
+          <template x-for="d in dash.numbers.trend" :key="d.day">
+            <div class="tr-day" :title="dashDay(d.day)+' · נוצרו '+d.created+' · נסגרו '+d.closed">
+              <i class="tr-c" :class="{clip: dashClip(d.created)}" :style="'height:'+dashBar(d.created)+'%'"></i><i class="tr-x" :class="{clip: dashClip(d.closed)}" :style="'height:'+dashBar(d.closed)+'%'"></i>
+            </div>
+          </template>
+        </div>
+        <span class="tr-leg"><span class="muted">7 ימים</span><i class="tr-c"></i>נוצרו <i class="tr-x"></i>נסגרו</span>
+      </div>
+    </section>
+
+    <!-- today -->
+    <section class="dash-card dash-today" aria-labelledby="dt-h">
+      <h2 id="dt-h">היום <span class="muted sm" x-text="dashDay(dash.today)"></span></h2>
+      <div class="dt-group" x-show="dash.today_items.meetings.length">
+        <h3><span x-html="dashIc('cal')"></span>פגישות</h3>
+        <template x-for="m in dash.today_items.meetings" :key="'m'+m.id">
+          <button type="button" class="dt-row" @click="m.task_id ? go('/task/'+m.task_id) : go('/calendar')"><span class="dt-time" x-text="m.all_day ? 'כל היום' : dashTime(m.start)"></span><span class="dt-t" x-text="m.title" dir="auto"></span></button>
+        </template>
+      </div>
+      <div class="dt-group" x-show="dash.today_items.due.length">
+        <h3><span x-html="dashIc('flag')"></span>יעד היום</h3>
+        <template x-for="t in dash.today_items.due" :key="'d'+t.id">
+          <button type="button" class="dt-row" @click="go('/task/'+t.id)"><span class="dt-time" :class="{urgent: t.priority==='דחוף'}" x-text="'#'+t.id"></span><span class="dt-t" x-text="t.title" dir="auto"></span></button>
+        </template>
+      </div>
+      <div class="dt-group" x-show="dash.today_items.reminders.length">
+        <h3><span x-html="dashIc('bell')"></span>תזכורות</h3>
+        <template x-for="t in dash.today_items.reminders" :key="'r'+t.id">
+          <button type="button" class="dt-row" @click="go('/task/'+t.id)"><span class="dt-time" x-text="dashTime(t.remind_at)"></span><span class="dt-t" x-text="t.title" dir="auto"></span></button>
+        </template>
+      </div>
+      <div class="dt-group" x-show="dash.today_items.waiting.length">
+        <h3><span x-html="dashIc('clock')"></span>ממתין לתשובה <span class="muted sm" x-text="dash.today_items.waiting.length"></span></h3>
+        <template x-for="t in dashWaiting()" :key="'w'+t.id">
+          <button type="button" class="dt-row" @click="go('/task/'+t.id)"><span class="dt-time" x-text="t.days+' ימ׳'"></span><span class="dt-t" x-text="t.title" dir="auto"></span></button>
+        </template>
+        <button type="button" class="btn small ghost" x-show="dash.today_items.waiting.length > 6" @click="dashGo('wait')" x-text="'עוד '+(dash.today_items.waiting.length-6)"></button>
+      </div>
+      <p class="muted sm" x-show="!dash.today_items.meetings.length && !dash.today_items.due.length && !dash.today_items.reminders.length && !dash.today_items.waiting.length">אין</p>
+    </section>
+
+    <!-- projects by load -->
+    <section class="dash-card dash-proj" aria-labelledby="dp-h">
+      <h2 id="dp-h">פרויקטים</h2>
+      <template x-for="p in dash.projects" :key="'p'+p.id">
+        <button type="button" class="dp-row" @click="go('/projects/'+p.id)" :title="p.open+' פתוחות'+(p.overdue ? ' · '+p.overdue+' באיחור' : '')+(p.urgent ? ' · '+p.urgent+' דחופות' : '')">
+          <span class="dp-name" dir="auto"><i class="dp-dot" :style="'background:'+(p.color||'var(--muted)')"></i><span x-text="p.name_he"></span></span>
+          <span class="dp-bar"><i :style="'width:'+dashLoad(p.open)+'%'"></i></span>
+          <b class="dp-n" x-text="p.open"></b>
+          <span class="dp-late" x-text="p.overdue ? p.overdue : ''"></span>
+        </button>
+      </template>
+      <div class="dp-leg muted sm"><span>פתוחות</span><span class="dp-late">באיחור</span></div>
+    </section>
+
+    <!-- what happened -->
+    <section class="dash-card dash-feed" aria-labelledby="df-h">
+      <h2 id="df-h">מה קרה</h2>
+      <template x-for="(f, i) in dash.feed" :key="'f'+i">
+        <button type="button" class="df-row" @click="f.kind==='proposal' && !f.task_id ? go('/approvals') : (f.task_id ? go('/task/'+f.task_id) : null)">
+          <span class="df-ic" :class="'k-'+f.kind" x-html="dashIc(dashFeedIc(f.kind))"></span>
+          <span class="df-what" x-text="dashFeedHe(f)"></span>
+          <span class="df-t" x-text="f.text" dir="auto"></span>
+          <span class="df-at muted sm" x-text="dashWhen(f.at)"></span>
+        </button>
+      </template>
+      <p class="muted sm" x-show="!dash.feed.length">אין</p>
+    </section>
+
+  </div>
+  </template>
+</div>
+</template>

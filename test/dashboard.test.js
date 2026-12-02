@@ -1,0 +1,44 @@
+'use strict';
+// THE HOME DASHBOARD (lib/dashboard.js, GET /api/dashboard): numbers, projects by load, what happened, today. Fictional data only.
+process.env.MESIMOT_SEMANTIC = '0';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { open } = require('../lib/db');
+const { createStore, todayIL } = require('../lib/store');
+const { build } = require('../lib/server');
+const attachOwner = require('./helpers/owner');
+
+test('dashboard: numbers, projects by load, feed and today', async () => {
+  const db = open(':memory:'); const store = createStore(db);
+  const app = attachOwner(build({ db, token: 'tok', loginDelayMs: 0 }), db);
+  const me = store.ownerId();
+  const a = store.createProject(me, { name: 'מגדל הדוגמה' }); const b = store.createProject(me, { name: 'בית הניסוי' });
+  const today = todayIL(); const old = new Date(Date.now() - 9 * 86400000).toISOString();
+  const t1 = store.createTask(me, { title: 'לבדוק תוכנית קומה', project: a.id, due: today });
+  const t2 = store.createTask(me, { title: 'משימה באיחור', project: a.id, due: '2020-01-01' });
+  const t3 = store.createTask(me, { title: 'לחכות לתשובת היועץ', project: b.id });
+  const st = (n) => db.prepare('SELECT id FROM statuses WHERE name_he=?').get(n).id;
+  db.prepare('UPDATE tasks SET status_id=?, created_at=? WHERE id=?').run(st('ממתין'), old, t3.id);
+  const t4 = store.createTask(me, { title: 'משימה שנסגרה', project: b.id });
+  store.updateTask(me, t4.id, { status: st('הושלם') });
+  db.prepare('INSERT INTO calendar_items (title, start, end, all_day, created_at) VALUES (?,?,?,0,?)').run('ישיבת תיאום', new Date().toISOString(), new Date(Date.now() + 3600000).toISOString(), new Date().toISOString());
+
+  const r = await app.inject({ method: 'GET', url: '/api/dashboard', headers: await app.ownerH() });
+  assert.equal(r.statusCode, 200, r.body); const d = r.json();
+  assert.equal(d.today, today);
+  assert.equal(d.numbers.open, 3); assert.equal(d.numbers.overdue, 1); assert.equal(d.numbers.closed_week, 1);
+  assert.equal(d.numbers.trend.length, 7); assert.equal(d.numbers.trend[6].day, today);
+  assert.deepEqual(d.projects.map((p) => [p.name_he, p.open, p.overdue]), [['מגדל הדוגמה', 2, 1], ['בית הניסוי', 1, 0]], 'by load, the busiest first');
+  assert.ok(d.feed.some((f) => f.kind === 'close' && f.task_id === t4.id), 'the closure is in the feed');
+  assert.ok(d.feed.some((f) => f.kind === 'create' && f.task_id === t1.id));
+  assert.deepEqual(d.today_items.due.map((t) => t.id), [t1.id]);
+  assert.equal(d.today_items.meetings.length, 1);
+  assert.deepEqual(d.today_items.waiting.map((t) => t.id), [t3.id]); assert.ok(d.today_items.waiting[0].days >= 8);
+  assert.equal(d.mode, 'auto'); assert.ok(t2.id);
+});
+
+test('the SPA serves /tasks (the task list) with the dashboard partial included', async () => {
+  const db = open(':memory:');
+  const app = attachOwner(build({ db, token: 'tok', loginDelayMs: 0 }), db);
+  const r = await app.inject({ method: 'GET', url: '/tasks', headers: await app.ownerH() }); assert.equal(r.statusCode, 200); assert.match(r.body, /data-test="dash"/);
+});
