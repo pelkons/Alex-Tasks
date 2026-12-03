@@ -106,7 +106,7 @@ test('the PLAN phase is read-only in code: every write of the assistant is refus
   const plan = run('routine_plan');
   for (const [m, u, b] of [['POST', '/api/tasks', { title: 'x' }], ['PATCH', `/api/routines/${r.id}`, { state: 'x' }], ['POST', '/api/sheets/append', { path: 'a', rows: [['1']] }], ['POST', '/api/drive/save', { files: [1] }], ['POST', '/api/chat', { text: 'שלום' }]]) {
     const x = await call(m, u, agent(plan), b);
-    assert.equal(x.statusCode, 403, `${m} ${u}: ${x.body}`); assert.match(x.body, /PLAN phase/);
+    assert.equal(x.statusCode, 403, `${m} ${u}: ${x.body}`); assert.match(x.body, /READ and DECIDE/);
   }
   assert.equal((await call('GET', `/api/routines/${r.id}`, agent(plan))).statusCode, 200);
   assert.notEqual((await call('POST', '/api/sheets/read', agent(plan), { path: 'a' })).statusCode, 403, 'reading a sheet is allowed');
@@ -181,10 +181,11 @@ test('the run prompt: the instructions, the notes, the phase; the plan phase say
   const r = rt.row(r0.id);
   const mail = Number(db.prepare("INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES ('p1','s@x.example','דוח בטיחות','2026-12-01T08:00:00Z','x')").run().lastInsertRowid);
   const plan = runner.routinePrompt(r, { routine: r, trigger: 'mail', emails: [mail] }, 'plan');
-  assert.match(plan, /PHASE: PLAN ONLY/); assert.match(plan, /לשמור דוחות בטיחות/); assert.match(plan, /גיליון: בטיחות\/ביקורים/); assert.match(plan, new RegExp(`\\[email ${mail}\\]`));
+  assert.match(plan, /PHASE: DECIDE \(the owner approves/); assert.match(plan, /לשמור דוחות בטיחות/); assert.match(plan, /גיליון: בטיחות\/ביקורים/); assert.match(plan, new RegExp(`\\[email ${mail}\\]`));
   assert.match(plan, /FIRST working run/);
-  const exec = runner.routinePrompt(r, { routine: r, trigger: 'approved', emails: [] }, 'exec', '1. לשמור');
-  assert.match(exec, /EXECUTE THE APPROVED PLAN[\s\S]*1\. לשמור/);
+  rt.update(store.ownerId(), r0.id, { steps: [{ kind: 'save', folder: 'בטיחות/{פרויקט}' }, { kind: 'sheet', sheet: 'בטיחות/ביקורים', columns: 'פרויקט,תאריך' }] }, { owner: true });
+  const p2 = runner.routinePrompt(rt.row(r0.id), { routine: r, trigger: 'mail', emails: [mail] }, 'run');
+  assert.match(p2, /1\. שמירה \(save\) → folder "בטיחות\/\{פרויקט\}"[\s\S]*2\. גיליון \(sheet\) → sheet "בטיחות\/ביקורים", columns: פרויקט ; תאריך/);
 });
 
 test('a dispute is settled by the owner only (his page); a routine run cannot rule on its own dispute; the badge counts open disputes', async () => {

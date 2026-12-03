@@ -39,15 +39,67 @@
   <div class="rt-grid">
     <div class="rt-side">
       <!-- when and where to: the facts -->
-      <div class="sect rt-card2 rt-facts-card" x-show="rt.cur.schedule_he || rt.cur.mail_rule || rt.cur.outputs">
-        <dl class="rt-facts">
-          <template x-if="rt.cur.schedule_he"><div><dt><span x-html="rtIcon('clock')"></span>זמן</dt><dd x-text="rt.cur.schedule_he"></dd></div></template>
-          <template x-if="rt.cur.mail_he"><div><dt><span x-html="rtIcon('mail')"></span>דואר</dt><dd x-text="rt.cur.mail_he" dir="auto"></dd></div></template>
-          <template x-if="rt.cur.mail_rule"><div class="rt-since" data-test="rt-since"><dt><span x-html="rtIcon('cal')"></span>דואר ישן</dt>
-            <dd><input type="date" :value="rt.cur.mail_since || ''" :max="rtToday()" @change="rtSince($event.target.value)" aria-label="דואר ישן מתאריך"><span class="muted" x-show="rt.cur.inbox" x-text="'נשארו '+rt.cur.inbox"></span></dd></div></template>
-          <template x-if="rt.cur.outputs"><div><dt><span x-html="rtIcon('out')"></span>יעד</dt><dd x-text="rt.cur.outputs" dir="auto"></dd></div></template>
-          <template x-if="rt.cur.status==='active' && rt.cur.next_run_at"><div><dt><span x-html="rtIcon('play')"></span>הבא</dt><dd x-text="rtWhen(rt.cur.next_run_at)"></dd></div></template>
-        </dl>
+      <!-- THE CHAIN: "מתי" (the trigger), then the owner's steps in order; Alex builds them from the chat, the owner edits, moves, deletes and adds -->
+      <div class="sect rt-card2 rt-chain" data-test="rt-chain">
+        <ol class="rt-steps">
+          <li class="rt-step">
+            <span class="rt-num" x-html="rtIcon('clock')"></span>
+            <div class="rt-sb">
+              <div class="rt-sh"><b>מתי</b></div>
+              <dl class="rt-facts">
+                <template x-if="rt.cur.schedule_he"><div><dt><span x-html="rtIcon('clock')"></span>זמן</dt><dd x-text="rt.cur.schedule_he"></dd></div></template>
+                <template x-if="rt.cur.mail_he"><div><dt><span x-html="rtIcon('mail')"></span>דואר</dt><dd x-text="rt.cur.mail_he" dir="auto"></dd></div></template>
+                <template x-if="rt.cur.mail_rule"><div class="rt-since" data-test="rt-since"><dt><span x-html="rtIcon('cal')"></span>דואר ישן</dt>
+                  <dd><input type="date" :value="rt.cur.mail_since || ''" :max="rtToday()" @change="rtSince($event.target.value)" aria-label="דואר ישן מתאריך"><span class="muted" x-show="rt.cur.inbox" x-text="'נשארו '+rt.cur.inbox"></span></dd></div></template>
+                <template x-if="rt.cur.status==='active' && rt.cur.next_run_at"><div><dt><span x-html="rtIcon('play')"></span>הבא</dt><dd x-text="rtWhen(rt.cur.next_run_at)"></dd></div></template>
+              </dl>
+              <div class="sm muted" x-show="!rt.cur.schedule_he && !rt.cur.mail_rule">עוד לא נקבע</div>
+            </div>
+          </li>
+          <template x-for="(s, i) in rtStepsView()" :key="i + ':' + s.kind + (s._new ? ':new' : '')">
+            <li class="rt-step" :data-test="'rt-step-' + (i + 1)">
+              <span class="rt-num" x-text="i + 1"></span>
+              <div class="rt-sb" x-show="!rtEditing(i)">
+                <div class="rt-sh">
+                  <span class="rt-sk" x-html="rtIcon(RT_STEP[s.kind][1])"></span><b x-text="RT_STEP[s.kind][0]"></b>
+                  <span class="rt-sact">
+                    <button type="button" class="rt-ib" @click="rtStepMove(i, -1)" :disabled="i === 0 || rt.busy" aria-label="למעלה" title="למעלה" x-html="rtIcon('up')"></button>
+                    <button type="button" class="rt-ib" @click="rtStepMove(i, 1)" :disabled="i === rtSteps().length - 1 || rt.busy" aria-label="למטה" title="למטה" x-html="rtIcon('down')"></button>
+                    <button type="button" class="rt-ib" @click="rtStepEdit(i)" aria-label="עריכה" title="עריכה" x-html="rtIcon('edit')" :data-test="'rt-step-edit-' + (i + 1)"></button>
+                    <button type="button" class="rt-ib" @click="rtStepDel(i)" :disabled="rt.busy" aria-label="מחיקה" title="מחיקה" x-html="rtIcon('trash')"></button>
+                  </span>
+                </div>
+                <div class="rt-sd" x-show="s.text" x-text="s.text" dir="auto"></div>
+                <div class="rt-sx sm" x-show="rtStepX(s)" x-text="rtStepX(s)" dir="auto"></div>
+              </div>
+              <form class="rt-sb rt-sedit" x-show="rtEditing(i)" @submit.prevent="rtStepSave()" data-test="rt-step-form">
+                <div class="rt-sh"><span class="rt-sk" x-html="rtIcon(RT_STEP[s.kind][1])"></span><b x-text="RT_STEP[s.kind][0]"></b></div>
+                <template x-if="rtEditing(i)">
+                  <div class="rt-ef">
+                    <textarea rows="2" x-model="rt.edit.text" placeholder="מה לעשות" dir="auto"></textarea>
+                    <template x-if="s.kind === 'save'"><div class="rt-ef">
+                      <label class="sm muted">תיקייה<input x-model="rt.edit.folder" placeholder="בטיחות/{פרויקט}" dir="auto"></label>
+                      <label class="sm muted">שם קובץ<input x-model="rt.edit.name" placeholder="{תאריך} {נושא}" dir="auto"></label>
+                    </div></template>
+                    <template x-if="s.kind === 'sheet'"><div class="rt-ef">
+                      <label class="sm muted">גיליון<input x-model="rt.edit.sheet" placeholder="בטיחות/ביקורים" dir="auto"></label>
+                      <label class="sm muted">עמודות<input x-model="rt.edit.columns" placeholder="פרויקט, תאריך, סוג" dir="auto"></label>
+                    </div></template>
+                    <div class="rt-pair"><button class="btn small primary" type="submit" :disabled="rt.busy">שמירה</button><button class="btn small" type="button" @click="rtStepCancel()">ביטול</button></div>
+                  </div>
+                </template>
+              </form>
+            </li>
+          </template>
+          <li class="rt-step rt-add" x-show="!rt.edit">
+            <span class="rt-num" x-html="rtIcon('plus')"></span>
+            <div class="rt-addk">
+              <template x-for="k in Object.keys(RT_STEP)" :key="k">
+                <button type="button" class="btn small" @click="rtStepAdd(k)" :data-test="'rt-add-' + k"><span x-html="rtIcon(RT_STEP[k][1])"></span><span x-text="RT_STEP[k][0]"></span></button>
+              </template>
+            </div>
+          </li>
+        </ol>
       </div>
 
       <!-- the controls: the work mode and on / off are the owner's -->

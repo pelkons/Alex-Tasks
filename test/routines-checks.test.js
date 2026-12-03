@@ -53,8 +53,8 @@ test('a run that forgets a mail: one more pass, then the run is an error (on the
   const run = rt.runs(id)[0];
   assert.equal(run.id, rrId); assert.equal(run.status, 'error');
   assert.deepEqual(run.outcomes.map((o) => [o.email_id, o.outcome]), [[a, 'done'], [b, 'missing']]);
-  assert.match(run.error, /דווח על 1 שבוצעו, אבל לא נשמר קובץ/, 'a claimed "done" with nothing written is not believed');
-  assert.match(run.error, /1 מיילים בלי דיווח \(1 יטופלו בריצה הבאה\)/);
+  assert.match(run.error, /הוחלט על 1 שבוצעו, בלי אף פעולה/, 'a "done" without an action line is not believed');
+  assert.match(run.error, /1 מיילים בלי החלטה \(1 יטופלו בריצה הבאה\)/);
   assert.equal(run.summary, 'טיפלתי בדוח אחד');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM claude_runs WHERE trigger='routine'").get().n, 1, 'the second pass is inside the same run');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM chat_messages WHERE author='claude'").get().n, 0, 'no message: the problem is on the routine page');
@@ -185,15 +185,33 @@ test('the plan is lines the code reads: the owner gets a short card (folders and
   // the plan run: the card is the short one
   const { db, store, runner, rt, id, mail } = setup();
   db.prepare("UPDATE routines SET mode='ask' WHERE id=?").run(id);
-  const a = mail('דוח בטיחות 1'); rt.scanMail();
-  process.env.FAKE_CLAUDE_REPLY = `SAVE 10 | בטיחות/מגדל הדוגמה | דוח.pdf\n#${a} skip: לא רלוונטי`;
+  rt.update(store.ownerId(), id, { steps: [{ kind: 'filter', text: 'רק דוחות ביקור' }, { kind: 'save', folder: 'בטיחות/{פרויקט}', name: '{תאריך} {נושא}' }] }, { owner: true });
+  const a = mail('דוח בטיחות 1'), b = mail('בטיחות: פרסומת'); rt.scanMail();
+  const file = (fid, em) => db.prepare("INSERT INTO files (id, original_name, path, source, created_at, email_id, text_status) VALUES (?, 'r.pdf', '/x', 'email', ?, ?, 'ok')").run(fid, new Date().toISOString(), em);
+  file(10, a); file(11, b);
+  // the decision: a save of the mail's file; a save into a folder outside the step and a file of another mail are dropped by the code
+  process.env.FAKE_CLAUDE_REPLY = `נמצא דוח אחד\n#${a} SAVE 10 | בטיחות/מגדל הדוגמה | דוח.pdf\n#${a} SAVE 10 | מגדל הדוגמה/בטיחות | דוח.pdf\n#${a} SAVE 11 | בטיחות/מגדל הדוגמה | x.pdf\n#${a} done: דוח ביקור\n#${b} skip: פרסומת`;
   const rrId = await runner.runRoutine(rt.due(Date.now() + 11 * 60000)[0]);
   const c = db.prepare("SELECT * FROM confirmations WHERE kind='routine_plan'").get();
-  assert.equal(c.text.split('\n📌')[0], 'דוחות בטיחות: לבצע?\nלשמור 1 קבצים:\n• בטיחות/מגדל הדוגמה — 1\nלא רלוונטי: 1 מתוך 1 מיילים');
+  assert.equal(c.text.split('\n📌')[0], 'דוחות בטיחות: לבצע?\nלשמור 1 קבצים:\n• בטיחות/מגדל הדוגמה — 1\nלא רלוונטי: 1 מתוך 2 מיילים\nנדחו 2 (פירוט בדף)');
   assert.equal(rt.runs(id)[0].summary, c.text.split('\n📌')[0].split('\n').slice(1).join('\n'));
-  // the routine goes to the bin: the card cannot be answered any more and says why
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM drive_jobs").get().n, 0, 'nothing is done before the yes');
+  // the owner's yes: the CODE saves exactly the approved file into the approved folder (from the root), then reads it back
+  rt.approvePlan(rrId);
+  const saved = [];
+  runner.store.hooks.drive = { save: async (cl, b2) => { saved.push([cl.run, b2]); const run = Number(db.prepare('SELECT run_id FROM routine_runs WHERE id=(SELECT MAX(id) FROM routine_runs)').get().run_id); db.prepare("INSERT INTO drive_jobs (kind, args, status, created_at, expires_at, origin, result, file_id) VALUES ('save',?,'done',?,?,?,?,?)").run(JSON.stringify({ dir: b2.dir, name: b2.name }), new Date().toISOString(), new Date().toISOString(), JSON.stringify({ run_id: run }), JSON.stringify({ path: `${b2.dir}/${b2.name}` }), b2.files[0]); return { queued: true, status: 'done', jobs: [] }; },
+    exists: async () => ({ exists: true }) };
+  const ex = rt.due(Date.now() + 11 * 60000).find((x) => x.phase === 'exec'); assert.ok(ex);
+  await runner.runRoutine(ex);
+  assert.deepEqual(saved.map((x) => x[1]), [{ files: [10], dir: 'בטיחות/מגדל הדוגמה', name: 'דוח.pdf' }]);
+  const done = rt.runs(id)[0]; assert.equal(done.status, 'ok', done.error);
+  assert.equal(db.prepare("SELECT trigger FROM claude_runs WHERE id=?").get(saved[0][0]).trigger, 'routine');
+  delete runner.store.hooks.drive;
+  // the routine goes to the bin: an open card cannot be answered any more and says why
+  const c1 = db.prepare("INSERT INTO confirmations (kind, target_id, payload, text, status, created_at) VALUES ('routine_plan', ?, '{}', 'x', 'open', ?)").run(rt.begin({ routine: rt.row(id), trigger: 'manual', emails: [] }, null).id, new Date().toISOString()).lastInsertRowid;
+  db.prepare("UPDATE routine_runs SET status='waiting' WHERE id=(SELECT MAX(id) FROM routine_runs)").run();
   rt.archive(store.ownerId(), id);
-  const c2 = db.prepare('SELECT status, result FROM confirmations WHERE id=?').get(c.id);
+  const c2 = db.prepare('SELECT status, result FROM confirmations WHERE id=?').get(c1);
   assert.equal(c2.status, 'failed'); assert.equal(JSON.parse(c2.result).error, 'השגרה נמחקה');
   // an old open card of a run that no longer waits is closed by the next look
   db.prepare("INSERT INTO confirmations (kind, target_id, payload, text, status, created_at) VALUES ('routine_plan', ?, '{}', 'x', 'open', ?)").run(rrId, new Date().toISOString());
@@ -221,6 +239,6 @@ test('before the first run the routine waits for the answers: no "on" or "run no
   say('owner', 'כן');
   assert.equal(rt.setStatus(store.ownerId(), r0.id, 'active', { owner: true }).status, 'active');
   const p = runner.routinePrompt(rt.row(r0.id), { trigger: 'manual', emails: [] }, 'plan');
-  assert.match(p, /SAVE <file id> \| <folder from the work folder's ROOT/); assert.match(p, /--dir "<folder>\/<subfolder>"/); assert.match(p, /NO messages to the owner/);
-  assert.doesNotMatch(p, /mesimot chat send/);
+  assert.match(p, /SAVE <file id> \| <folder from the work folder's ROOT/); assert.match(p, /never message the owner/); assert.match(p, /Do not try to do the steps yourself/);
+  assert.doesNotMatch(p, /mesimot chat send|mesimot drive save/);
 });

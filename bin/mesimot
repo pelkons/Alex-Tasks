@@ -427,7 +427,8 @@ async function main() {
         if (opt['mail-since'] !== undefined) b.mail_since = opt['mail-since'] === true || opt['mail-since'] === 'none' ? null : opt['mail-since'];
         if (opt.state !== undefined) b.state = opt.state === true ? '' : opt.state;
         if (opt.status) b.status = opt.status;
-        if (!Object.keys(b).length) fail('usage: routine set <id> --title | --instructions | --schedule | --mail | --mail-since | --outputs | --mode | --status');
+        if (opt.steps !== undefined) b.steps = opt.steps === true || opt.steps === 'none' ? [] : opt.steps;
+        if (!Object.keys(b).length) fail('usage: routine set <id> --title | --instructions | --steps \'<json array>\' | --schedule | --mail | --mail-since | --outputs | --mode | --status');
         return out(await api('PATCH', `/api/routines/${id}`, b));
       }
       fail('usage: routine list | show | log | set | state | run'); }

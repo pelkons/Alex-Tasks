@@ -2454,3 +2454,31 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
   body.pdf-docked main.page, body.pdf-docked main.page.pinpad { margin-left: var(--chat-w); }
   body.dragging-pane .pdfv iframe { pointer-events: none; }
 }
+/* the routine's chain of steps: "מתי", then 1, 2, 3 ... joined by a line */
+.rt-chain { padding: 14px 12px; }
+.rt-steps { list-style: none; margin: 0; padding: 0; }
+.rt-step { display: flex; gap: 10px; position: relative; padding-bottom: 12px; }
+.rt-step:last-child { padding-bottom: 0; }
+.rt-step:not(:last-child)::before { content: ''; position: absolute; inset-inline-start: 15px; top: 32px; bottom: 0; width: 2px; background: var(--border); }
+.rt-num { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: .9rem; }
+.rt-num svg { width: 16px; height: 16px; }
+.rt-sb { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; background: var(--surface); }
+.rt-sh { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.rt-sh b { font-size: .95rem; }
+.rt-sk { display: inline-flex; color: var(--muted); }
+.rt-sk svg, .rt-ib svg { width: 16px; height: 16px; }
+.rt-sact { margin-inline-start: auto; display: flex; gap: 2px; }
+.rt-ib { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 8px; cursor: pointer; }
+.rt-ib:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.rt-ib:disabled { opacity: .3; cursor: default; }
+.rt-sd { margin-top: 2px; white-space: pre-wrap; }
+.rt-sx { margin-top: 4px; color: var(--muted); }
+.rt-chain .rt-facts { margin: 4px 0 0; padding: 0; border: 0; }
+.rt-sedit { border-color: var(--primary); }
+.rt-ef { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.rt-ef label { display: flex; flex-direction: column; gap: 4px; }
+.rt-ef textarea, .rt-ef input { width: 100%; box-sizing: border-box; }
+.rt-add .rt-num { background: none; border: 2px dashed var(--border); color: var(--muted); }
+.rt-addk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 32px; }
+.rt-addk .btn { display: inline-flex; align-items: center; gap: 6px; }
+.rt-addk svg { width: 15px; height: 15px; }

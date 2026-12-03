@@ -24,6 +24,11 @@ The spec:
   (or none) takes the old mail that still waits back out; mail already handled stays handled. Without a date only mail from the moment it was turned on is
   collected, and a first run does not search for older mail itself.
 * **outputs**: one line for the page (where the results go).
+* **steps** (`steps`, the heart of it): the chain the owner sees as cards on the page: "מתי" (the schedule and the mail rule), then 1, 2, 3 ... Each step is
+  `{"kind": "filter"|"save"|"sheet"|"task", "text": "..."}`; a save step has `folder` (from the work folder's root; a `{…}` part is one folder the run fills
+  in, e.g. `בטיחות/{פרויקט}`) and an optional file-name pattern `name`; a sheet step has `sheet` (path or id) and `columns` in order. The assistant builds the
+  chain from the conversation (`mesimot routine set ID --steps '<json array>'`, the whole chain at once); the owner edits, moves, deletes and adds steps on
+  the page (PATCH `{steps}`). Up to 12; `normSteps` in `lib/routines.js` checks them.
 
 ## Who decides what
 
@@ -35,20 +40,31 @@ The **owner** chooses the work mode and turns the routine on or off (the buttons
 | אישור ראשון (`first`) | The first run only plans and waits for his "כן, לבצע"; after that run worked the mode becomes `auto`. |
 | אישור תמיד (`ask`) | Every run plans and waits. |
 
-A **plan** run is read-only in code: while a run with trigger `routine_plan` is open the server refuses every non-GET call of the assistant except the
-read-only POSTs (`drive/list|read|search`, `sheets/read`). Its final answer is lines the code reads (`parsePlan` in `lib/routines.js`):
-`SAVE <file id> | <folder from the root> | <name>`, `SHEET <sheet> | <values>`, `TASK <title>`, `ASK <question>`, `#<email id> skip: <why>`.
-The code builds the owner's short card from them (`planCard`: folders with counts, sheet rows, skipped mail, questions; no ids, no markdown); the lines
-themselves are under "פירוט" on the page. "yes" lets the next tick execute exactly that plan; "no" rejects it. After the executed plan the code checks that
-every planned file is in its planned folder (a file the run moved is checked where it is now). A card whose run no longer waits (the routine was deleted)
-loses its buttons and says why.
+**The assistant decides, the code does** (the owner's first rule). Every run starts with a read-only pass (trigger `routine_plan`: the server refuses
+every non-GET call of the assistant except the read-only POSTs `drive/list|read|search`, `sheets/read`, and every chat message). Its final answer is lines
+the code reads (`parsePlan` in `lib/routines.js`), one group per mail:
+`#<email id> SAVE <file id> | <folder from the root> | <name>`, `#<email id> SHEET <sheet> [@<range>] | v ; v`, `#<email id> TASK <title> [| <project>]`,
+`#<email id> done: ...` / `#<email id> skip: <why>`, and `ASK <question>`, `NOTES <text>`.
+
+Then, before anything is done:
+
+1. a mail without a decision gets one more pass; still missing, it gets nothing done and goes back to the inbox once;
+2. the second opinion (below) looks at every decision; where it doubts, the assistant looks again and keeps or changes (a changed mail's actions are replaced);
+3. `checkActions` drops what does not fit the steps: a file that is not that mail's own, a folder outside the save step's folder, a sheet that is not the
+   step's sheet, an empty row; a file already in that folder is not saved again. The dropped ones are listed on the page and counted on the card.
+
+In a plan run (`first` before its first approved run, `ask` always) the code builds the owner's short card (`planCard`: folders with counts, sheet rows,
+skipped mail, questions, "נדחו N"; no ids, no markdown) and keeps the decisions in `routine_runs.decisions`; the lines are under "פירוט" on the page. "yes"
+lets the next tick carry out exactly those decisions, with no model at all; "no" rejects them. In a working run the code carries them out straight away.
+
+The code carries them out in the order of the steps (`carryOut` in `lib/runner.js`): `drive.save` with `dir` from the root (never inside a project's
+folder), `sheetAppend` / `sheetUpdate` of the step's sheet, `createTask`, then the notes. Then `verifyRun` reads it all back, including every planned file in
+its planned folder (a file moved since is checked where it is now). A card whose run no longer waits (the routine was deleted) loses its buttons and says why.
 
 Before the first run, "הפעלה" and "הרץ עכשיו" are refused while the setup chat ends with the assistant's question: the routine waits for his answers.
 
-In a working run (`routine`) the routine is the owner's request: it may save to the work folder and write sheets (`CHAT_TRIGGERS` in `lib/drive.js`).
-A save goes to the folder the instructions name, from the root (`drive save --dir "<folder>/<sub>"`; `--project` would put it inside the project's own folder).
-It sends NO chat messages: the server refuses `chat send` in a routine run, and the work folder posts no lines for its jobs. It may change only its notes,
-never the spec. It never sends mail and never deletes.
+A routine sends NO chat messages: the server refuses `chat send` in a routine run, and the work folder posts no lines for its jobs. It never sends mail
+and never deletes.
 
 ## When it runs
 
@@ -60,23 +76,22 @@ more than a day (the server was down), is recorded as skipped.
 
 The run is checked by code, not taken on the assistant's word (lib/runner.js `runRoutine`, `verifyRun`).
 
-1. **One line per mail.** The final answer ends with one line for every collected mail: `#ID done: what and where` or `#ID skip: why`. A mail without a line gets one more pass in the same run, and that pass is told what the run already did, so nothing is filed twice. A mail that is still missing counts as forgotten. It goes back to the inbox once, so the next run picks it up, and the run is marked as an error.
+1. **One decision per mail.** Every collected mail needs `#ID done:` (with its action lines) or `#ID skip: why`. A mail without one gets one more read-only pass. A mail that is still missing counts as forgotten: nothing is done for it, it goes back to the inbox once, and the run is marked as an error. A "done" without any action line is a problem too.
 2. **The result is really there.**
    - Each file the run saved must be a finished save job that exists in the work folder. With Google Drive the code looks the file up; with Alex Link the job's own "done" counts.
    - Each sheet row the run wrote (table `sheet_writes`) is read back. Plain text must match. Numbers, dates and formulas only need to be present, because Google formats them.
-   - A "done" with nothing visible (no file, no row, no message, no change) is not believed.
 3. **Any problem** makes the run an error. The error shows on the routine's page; no message is sent.
 
 The per-mail results are kept in `routine_outcomes` and shown under each run on the routine's page. The check is kept in `routine_runs.verify`.
 
 ## The second opinion (Jev)
 
-After the per-mail report, Jev reads each mail the run decided on (lib/jev.js, lib/runner.js `secondOpinion`). Jev is a small decision model, the one the owner calls "Jeff". For each mail it gives the probability that the mail belongs to the routine. Its verdict on the assistant's decision is one of:
+After the per-mail decisions and BEFORE anything is done, Jev reads each mail the run decided on (lib/jev.js, lib/runner.js `secondOpinion`). Jev is a small decision model, the one the owner calls "Jeff". For each mail it gives the probability that the mail belongs to the routine. Its verdict on the assistant's decision is one of:
 
 - **agree** (≥ 70% for the decision): nothing happens.
-- **unsure** or **against** (≥ 80% the other way): the mail goes back to the assistant in the same run, with what Jev thinks and what the run already did. He answers per mail:
+- **unsure** or **against** (≥ 80% the other way): the mail goes back to the assistant in the same run (nothing was done yet), with what Jev thinks. He answers per mail:
   - `#ID keep: why`, with the concrete fact in the mail;
-  - or a new `done` / `skip`, after fixing what he did.
+  - or his new lines for that mail (they replace its actions).
 - **Still apart after his second look, and Jev was sure (against):** a dispute. It waits on the routine's page under "לבירור", with "אלכס צודק" / "ג׳ף צודק" buttons (`POST /api/routines/:id/rule`, owner only). When Jev was only unsure, the assistant's explained decision stands.
 - **The owner's ruling** is a precedent in every later prompt of the routine. "ג׳ף צודק" also sends the mail back to the routine with the ruling, and a run starts soon. If the assistant had skipped the mail, it is handled now. If he had filed it, what can be undone is undone.
 

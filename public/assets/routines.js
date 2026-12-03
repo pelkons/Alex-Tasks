@@ -17,16 +17,50 @@
   cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   run: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
   minus: '<path d="M5 12h14"/>',
+  up: '<path d="m18 15-6-6-6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  sheet: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
   const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', skipped: 'דולג', done: 'בוצע' };
   const TRIG_HE = { schedule: 'לפי זמן', mail: 'דואר חדש', manual: 'ידני', approved: 'אחרי אישור' };
   window.MesimotRoutines = {
-    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7 }),
+    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7, edit: null }),
     methods: {
       rtIcon(k) { return svg(k); },
       rtRunHe(s) { return RUN_HE[s] || s; },
       RT_MODES: [['auto', 'אוטומטי', 'אלכס עובד לבד; הכול נרשם בדף הזה'], ['first', 'אישור ראשון', 'בריצה הראשונה אלכס מציג תוכנית ומחכה לאישור שלך; אחר כך לבד'], ['ask', 'אישור תמיד', 'לפני כל ריצה אלכס מציג תוכנית ומחכה לאישור שלך']],
+      RT_STEP: { filter: ['סינון', 'filter'], save: ['שמירה ל-Drive', 'folder'], sheet: ['גיליון', 'sheet'], task: ['משימה', 'task'] },
+      // THE CHAIN of steps: shown in order; one step at a time is edited (rt.edit), a new one is a draft at the end until it is saved
+      rtSteps() { return (this.rt.cur && this.rt.cur.steps) || []; },
+      rtStepsView() { const e = this.rt.edit; const st = this.rtSteps(); return e && e.i === st.length ? [...st, { kind: e.kind, _new: true }] : st; },
+      rtEditing(i) { return !!this.rt.edit && this.rt.edit.i === i; },
+      rtStepX(s) {
+        if (s.kind === 'save') return (s.folder || '') + (s.name ? ' · שם: ' + s.name : '');
+        if (s.kind === 'sheet') return [s.sheet, (s.columns || []).join(' · ')].filter(Boolean).join(' — ');
+        return '';
+      },
+      rtStepEdit(i) { const s = this.rtSteps()[i]; this.rt.edit = { i, kind: s.kind, text: s.text || '', folder: s.folder || '', name: s.name || '', sheet: s.sheet || '', columns: (s.columns || []).join(', ') }; },
+      rtStepAdd(kind) { this.rt.edit = { i: this.rtSteps().length, kind, text: '', folder: '', name: '', sheet: '', columns: '' }; },
+      rtStepCancel() { this.rt.edit = null; },
+      async rtStepsPut(steps) {
+        if (this.rt.busy) return false; this.rt.busy = true;
+        try { this.rt.cur = await this.api('PATCH', '/api/routines/' + this.rt.cur.id, { steps }); return true; } catch (e) { this.fail(e); return false; } finally { this.rt.busy = false; }
+      },
+      async rtStepSave() {
+        const e = this.rt.edit; if (!e) return;
+        const st = { kind: e.kind, text: e.text.trim() };
+        if (e.kind === 'save') Object.assign(st, { folder: e.folder.trim(), name: e.name.trim() });
+        if (e.kind === 'sheet') Object.assign(st, { sheet: e.sheet.trim(), columns: e.columns.split(/[,،]/).map((x) => x.trim()).filter(Boolean) });
+        const all = this.rtSteps().map((x) => ({ ...x })); all[e.i] = st;
+        if (await this.rtStepsPut(all)) this.rt.edit = null;
+      },
+      async rtStepMove(i, d) { const a = this.rtSteps().map((x) => ({ ...x })); const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; await this.rtStepsPut(a); },
+      async rtStepDel(i) { const s = this.rtSteps()[i]; if (!confirm(`למחוק את שלב ${i + 1} (${this.RT_STEP[s.kind][0]})?`)) return; await this.rtStepsPut(this.rtSteps().filter((_, k) => k !== i)); },
       // the owner may not start it while Alex works on his message or waits for his answers
       rtHeld() { const c = this.rt.cur; return !!c && (this.awaitIn('routine:' + c.id) || (!!c.asked && !c.last_run_at)); },
       rtState() {
@@ -40,9 +74,9 @@
       // the plan's lines in words: "folder/name" for a file, the values of a sheet row, the reason a mail is skipped (no ids, no codes)
       rtPlanHe(t) {
         return String(t || '').split('\n').map((l) => {
-          const m = /^\s*[-*•]?\s*(SAVE|SHEET|TASK|ASK)\b\s*:?\s*(.*)$/i.exec(l); const p = m ? m[2].split('|').map((x) => x.trim()) : [];
+          const m = /^\s*[-*•]?\s*(?:#\d+\s+)?(SAVE|SHEET|TASK|ASK)\b\s*:?\s*(.*)$/i.exec(l); const p = m ? m[2].split('|').map((x) => x.trim()) : [];
           if (m && /^save$/i.test(m[1])) return '• ' + [p[1], p[2]].filter(Boolean).join('/');
-          if (m && /^sheet$/i.test(m[1])) return '• ' + p.join(': ');
+          if (m && /^sheet$/i.test(m[1])) return '• ' + p[0].replace(/\s*@\S+$/, '') + ': ' + (p[1] || '').split(';').map((x) => x.trim()).join(' · ');
           if (m) return '• ' + m[2].trim();
           const r = /^\s*#\d+\s*(?:skip|done)\s*:\s*(.*)$/i.exec(l); if (r) return '– ' + r[1];
           return l.replace(/\*\*|`/g, '');
@@ -57,7 +91,7 @@
       rtBadge() { if (this.boot) this.boot.routines_waiting = this.rt.items.reduce((n, x) => n + (x.open && x.open.status === 'waiting' ? 1 : 0) + (x.disputes_n || 0), 0); },
       async rtOpen(id) {
         const s = this.rt; s.err = '';
-        try { const r = await this.api('GET', '/api/routines/' + id); if (this.route.name === 'routines' && this.route.id === id) { s.cur = r; s.insOpen = false; } }
+        try { const r = await this.api('GET', '/api/routines/' + id); if (this.route.name === 'routines' && this.route.id === id) { s.cur = r; s.insOpen = false; s.edit = null; } }
         catch (e) { s.err = e.message || 'השגרה לא נמצאה'; s.cur = null; }
         this.rtPoll();
       },
