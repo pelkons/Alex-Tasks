@@ -33,6 +33,9 @@ The spec:
 * **the owner may build it alone on the page**: his steps are enough to run it ("הרץ עכשיו") even with no name and no instructions (the run is told
   the steps are the whole job); turning it on also needs a "when". He taps "מתי" to pick days of the week and an hour, words for mail and the old-mail
   date; a monthly or hourly schedule or a rule by senders or projects (set by the assistant in the chat) stays as it is until he changes that part.
+* **the mail words come from his steps**: a routine with steps and no mail rule is read by Alex once (`ruleGuessTick` in `lib/runner.js`, a text-only
+  pass): the code fills the words and, when a step says how far back ("three years back"), the old-mail date (`setRuleGuess`). Again only when the steps
+  change (`rule_from_steps` keeps a hash of the steps read); words the owner set or cleared himself are never replaced. A draft waits a minute of no edits.
 
 ## Who decides what
 
