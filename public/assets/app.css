@@ -1331,8 +1331,9 @@ pre[dir="auto"], textarea[dir="auto"], .mailtext, .ob-text, .pq-full pre, .rs-te
   .split.mail-split .pane-list.mail-list { flex: 0 0 var(--mlist-w, 460px); min-width: 340px; }
   .split.mail-split .pane-card.mail-pane { display: block; flex: 1 1 0; width: auto; min-width: 360px; position: relative; max-height: none; overflow-y: auto; overflow-x: hidden; margin: 0; }
   .split.mail-split .divider-card { display: flex; }
-  .mail-pane .em-grid { grid-template-columns: minmax(0, 1fr); }
-  .mail-pane .em-grid .em-aside { position: static; max-height: none; }
+  .mail-pane .em-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+  .mail-pane .em-grid .em-main { grid-area: auto; }
+  .mail-pane .em-grid .em-aside { display: none !important; } /* in the reading pane the files are the strip under the header (the full mail page keeps the side column) */
   .mail-pane .mv-frame { height: 56vh; }
 }
 @media (max-width: 1023.98px) { .mail-split .divider, .mail-split .mail-pane { display: none !important; } .mail-list { padding-bottom: 8px; } }
@@ -2324,7 +2325,7 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .em-fs b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .em-fs small { color: var(--muted); flex: none; }
 .em-fs.off { opacity: .6; pointer-events: none; }
-@media (min-width: 1000px) { .email-page .em-fstrip { display: none; } }
+@media (min-width: 1000px) { .email-page:not(.mail-pane) .em-fstrip { display: none; } }
 
 /* the PDF viewer panel (desktop): beside the page, or the whole screen */
 .pdfv { position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: min(62vw, 1100px); z-index: 70; display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--border); box-shadow: 0 0 32px rgba(0,0,0,.18); }
