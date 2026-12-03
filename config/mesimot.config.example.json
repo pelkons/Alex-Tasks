@@ -1,6 +1,7 @@
 {
   "site_url": "https://tasks.example.com",
   "public_url": "https://tasks.example.com",
+  "viewer_url": "https://pdf.example.com",
   "tunnel_id": "",
   "timezone": "Asia/Jerusalem",
   "owner": {

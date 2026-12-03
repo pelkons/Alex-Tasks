@@ -87,3 +87,46 @@ test('viewer: a signed link opens one PDF without a cookie; bad, expired, other 
   assert.equal((await app.inject({ method: 'GET', url: '/login' })).headers['x-frame-options'], 'DENY');
   db.close();
 });
+
+test('viewer on its own address: only the viewer and signed links there, framed by the site, no session; same-site API calls refused', async () => {
+  process.env.MESIMOT_VIEWER_URL = 'https://pdf.example.test';
+  process.env.MESIMOT_PUBLIC_URL = 'https://tasks.example.test';
+  require('../lib/config').reload();
+  try {
+    const db = open(':memory:');
+    auth.setPassword(db, 'correct horse battery'); auth.resetFailures();
+    const app = build({ db, token: TOKEN, loginDelayMs: 0 }); require('./helpers/owner')(app, db, 'correct horse battery');
+    const r0 = await app.inject({ method: 'POST', url: '/api/login', payload: { password: 'correct horse battery' } });
+    const cookie = `mesimot_session=${r0.cookies[0].value}`;
+    const web = { cookie, 'x-mesimot': '1', host: 'tasks.example.test' };
+    const pdf = await upload(app, { authorization: `Bearer ${TOKEN}` }, 'plan.pdf', PDF, 'application/pdf');
+    const v = (await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer`, headers: web })).json();
+    assert.equal(v.own, true);
+    assert.ok(v.url.startsWith('https://pdf.example.test/pdfcraft/index.html?file=https%3A%2F%2Fpdf.example.test%2Fapi%2Ffiles%2F'), v.url);
+    // from another address of the site (the mirror, localhost) the viewer stays on the opaque origin
+    const local = (await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer`, headers: { ...web, host: '127.0.0.1:8110' } })).json();
+    assert.equal(local.own, false);
+    assert.ok(local.url.startsWith('/pdfcraft/'));
+
+    const vh = { host: 'pdf.example.test' };
+    const path0 = v.file.replace('https://pdf.example.test', '');
+    const enc = (u) => { const [p, q] = u.split('?'); return p.split('/').map(encodeURIComponent).join('/') + '?' + q; };
+    assert.equal((await app.inject({ method: 'GET', url: enc(path0), headers: vh })).statusCode, 200);
+    const page = await app.inject({ method: 'GET', url: '/pdfcraft/index.html', headers: vh });
+    assert.equal(page.statusCode, 200);
+    assert.equal(page.headers['x-frame-options'], undefined);
+    assert.equal(page.headers['content-security-policy'], 'frame-ancestors https://tasks.example.test');
+    // nothing else on the viewer's address, even with the owner's cookie
+    for (const u of ['/', '/login', '/api/tasks', `/api/files/${pdf.id}/viewer`, `/api/files/${pdf.id}/download`, '/assets/app.js']) {
+      const r = await app.inject({ method: 'GET', url: u, headers: { ...vh, cookie } });
+      assert.equal(r.statusCode, 404, u);
+    }
+    // on the site, an API call from another address of the domain is refused even with the cookie
+    assert.equal((await app.inject({ method: 'GET', url: '/api/tasks', headers: { ...web, 'sec-fetch-site': 'same-site' } })).statusCode, 403);
+    assert.equal((await app.inject({ method: 'GET', url: '/api/tasks', headers: { ...web, 'sec-fetch-site': 'same-origin' } })).statusCode, 200);
+    db.close();
+  } finally {
+    delete process.env.MESIMOT_VIEWER_URL; delete process.env.MESIMOT_PUBLIC_URL;
+    require('../lib/config').reload();
+  }
+});

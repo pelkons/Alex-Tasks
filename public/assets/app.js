@@ -1149,12 +1149,12 @@ function app() {
     async pdfOpen(id, name) {
       const tab = '/api/files/' + id + '/download?inline=1';
       if (this.pdfv && this.pdfv.id === id) return;
-      this.pdfv = { id, name: name || 'PDF', url: '', full: this.pdfv ? this.pdfv.full : false };
+      this.pdfv = { id, name: name || 'PDF', url: '', own: false, full: this.pdfv ? this.pdfv.full : false };
       try {
         const r = await this.api('GET', '/api/files/' + id + '/viewer');
         if (!this.pdfv || this.pdfv.id !== id) return;
         if (!r.available) { this.pdfv = null; window.open(tab, '_blank', 'noopener'); return; }
-        this.pdfv.url = r.url;
+        this.pdfv.own = !!r.own; this.pdfv.url = r.url;
       } catch (e) { this.pdfv = null; this.fail(e); }
     },
     fileIcon(f) {
