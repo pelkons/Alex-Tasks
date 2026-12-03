@@ -7,7 +7,7 @@ inspector's visits", "every second Thursday at 14:00 send me ...". Code: `lib/ro
 ## Setting one up
 
 The "שגרות" tab lists the routines. "שגרה חדשה" makes a draft and opens its page. The page has its own chat (scope `routine:ID`): the owner says what he
-wants, the assistant asks short questions and saves the spec as it becomes clear (`mesimot routine set ID --title --instructions --schedule --mail --outputs`).
+wants, the assistant asks short questions and saves the spec as it becomes clear (`mesimot routine set ID --title --instructions --schedule --mail --mail-since --outputs`).
 It may also prepare a Google Sheet (`mesimot sheet create`) and folders, and keeps its own notes for the later runs (`mesimot routine state ID --text`).
 
 The spec:
@@ -17,7 +17,12 @@ The spec:
   `{"kind":"monthly","nth":2,"weekday":4,"time":"14:00"}` (the 2nd Thursday; `nth: -1` = the last), `{"kind":"monthly","day":31,"time":"09:00"}` (a short
   month: its last day), `{"kind":"hourly","every":2,"from":"08:00","to":"18:00"}`. Any kind takes `"months":[1,4,7,10]` (quarterly).
 * **mail rule** (optional): `{"words":[...],"from":[...],"projects":[ids],"exclude":[...],"include_sent":false}`. Every group that is given must match; words
-  are searched in the subject, the body and the attachment names. Mail that arrived before the routine was turned on is not collected.
+  are searched in the subject, the body and the attachment names.
+* **old mail from** (optional, `mail_since`, `YYYY-MM-DD`): the owner says it in the chat ("include the mail from 1 September") or picks the day on the page
+  (the small date field beside the mail rule). When the routine is turned on, every matching mail from that Jerusalem day up to that moment goes to its inbox
+  too, so the runs handle it like new mail: one line per mail, the second opinion, the checks; 40 per run, the page shows how many still wait. A later date
+  (or none) takes the old mail that still waits back out; mail already handled stays handled. Without a date only mail from the moment it was turned on is
+  collected, and a first run does not search for older mail itself.
 * **outputs**: one line for the page (where the results go).
 
 ## Who decides what

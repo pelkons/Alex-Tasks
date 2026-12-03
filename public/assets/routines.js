@@ -14,7 +14,8 @@
     back: '<path d="M9 18l6-6-6-6"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
-    minus: '<path d="M5 12h14"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  minus: '<path d="M5 12h14"/>',
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
   const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', skipped: 'דולג', done: 'בוצע' };
@@ -53,6 +54,8 @@
         const c = this.rt.cur; if (!c) return;
         try { this.rt.cur = await this.api('PATCH', '/api/routines/' + c.id, body); } catch (e) { this.fail(e); }
       },
+      rtToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
+      async rtSince(v) { if (this.rt.cur && (this.rt.cur.mail_since || '') !== (v || '')) await this.rtSet({ mail_since: v || null }); },
       async rtMode(m) { if (this.rt.cur && this.rt.cur.mode !== m) await this.rtSet({ mode: m }); },
       async rtToggle() {
         const c = this.rt.cur; if (!c || this.rt.busy) return; this.rt.busy = true;

@@ -424,9 +424,10 @@ async function main() {
         const b = pick(opt, ['title', 'instructions', 'outputs', 'mode']);
         if (opt.schedule !== undefined) b.schedule = opt.schedule === true || opt.schedule === 'none' ? null : opt.schedule;
         if (opt.mail !== undefined) b.mail_rule = opt.mail === true || opt.mail === 'none' ? null : opt.mail;
+        if (opt['mail-since'] !== undefined) b.mail_since = opt['mail-since'] === true || opt['mail-since'] === 'none' ? null : opt['mail-since'];
         if (opt.state !== undefined) b.state = opt.state === true ? '' : opt.state;
         if (opt.status) b.status = opt.status;
-        if (!Object.keys(b).length) fail('usage: routine set <id> --title | --instructions | --schedule | --mail | --outputs | --mode | --status');
+        if (!Object.keys(b).length) fail('usage: routine set <id> --title | --instructions | --schedule | --mail | --mail-since | --outputs | --mode | --status');
         return out(await api('PATCH', `/api/routines/${id}`, b));
       }
       fail('usage: routine list | show | log | set | state | run'); }

@@ -139,3 +139,38 @@ test('the report on the page: the last 7 / 30 days of mail, results, reasons and
   assert.equal(rt.report(id, 7).runs, 0); assert.equal(rt.report(id, 30).done, 1);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM chat_messages").get().n, 0);
 });
+
+test('old mail from a date: on activation the matching mail from that Jerusalem day goes to the inbox (40 per run); a later date or none takes the waiting old mail back', async () => {
+  assert.equal(R.normSince('2025-09-01'), '2025-09-01'); assert.equal(R.normSince('1/9/2025'), '2025-09-01'); assert.equal(R.normSince(''), null); assert.equal(R.normSince('none'), null);
+  assert.throws(() => R.normSince('2999-01-01'), /בעתיד/); assert.throws(() => R.normSince('2025-02-30'), /לא תקין/); assert.throws(() => R.normSince('ספטמבר'), /YYYY-MM-DD/);
+  const db = open(':memory:'); const store = createStore(db); const runner = createRunner(db); const rt = runner.routines;
+  const at = (subj, iso, more = {}) => Number(db.prepare('INSERT INTO emails (message_id, from_addr, subject, received_at, body_text, archived) VALUES (?,?,?,?,?,?)').run('o' + Math.random(), 'x@y.example', subj, iso, 'גוף', more.archived ? 1 : 0).lastInsertRowid);
+  const before = at('דוח בטיחות אוגוסט', '2025-08-31T20:30:00Z'); // 23:30 on 31/8 in Jerusalem
+  const edge = at('דוח בטיחות ספטמבר', '2025-08-31T22:30:00Z'); // 01:30 on 1/9 in Jerusalem
+  const oct = at('דוח בטיחות אוקטובר', '2025-10-01T08:00:00Z');
+  at('ישיבת צוות', '2025-10-02T08:00:00Z'); at('דוח בטיחות ישן בארכיון', '2025-10-03T08:00:00Z', { archived: true });
+  const r0 = rt.create(store.assistantId(), {});
+  rt.update(store.assistantId(), r0.id, { title: 'דוחות בטיחות', instructions: 'לשמור', mail_rule: { words: ['בטיחות'] }, mail_since: '1/9/2025' }); // Alex in the routine chat
+  const inbox = () => db.prepare('SELECT email_id FROM routine_inbox WHERE routine_id=? AND routine_run_id IS NULL ORDER BY email_id').all(r0.id).map((x) => x.email_id);
+  assert.deepEqual(inbox(), [], 'a draft collects nothing');
+  rt.setStatus(store.ownerId(), r0.id, 'active', { owner: true });
+  assert.deepEqual(inbox(), [edge, oct]);
+  const v = rt.get(r0.id); assert.equal(v.mail_since, '2025-09-01'); assert.equal(v.inbox, 2);
+  const fresh = at('דוח בטיחות חדש', new Date().toISOString()); rt.scanMail();
+  assert.deepEqual(inbox(), [edge, oct, fresh]);
+  rt.update(store.ownerId(), r0.id, { mail_since: '2025-09-15' }, { owner: true }); // the date picker on the page
+  assert.deepEqual(inbox(), [oct, fresh], 'a later date takes the waiting old mail back, new mail stays');
+  rt.update(store.ownerId(), r0.id, { mail_since: null }, { owner: true });
+  assert.deepEqual(inbox(), [fresh]);
+  rt.update(store.ownerId(), r0.id, { mail_since: '2025-08-01' }, { owner: true });
+  assert.deepEqual(inbox(), [before, edge, oct, fresh]);
+  // the old mail is a normal batch: 40 per run
+  for (let i = 0; i < 45; i++) at('דוח בטיחות ' + i, '2025-11-01T08:00:00Z');
+  rt.update(store.ownerId(), r0.id, { mail_since: '2025-08-01' }, { owner: true }); // the same date again: nothing new, the mail after the cursor is the scan's
+  assert.equal(inbox().length, 4); rt.scanMail(); assert.equal(inbox().length, 49);
+  db.prepare("UPDATE routines SET mode='auto' WHERE id=?").run(r0.id);
+  const item = rt.due(Date.now() + 11 * 60000).find((x) => x.routine.id === r0.id); assert.equal(item.emails.length, 40);
+  const p = runner.routinePrompt(rt.row(r0.id), item, 'run');
+  assert.match(p, /OLD mail comes to you through NEW ITEMS[^\n]*from 2025-08-01/); assert.doesNotMatch(p, /find it now with/);
+  assert.throws(() => rt.update(store.ownerId(), r0.id, { mail_since: '2999-01-01' }, { owner: true }), /בעתיד/);
+});

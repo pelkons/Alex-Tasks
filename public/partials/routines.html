@@ -41,6 +41,7 @@
         <div class="rt-facts sm">
           <div x-show="rt.cur.schedule_he"><span x-html="rtIcon('clock')"></span><span x-text="rt.cur.schedule_he"></span></div>
           <div x-show="rt.cur.mail_he"><span x-html="rtIcon('mail')"></span><span x-text="rt.cur.mail_he" dir="auto"></span></div>
+          <div class="rt-since" x-show="rt.cur.mail_rule" data-test="rt-since"><span x-html="rtIcon('cal')"></span><span>דואר ישן מ-</span><input type="date" :value="rt.cur.mail_since || ''" :max="rtToday()" @change="rtSince($event.target.value)" aria-label="דואר ישן מתאריך"><span class="muted" x-show="rt.cur.inbox" x-text="'נשארו '+rt.cur.inbox"></span></div>
           <div x-show="rt.cur.outputs"><span x-html="rtIcon('out')"></span><span x-text="rt.cur.outputs" dir="auto"></span></div>
           <div class="muted" x-show="rt.cur.status==='active' && rt.cur.next_run_at" x-text="'הבא: '+rtWhen(rt.cur.next_run_at)"></div>
           <div class="muted" x-show="!rt.cur.ready">עוד לא הוגדר</div>

@@ -2367,6 +2367,8 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .rt-facts { display: flex; flex-direction: column; gap: 5px; }
 .rt-facts > div { display: flex; align-items: flex-start; gap: 6px; }
 .rt-facts svg { color: var(--muted); margin-top: 2px; }
+.rt-facts > .rt-since { align-items: center; }
+.rt-since input { font: inherit; font-size: 13px; padding: 1px 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: inherit; }
 .rt-runs h3, .rt-chat h3 { margin: 0 0 8px; font-size: .95rem; }
 .rt-run { padding: 7px 0; border-top: 1px solid var(--border); }
 .rt-run:first-of-type { border-top: 0; }
