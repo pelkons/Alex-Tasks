@@ -286,6 +286,7 @@ test('the owner wrote his steps on the page: a minute later Alex sums up in the 
   const old = Number(db.prepare('INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES (?,?,?,?,?)').run('m-old', 'x@y.example', 'דוח בטיחות ישן', '2025-03-01T08:00:00Z', 'גוף').lastInsertRowid);
   rt.setStatus(store.ownerId(), r.id, 'active', { owner: true });
   assert.equal(rt.get(r.id).inbox, 1); assert.ok(old);
+  assert.equal(rt.due().find((x) => x.routine.id === r.id).trigger, 'mail', 'old mail starts at once, no quiet wait');
   // new steps: read again; the words Alex filled follow the steps, the date and the schedule stay
   rt.update(store.ownerId(), r.id, { steps: ['לסרוק את המיילים על ביקורי בטיחות'] });
   assert.deepEqual(rt.stepsReadDue(later()).map((x) => x.id), [r.id]);
