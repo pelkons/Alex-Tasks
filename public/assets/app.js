@@ -69,7 +69,7 @@ function app() {
     colors: ['#2563eb', '#0d9488', '#d97706', '#9333ea', '#db2777', '#16a34a', '#0891b2', '#dc6b2f', '#6366f1', '#65a30d'],
     editing: null, form: {}, mergeInto: '', showAllOverdue: false,
     toastMsg: '', toastErr: false, _toastT: null, dlg: null,
-    pdfv: null, // the PDF viewer panel (desktop): {id, name, url, full}
+    pdfv: null, // the PDF viewer panel (desktop): {id, name, url, own, browser, full}; browser = the browser's own viewer, unsandboxed (it refuses a sandbox)
     // stage 2
     chatMsgs: [], cpSel: 'ctx', lastMsgId: 0, chatText: '', chatFiles: [], sending: false, listening: false, awaitingId: 0, status: { working: false, pending_chat: 0, last_run: null, last_message_id: 0 },
     showManual: false, listScroll: null, ed: null, picker: null, noteFocus: false, seenId: 0, nowTick: Date.now(), chatOpen: false, micTick: 0, act: null, sem: null, moreOpen: false, storage: null, health: null, dropping: null, chatTask: null, density: 'regular', uploads: [], personCard: null, peopleProj: {}, usage: null, cq: null, usageDays: 7, fbStats: null, fb: { open: false, reason: '', text: '', sent: null, fixes: false, mergeInto: '', id: null }, fbReasons: ['לא משימה', 'משימה של מישהו אחר', 'פרויקט שגוי', 'תאריך שגוי', 'היה צריך משימה', 'כפילות'], pr: { rules: [], starters: [], levels: [], ed: null, prev: null, prevErr: '', busy: false, re: null, loaded: false }, pwOpen: false, mailFilters: [], fform: { kind: 'sender', pattern: '', action: 'skip', project: '', field: 'any', earlier: true }, fprev: null, purgeDlg: null, modeDlg: null, purgeUndo: null, purgeTick: 0, restoredBins: {}, bin: { items: [], counts: {}, total: 0, days: 60, kind: '', loading: false }, proposalCards: {}, propSel: {}, ingest: null, doneUndo: null, enterId: null, replyTo: null, sysHealth: null, cn: { devices: [], code: null, latest: null }, drv: { st: null, edit: null, val: '', busy: false, err: '' }, gd: { v: null, pick: false, root: '', folders: [], cid: '', sec: '', busy: false, err: '' }, upd: { st: null, busy: false, err: '' }, bk: { st: null, ask: false, pw: '', key: null, busy: false, err: '' }, obSet: null, obEdit: null, sty: { list: [], sugg: [], groups: [], roles: {}, people: [], ed: null, add: { kind: 'person', ref: '' }, newPh: '', memberQ: {} }, tcText: '', tcSending: false, sc: { text: '', sending: false, waiting: '' }, msgMenu: null, editing: null, delDlg: null, devDlg: null, chatTaskMsgs: true, listeningTask: false, newBelow: 0, calView: 'month', calProject: 'all', calFilterOpen: false, calPopStyle: '', calDate: null, calSel: null, calItems: [], st: null, pw: { old: '', new: '' }, protos: [], proto: null, protoErr: '', protoProject: '', selItems: [],
@@ -1154,12 +1154,12 @@ function app() {
     async pdfOpen(id, name) {
       const tab = '/api/files/' + id + '/download?inline=1';
       if (this.pdfv && this.pdfv.id === id) return;
-      this.pdfv = { id, name: name || 'PDF', url: '', own: false, full: this.pdfv ? this.pdfv.full : false };
+      this.pdfv = { id, name: name || 'PDF', url: '', own: false, browser: false, full: this.pdfv ? this.pdfv.full : false };
       try {
         const r = await this.api('GET', '/api/files/' + id + '/viewer?origin=' + encodeURIComponent(location.origin));
         if (!this.pdfv || this.pdfv.id !== id) return;
         if (!r.available) { this.pdfv = null; window.open(tab, '_blank', 'noopener'); return; }
-        this.pdfv.own = !!r.own; this.pdfv.url = r.url;
+        this.pdfv.own = !!r.own; this.pdfv.browser = !!r.browser; this.pdfv.url = r.url;
       } catch (e) { this.pdfv = null; this.fail(e); }
     },
     fileIcon(f) {

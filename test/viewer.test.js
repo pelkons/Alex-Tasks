@@ -9,6 +9,7 @@ const path = require('path');
 process.env.MESIMOT_FILES = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-files-'));
 const VDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-viewer-'));
 process.env.MESIMOT_VIEWER_DIR = VDIR;
+process.env.MESIMOT_PDF_VIEWER = 'pdfcraft'; // these tests are PdfCraft's; the browser viewer has its own test below
 fs.writeFileSync(path.join(VDIR, 'index.html'), '<!doctype html><title>viewer</title>');
 fs.writeFileSync(path.join(VDIR, 'app-123.wasm'), Buffer.alloc(10000, 1));
 fs.writeFileSync(path.join(VDIR, 'app-123.wasm.br'), Buffer.from('br-bytes'));
@@ -135,4 +136,34 @@ test('viewer on its own address: only the viewer and signed links there, framed 
     delete process.env.MESIMOT_VIEWER_URL; delete process.env.MESIMOT_PUBLIC_URL; delete process.env.MESIMOT_VIEWER_MIRROR_URL;
     require('../lib/config').reload();
   }
+});
+
+test('viewer: the browser engine shows the file itself in the panel, framed by the site only', async () => {
+  process.env.MESIMOT_PDF_VIEWER = 'browser';
+  try {
+    const db = open(':memory:');
+    auth.setPassword(db, 'correct horse battery'); auth.resetFailures();
+    const app = build({ db, token: TOKEN, loginDelayMs: 0 }); require('./helpers/owner')(app, db, 'correct horse battery');
+    const bearer = { authorization: `Bearer ${TOKEN}` };
+    const r0 = await app.inject({ method: 'POST', url: '/api/login', payload: { password: 'correct horse battery' } });
+    const web = { cookie: `mesimot_session=${r0.cookies[0].value}`, 'x-mesimot': '1' };
+    const pdf = await upload(app, bearer, 'plan.pdf', PDF, 'application/pdf');
+    const txt = await upload(app, bearer, 'notes.txt', Buffer.from('hello'), 'text/plain');
+    assert.equal((await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer`, headers: bearer })).statusCode, 403);
+    assert.equal((await app.inject({ method: 'GET', url: `/api/files/${txt.id}/viewer`, headers: web })).statusCode, 400);
+    const v = (await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer`, headers: web })).json();
+    assert.deepEqual(v, { available: true, browser: true, url: `/api/files/${pdf.id}/download?inline=1` });
+    let r = await app.inject({ method: 'GET', url: v.url, headers: { cookie: web.cookie } });
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.headers['x-frame-options'], 'SAMEORIGIN');
+    assert.match(r.headers['content-disposition'], /^inline/);
+    assert.equal(r.rawPayload.toString(), PDF.toString());
+    // a download, or a file that is not a PDF, stays unframeable
+    r = await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/download`, headers: { cookie: web.cookie } });
+    assert.equal(r.headers['x-frame-options'], 'DENY');
+    r = await app.inject({ method: 'GET', url: `/api/files/${txt.id}/download?inline=1`, headers: { cookie: web.cookie } });
+    assert.equal(r.headers['x-frame-options'], 'DENY');
+    // no login, no file
+    assert.equal((await app.inject({ method: 'GET', url: v.url })).statusCode, 401);
+  } finally { process.env.MESIMOT_PDF_VIEWER = 'pdfcraft'; }
 });
