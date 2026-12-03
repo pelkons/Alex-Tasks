@@ -2433,3 +2433,10 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
   .rt-chat .sc-feed { max-height: 55vh; }
   .rt-name { font-size: 1.25rem; }
 }
+/* a PDF on a wide screen stands in the chat's place (assets/layout.js sizes it with the chat's divider); the chat comes back when it closes */
+@media (min-width: 1024px) {
+  body.pdf-docked .chat-panel, body.pdf-docked .chat-bar { display: none !important; }
+  body.pdf-docked .pdfv:not(.full) { top: var(--top); left: 0; right: auto; width: var(--chat-w); box-shadow: none; border: 0; border-inline-end: 1px solid var(--border); z-index: 20; }
+  body.pdf-docked main.page, body.pdf-docked main.page.pinpad { margin-left: var(--chat-w); }
+  body.dragging-pane .pdfv iframe { pointer-events: none; }
+}

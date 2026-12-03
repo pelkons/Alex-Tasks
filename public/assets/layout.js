@@ -2,10 +2,15 @@
    Widths live in CSS variables (--chat-w, --card-w, --page-w). Everything works with pointer events (mouse, touch, pen) and the keyboard. */
 (function () {
   // the task list keeps 360px (its rows carry a lot); the project list may go down to 180px and the protocols list to 220px
-  const LIMITS = { chat: [300, 640], card: [360, Infinity], listMin: 360, plist: 180, tlist: 220, mlist: 340, pageMin: 360, div: 14, bar: 52, padding: 40 };
+  const LIMITS = { chat: [300, 640], pdf: [360, 0], card: [360, Infinity], listMin: 360, plist: 180, tlist: 220, mlist: 340, pageMin: 360, div: 14, bar: 52, padding: 40 };
   const KEYS = { chat: 'chat', card: 'card', page: 'page', plist: 'plist', tlist: 'tlist', mlist: 'mlist' };
+  // an open PDF stands in the chat's place (body.pdf-docked): the same divider sizes it, its width is remembered apart
+  const docked = () => vw() >= 1024 && document.body.classList.contains('pdf-docked');
+  const keyOf = (k) => (k === 'chat' && docked() ? 'pdf' : KEYS[k]);
+  const pdfMax = () => Math.max(LIMITS.pdf[0], Math.round(vw() * 0.7));
+  const chatLim = () => (docked() ? [LIMITS.pdf[0], pdfMax()] : LIMITS.chat);
   const root = document.documentElement;
-  let state = { chat: null, card: null, page: null, plist: null, tlist: null, mlist: null, collapsed: false };   // null = the default of this viewport
+  let state = { chat: null, card: null, page: null, plist: null, tlist: null, mlist: null, pdf: null, collapsed: false };   // null = the default of this viewport
   let tooNarrow = false;
   let forced = false;                                           // the owner opened the chat next to a task card in a window too narrow for the list as well: the list pane steps aside
 
@@ -18,19 +23,19 @@
   const desktop = () => vw() >= 1024;
   const cardOpen = () => !!document.querySelector('.split.has-task');
 
-  const defaults = () => ({ chat: clamp(Math.round(vw() * 0.24), 340, 420), card: clamp(Math.round(vw() * 0.32), 380, 560), page: clamp(Math.round(vw() * 0.46), 480, 900), plist: 260, tlist: 300, mlist: clamp(Math.round(vw() * 0.3), 380, 520) });
+  const defaults = () => ({ chat: clamp(Math.round(vw() * 0.24), 340, 420), card: clamp(Math.round(vw() * 0.32), 380, 560), page: clamp(Math.round(vw() * 0.46), 480, 900), plist: 260, tlist: 300, mlist: clamp(Math.round(vw() * 0.3), 380, 520), pdf: clamp(Math.round(vw() * 0.42), 480, 900) });
   const kindOfSplit = () => (document.querySelector('.split .proj-list') ? 'proj' : document.querySelector('.split .proto-list') ? 'proto' : document.querySelector('.split .mail-list') ? 'mail' : 'task');
   const listMinOf = () => ({ proj: LIMITS.plist, proto: LIMITS.tlist, mail: LIMITS.mlist, task: LIMITS.listMin })[kindOfSplit()];
   function load() {
-    state = { chat: null, card: null, page: null, plist: null, tlist: null, mlist: null, collapsed: false };
-    try { const o = JSON.parse(read(storeKey()) || '{}'); for (const k of ['chat', 'card', 'page', 'plist', 'tlist', 'mlist']) if (Number.isFinite(o[k])) state[k] = o[k]; state.collapsed = !!o.collapsed; } catch (e) { /* ignore */ }
+    state = { chat: null, card: null, page: null, plist: null, tlist: null, mlist: null, pdf: null, collapsed: false };
+    try { const o = JSON.parse(read(storeKey()) || '{}'); for (const k of ['chat', 'card', 'page', 'plist', 'tlist', 'mlist', 'pdf']) if (Number.isFinite(o[k])) state[k] = o[k]; state.collapsed = !!o.collapsed; } catch (e) { /* ignore */ }
   }
   const save = () => write(storeKey(), JSON.stringify(state));
 
   // how much room is there for each pane right now
   function budget(open) {
     const total = vw() - LIMITS.padding;
-    const chatMin = LIMITS.chat[0] + LIMITS.div;
+    const chatMin = chatLim()[0] + LIMITS.div;
     const needAll = listMinOf() + chatMin + (open ? (kindOfSplit() === 'task' ? LIMITS.card[0] : LIMITS.pageMin) + LIMITS.div : 0);
     return { total, needAll };
   }
@@ -41,12 +46,12 @@
     tooNarrow = total < needAll;
     if (!open) state.force = false;
     forced = tooNarrow && open && !!state.force && kindOfSplit() === 'task' && total >= LIMITS.chat[0] + LIMITS.div + LIMITS.card[0] + LIMITS.div;
-    const collapsed = (state.collapsed || tooNarrow) && !forced;
+    const collapsed = (state.collapsed || tooNarrow) && !forced && !docked();
     const chatBox = collapsed ? LIMITS.bar : 0;
     // chat: its own limits, and it may not push the list below its minimum
-    let chat = clamp(state.chat ?? d.chat, LIMITS.chat[0], LIMITS.chat[1]);
+    let chat = docked() ? clamp(state.pdf ?? d.pdf, LIMITS.pdf[0], pdfMax()) : clamp(state.chat ?? d.chat, LIMITS.chat[0], LIMITS.chat[1]);
     const cardWant = open ? clamp(state.card ?? d.card, LIMITS.card[0], Math.max(LIMITS.card[0], Math.round(vw() * 0.6))) : 0;
-    if (!collapsed) chat = Math.min(chat, Math.max(LIMITS.chat[0], total - (forced ? 0 : listMinOf()) - (open ? (kindOfSplit() === 'task' ? LIMITS.card[0] : LIMITS.pageMin) + LIMITS.div : 0) - LIMITS.div));
+    if (!collapsed) chat = Math.min(chat, Math.max(chatLim()[0], total - (forced ? 0 : listMinOf()) - (open ? (kindOfSplit() === 'task' ? LIMITS.card[0] : LIMITS.pageMin) + LIMITS.div : 0) - LIMITS.div));
     const avail = vw() - (collapsed ? chatBox : chat) - LIMITS.padding - LIMITS.div - (open ? LIMITS.div : 0);
     // card (home) and page (projects, protocols): up to 60% of the viewport, and the list keeps its minimum
     const maxCard = Math.max(LIMITS.card[0], Math.min(Math.round(vw() * 0.6), avail - LIMITS.listMin));
@@ -73,7 +78,7 @@
     document.body.classList.toggle('chat-nolist', forced);
     for (const d of document.querySelectorAll('.divider')) {
       const k = d.dataset.pane;
-      const [lo, hi] = k === 'chat' ? LIMITS.chat : k === 'plist' ? [LIMITS.plist, e.maxList] : k === 'tlist' ? [LIMITS.tlist, e.maxList] : k === 'mlist' ? [LIMITS.mlist, e.maxList] : [LIMITS.card[0], e.maxCard];
+      const [lo, hi] = k === 'chat' ? chatLim() : k === 'plist' ? [LIMITS.plist, e.maxList] : k === 'tlist' ? [LIMITS.tlist, e.maxList] : k === 'mlist' ? [LIMITS.mlist, e.maxList] : [LIMITS.card[0], e.maxCard];
       d.setAttribute('aria-valuemin', String(lo)); d.setAttribute('aria-valuemax', String(Math.round(hi)));
       d.setAttribute('aria-valuenow', String(Math.round(e[k])));
     }
@@ -91,9 +96,9 @@
   function setWidth(kind, w) {
     const e = effective();
     const lst = kind === 'plist' || kind === 'tlist' || kind === 'mlist';
-    const hi = kind === 'chat' ? LIMITS.chat[1] : lst ? e.maxList : e.maxCard;
-    const lo = kind === 'chat' ? LIMITS.chat[0] : kind === 'plist' ? LIMITS.plist : kind === 'tlist' ? LIMITS.tlist : kind === 'mlist' ? LIMITS.mlist : LIMITS.card[0];
-    state[KEYS[kind]] = Math.round(clamp(w, lo, hi));
+    const hi = kind === 'chat' ? chatLim()[1] : lst ? e.maxList : e.maxCard;
+    const lo = kind === 'chat' ? chatLim()[0] : kind === 'plist' ? LIMITS.plist : kind === 'tlist' ? LIMITS.tlist : kind === 'mlist' ? LIMITS.mlist : LIMITS.card[0];
+    state[keyOf(kind)] = Math.round(clamp(w, lo, hi));
     apply();
   }
   document.addEventListener('pointerdown', (ev) => {
@@ -110,7 +115,7 @@
   document.addEventListener('dblclick', (ev) => {
     const el = ev.target.closest && ev.target.closest('.divider');
     if (!el) return;
-    state[KEYS[el.dataset.pane]] = null; save(); apply();                       // back to the default width
+    state[keyOf(el.dataset.pane)] = null; save(); apply();                       // back to the default width
   });
   document.addEventListener('keydown', (ev) => {
     const el = ev.target.closest && ev.target.closest('.divider');
@@ -119,8 +124,8 @@
     const kind = el.dataset.pane, e = effective();
     const step = ev.shiftKey ? 64 : 16;
     // the divider sits at the end (left) edge of its pane's neighbour: moving it right widens the pane on its left
-    if (ev.key === 'Home') { state[KEYS[kind]] = null; save(); apply(); return; }
-    if (ev.key === 'End') { setWidth(kind, kind === 'chat' ? LIMITS.chat[1] : (kind === 'plist' || kind === 'tlist' || kind === 'mlist') ? e.maxList : e.maxCard); save(); return; }
+    if (ev.key === 'Home') { state[keyOf(kind)] = null; save(); apply(); return; }
+    if (ev.key === 'End') { setWidth(kind, kind === 'chat' ? chatLim()[1] : (kind === 'plist' || kind === 'tlist' || kind === 'mlist') ? e.maxList : e.maxCard); save(); return; }
     // the arrows move the divider: right widens the pane on its left (chat, card) and narrows the list on its right (project and protocol lists)
     const lst = kind === 'plist' || kind === 'tlist' || kind === 'mlist';
     setWidth(kind, e[kind] + ((ev.key === 'ArrowRight') !== lst ? step : -step));

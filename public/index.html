@@ -2394,6 +2394,7 @@
 
 <div class="toast done-toast" x-show="doneUndo" x-cloak x-transition.opacity><span class="dt-msg" x-text="(doneUndo && doneUndo.msg) || '✔ הושלם'">✔ הושלם</span><button type="button" class="dt-undo" @click="undoDoneNow()">ביטול</button></div>
 <!-- the PDF viewer (desktop): PdfCraft in a sandboxed frame, on its own address (viewer_url) or on an opaque origin, so a PDF can never reach the site (lib/viewer.js) -->
+<span hidden x-effect="document.body.classList.toggle('pdf-docked', !!(pdfv && !pdfv.full))"></span>
 <template x-if="pdfv">
 <section class="pdfv" :class="{full: pdfv.full}" role="dialog" aria-label="PDF" data-test="pdfv">
   <div class="pdfv-h">
