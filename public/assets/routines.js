@@ -26,6 +26,28 @@
     methods: {
       rtIcon(k) { return svg(k); },
       rtRunHe(s) { return RUN_HE[s] || s; },
+      RT_MODES: [['auto', 'אוטומטי', 'אלכס עובד לבד; הכול נרשם בדף הזה'], ['first', 'אישור ראשון', 'בריצה הראשונה אלכס מציג תוכנית ומחכה לאישור שלך; אחר כך לבד'], ['ask', 'אישור תמיד', 'לפני כל ריצה אלכס מציג תוכנית ומחכה לאישור שלך']],
+      // the owner may not start it while Alex works on his message or waits for his answers
+      rtHeld() { const c = this.rt.cur; return !!c && (this.awaitIn('routine:' + c.id) || (!!c.asked && !c.last_run_at)); },
+      rtState() {
+        const c = this.rt.cur; if (!c) return ['', ''];
+        if (this.awaitIn('routine:' + c.id)) return ['busy', this.assistantName() + ' בודק'];
+        if (c.asked && !c.last_run_at) return ['ask', 'ממתין לתשובות שלך'];
+        if (c.open && c.open.status === 'waiting') return ['ask', 'ממתין לאישור'];
+        if (c.open && ['running', 'approved'].includes(c.open.status)) return ['busy', 'רצה עכשיו'];
+        return [c.status, c.status_he];
+      },
+      // the plan's lines in words: "folder/name" for a file, the values of a sheet row, the reason a mail is skipped (no ids, no codes)
+      rtPlanHe(t) {
+        return String(t || '').split('\n').map((l) => {
+          const m = /^\s*[-*•]?\s*(SAVE|SHEET|TASK|ASK)\b\s*:?\s*(.*)$/i.exec(l); const p = m ? m[2].split('|').map((x) => x.trim()) : [];
+          if (m && /^save$/i.test(m[1])) return '• ' + [p[1], p[2]].filter(Boolean).join('/');
+          if (m && /^sheet$/i.test(m[1])) return '• ' + p.join(': ');
+          if (m) return '• ' + m[2].trim();
+          const r = /^\s*#\d+\s*(?:skip|done)\s*:\s*(.*)$/i.exec(l); if (r) return '– ' + r[1];
+          return l.replace(/\*\*|`/g, '');
+        }).filter((l) => l.trim()).join('\n');
+      },
       rtTrigHe(s) { return TRIG_HE[s] || s; },
       rtWhen(iso) { if (!iso) return ''; return this.dayTime(iso); },
       async rtLoad() {

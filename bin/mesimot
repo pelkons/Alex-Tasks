@@ -435,7 +435,7 @@ async function main() {
       // the work folder (or to the project folder with --project). delete only posts a confirmation card. The owner gets one chat line with each result.
       const P = pick(opt, ['project']);
       if (sub === 'status') return out(await api('GET', arg ? `/api/drive/jobs/${arg}` : '/api/drive'));
-      if (sub === 'save') { const f = opt.files || arg; if (!f) fail('usage: drive save <fileid[,fileid]> [--project P] [--subfolder S] [--name "new name"]'); return out(await api('POST', '/api/drive/save', { files: String(f).split(',').map((x) => +x.trim()).filter(Boolean), ...pick(opt, ['project', 'subfolder', 'name']) })); }
+      if (sub === 'save') { const f = opt.files || arg; if (!f) fail('usage: drive save <fileid[,fileid]> [--project P] [--subfolder S] | [--dir "folder/from/the/root"] [--name "new name"]'); return out(await api('POST', '/api/drive/save', { files: String(f).split(',').map((x) => +x.trim()).filter(Boolean), ...pick(opt, ['project', 'subfolder', 'name', 'dir']) })); }
       if (sub === 'list') return out(await api('POST', '/api/drive/list', { ...P, ...(arg || opt.path ? { path: arg || opt.path } : {}), ...(opt.limit ? { limit: +opt.limit } : {}) }));
       if (sub === 'mkdir') { if (!arg && !opt.project) fail('usage: drive mkdir <path> [--project P]'); return out(await api('POST', '/api/drive/mkdir', { ...P, path: arg || '' })); }
       if (sub === 'move') { if (!arg || !opt.to) fail('usage: drive move <path> --to <folder> [--project P]'); return out(await api('POST', '/api/drive/move', { ...P, from: arg, to_dir: opt.to === true ? '' : opt.to })); }

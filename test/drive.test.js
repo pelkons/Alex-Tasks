@@ -309,3 +309,17 @@ test('pluggable executor: a server-side executor (as a direct cloud API would be
   const id = L.drive.createJob('mkdir', { path: 'x' }); await new Promise((res) => setTimeout(res, 30));
   assert.equal((await call(L, 'POST', `/drive/jobs/${id}/claim`, { token: d.token })).statusCode, 409);
 });
+
+test('a routine\'s run: --dir saves from the work folder\'s root (not inside the project\'s folder), and the owner gets no chat line', async () => {
+  const L = lib({ waitMs: 50 }); const d = await ready(L); const fid = await file(L);
+  const run = L.chat.startRun('routine', 0); L.db.prepare("UPDATE claude_runs SET pinned_ref='routine:1' WHERE id=?").run(run);
+  const c = L.drive.caller({ runHeader: String(run), agent: true });
+  await assert.rejects(() => L.drive.save(c, { files: [fid], dir: 'בטיחות/מגדל', subfolder: 'x' }), /מהשורש/);
+  const before = notes(L).length;
+  const r = await L.drive.save(c, { files: [fid], dir: 'בטיחות/מגדל', name: 'דוח' });
+  assert.equal(r.queued, true); assert.equal(JSON.parse(L.db.prepare('SELECT args FROM drive_jobs ORDER BY id DESC').get().args).dir, 'בטיחות/מגדל');
+  assert.equal(JSON.parse(L.db.prepare('SELECT origin FROM drive_jobs ORDER BY id DESC').get().origin).routine, true);
+  await work(L, d);
+  assert.equal(L.db.prepare("SELECT status FROM drive_jobs ORDER BY id DESC").get().status, 'done');
+  assert.equal(notes(L).length, before, 'no chat line from a routine');
+});

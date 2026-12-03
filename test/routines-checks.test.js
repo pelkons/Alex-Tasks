@@ -174,3 +174,53 @@ test('old mail from a date: on activation the matching mail from that Jerusalem 
   assert.match(p, /OLD mail comes to you through NEW ITEMS[^\n]*from 2025-08-01/); assert.doesNotMatch(p, /find it now with/);
   assert.throws(() => rt.update(store.ownerId(), r0.id, { mail_since: '2999-01-01' }, { owner: true }), /בעתיד/);
 });
+
+test('the plan is lines the code reads: the owner gets a short card (folders and counts, no ids, no markdown); a deleted routine closes its card; the run is checked against the plan, after moves', async () => {
+  const text = `**תוכנית**\nSAVE 10 | \`בטיחות/מגדל הדוגמה\` | 2026-11-25 אישור.pdf\nSAVE 11 | בטיחות/מגדל הדוגמה | 2026-11-29 תוכנית ניהול בטיחות.pdf\n- SAVE 12 | בטיחות/בניין אחר | 2026-11-19 מינוי.pdf\nASK לשמור גם קבצי msg?\n#5 skip: חוזה\n#6 skip: פרסום`;
+  const p = R.parsePlan(text);
+  assert.deepEqual(p.saves.map((x) => [x.file, x.dir]), [[10, 'בטיחות/מגדל הדוגמה'], [11, 'בטיחות/מגדל הדוגמה'], [12, 'בטיחות/בניין אחר']]);
+  const card = R.planCard(text, { mails: 5 }).text;
+  assert.equal(card, 'לשמור 3 קבצים:\n• בטיחות/מגדל הדוגמה — 2\n• בטיחות/בניין אחר — 1\nלא רלוונטי: 2 מתוך 5 מיילים\nשאלות:\n• לשמור גם קבצי msg?');
+  assert.doesNotMatch(card, /\*\*|`|#\d|10|11|12/);
+  // the plan run: the card is the short one
+  const { db, store, runner, rt, id, mail } = setup();
+  db.prepare("UPDATE routines SET mode='ask' WHERE id=?").run(id);
+  const a = mail('דוח בטיחות 1'); rt.scanMail();
+  process.env.FAKE_CLAUDE_REPLY = `SAVE 10 | בטיחות/מגדל הדוגמה | דוח.pdf\n#${a} skip: לא רלוונטי`;
+  const rrId = await runner.runRoutine(rt.due(Date.now() + 11 * 60000)[0]);
+  const c = db.prepare("SELECT * FROM confirmations WHERE kind='routine_plan'").get();
+  assert.equal(c.text.split('\n📌')[0], 'דוחות בטיחות: לבצע?\nלשמור 1 קבצים:\n• בטיחות/מגדל הדוגמה — 1\nלא רלוונטי: 1 מתוך 1 מיילים');
+  assert.equal(rt.runs(id)[0].summary, c.text.split('\n📌')[0].split('\n').slice(1).join('\n'));
+  // the routine goes to the bin: the card cannot be answered any more and says why
+  rt.archive(store.ownerId(), id);
+  const c2 = db.prepare('SELECT status, result FROM confirmations WHERE id=?').get(c.id);
+  assert.equal(c2.status, 'failed'); assert.equal(JSON.parse(c2.result).error, 'השגרה נמחקה');
+  // an old open card of a run that no longer waits is closed by the next look
+  db.prepare("INSERT INTO confirmations (kind, target_id, payload, text, status, created_at) VALUES ('routine_plan', ?, '{}', 'x', 'open', ?)").run(rrId, new Date().toISOString());
+  rt.due(); assert.equal(db.prepare("SELECT COUNT(*) n FROM confirmations WHERE status='open'").get().n, 0);
+  // the check after an approved plan: a file saved, then moved, is checked where it is now; a file saved elsewhere or not at all is a problem
+  const run = Number(db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'routine')").run(new Date().toISOString()).lastInsertRowid);
+  const job = (kind, args, res, fileId = null) => db.prepare("INSERT INTO drive_jobs (kind, args, status, created_at, expires_at, origin, result, file_id) VALUES (?,?,'done',?,?,?,?,?)")
+    .run(kind, JSON.stringify(args), new Date().toISOString(), new Date().toISOString(), JSON.stringify({ run_id: run }), JSON.stringify(res), fileId);
+  job('save', { dir: 'מגדל הדוגמה/בטיחות', name: 'a.pdf' }, { path: 'מגדל הדוגמה/בטיחות/a.pdf' }, 10);
+  job('move', { from: 'מגדל הדוגמה/בטיחות/a.pdf', to_dir: 'בטיחות/מגדל הדוגמה' }, { path: 'בטיחות/מגדל הדוגמה/a.pdf' });
+  job('save', { dir: 'בניין אחר/בטיחות/בניין אחר', name: 'c.pdf' }, { path: 'בניין אחר/בטיחות/בניין אחר/c.pdf' }, 12);
+  const there = new Set(['בטיחות/מגדל הדוגמה/a.pdf', 'בניין אחר/בטיחות/בניין אחר/c.pdf']);
+  const v = await runner.verifyRun(run, { waitMs: 0, drive: { exists: async (x) => ({ exists: there.has(x) }) }, planned: p.saves });
+  assert.deepEqual(v.problems, ['2026-11-29 תוכנית ניהול בטיחות.pdf: לא נשמר, למרות שהיה בתוכנית', '2026-11-19 מינוי.pdf: נשמר ב-בניין אחר/בטיחות/בניין אחר במקום בטיחות/בניין אחר']);
+});
+
+test('before the first run the routine waits for the answers: no "on" or "run now" while the setup chat ends with the assistant\'s question; a routine run sends no chat message', async () => {
+  const db = open(':memory:'); const store = createStore(db); const runner = createRunner(db); const rt = runner.routines;
+  const r0 = rt.create(store.assistantId(), {});
+  rt.update(store.assistantId(), r0.id, { title: 'בטיחות', instructions: 'לשמור דוחות', mail_rule: { words: ['בטיחות'] } });
+  const say = (author, text) => db.prepare("INSERT INTO chat_messages (author, channel, text, file_ids, created_at, scope, scope_ref) VALUES (?, 'web', ?, '[]', ?, 'entity', ?)").run(author, text, new Date().toISOString(), `routine:${r0.id}`);
+  say('owner', 'תסרוק את הבטיחות'); say('claude', 'שמרתי טיוטה. תיקייה אחת לכל הפרויקטים?');
+  assert.throws(() => rt.setStatus(store.ownerId(), r0.id, 'active', { owner: true }), /מחכה לתשובות/);
+  assert.throws(() => rt.requestRun(store.ownerId(), r0.id), /מחכה לתשובות/);
+  say('owner', 'כן');
+  assert.equal(rt.setStatus(store.ownerId(), r0.id, 'active', { owner: true }).status, 'active');
+  const p = runner.routinePrompt(rt.row(r0.id), { trigger: 'manual', emails: [] }, 'plan');
+  assert.match(p, /SAVE <file id> \| <folder from the work folder's ROOT/); assert.match(p, /--dir "<folder>\/<subfolder>"/); assert.match(p, /NO messages to the owner/);
+  assert.doesNotMatch(p, /mesimot chat send/);
+});

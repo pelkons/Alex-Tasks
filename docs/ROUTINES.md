@@ -32,15 +32,23 @@ The **owner** chooses the work mode and turns the routine on or off (the buttons
 | Mode | What a run does |
 |---|---|
 | אוטומטי (`auto`) | The work, straight away. |
-| ריצה ראשונה איתי (`first`) | The first run only plans and waits for his "כן, לבצע"; after that run worked the mode becomes `auto`. |
-| תמיד לשאול (`ask`) | Every run plans and waits. |
+| אישור ראשון (`first`) | The first run only plans and waits for his "כן, לבצע"; after that run worked the mode becomes `auto`. |
+| אישור תמיד (`ask`) | Every run plans and waits. |
 
 A **plan** run is read-only in code: while a run with trigger `routine_plan` is open the server refuses every non-GET call of the assistant except the
-read-only POSTs (`drive/list|read|search`, `sheets/read`). Its final answer becomes a confirmation card (main chat, Telegram, and the runs list on the page);
-"yes" lets the next tick execute exactly that plan; "no" rejects it.
+read-only POSTs (`drive/list|read|search`, `sheets/read`). Its final answer is lines the code reads (`parsePlan` in `lib/routines.js`):
+`SAVE <file id> | <folder from the root> | <name>`, `SHEET <sheet> | <values>`, `TASK <title>`, `ASK <question>`, `#<email id> skip: <why>`.
+The code builds the owner's short card from them (`planCard`: folders with counts, sheet rows, skipped mail, questions; no ids, no markdown); the lines
+themselves are under "פירוט" on the page. "yes" lets the next tick execute exactly that plan; "no" rejects it. After the executed plan the code checks that
+every planned file is in its planned folder (a file the run moved is checked where it is now). A card whose run no longer waits (the routine was deleted)
+loses its buttons and says why.
 
-In a working run (`routine`) the routine is the owner's request: it may save to the work folder and write sheets (`CHAT_TRIGGERS` in `lib/drive.js`), and its
-messages reach the main chat and Telegram with a link to the routine. It may change only its notes, never the spec. It never sends mail and never deletes.
+Before the first run, "הפעלה" and "הרץ עכשיו" are refused while the setup chat ends with the assistant's question: the routine waits for his answers.
+
+In a working run (`routine`) the routine is the owner's request: it may save to the work folder and write sheets (`CHAT_TRIGGERS` in `lib/drive.js`).
+A save goes to the folder the instructions name, from the root (`drive save --dir "<folder>/<sub>"`; `--project` would put it inside the project's own folder).
+It sends NO chat messages: the server refuses `chat send` in a routine run, and the work folder posts no lines for its jobs. It may change only its notes,
+never the spec. It never sends mail and never deletes.
 
 ## When it runs
 
