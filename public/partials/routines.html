@@ -8,7 +8,7 @@
     <template x-for="r in rt.items" :key="r.id">
       <a class="rt-card" :class="'s-'+r.status" :href="'/routines/'+r.id" @click.prevent="go('/routines/'+r.id)" data-test="rt-card">
         <div class="rt-top"><b class="rt-title" x-text="r.title" dir="auto"></b>
-          <span class="rt-st" :class="'s-'+r.status" x-text="r.open && r.open.status==='waiting' ? 'ממתין לאישור' : r.open && r.open.status==='running' ? 'רצה עכשיו' : r.status_he"></span></div>
+          <span class="rt-st" :class="'s-'+r.status" x-text="r.disputes_n ? 'לבירור '+r.disputes_n : r.open && r.open.status==='waiting' ? 'ממתין לאישור' : r.open && r.open.status==='running' ? 'רצה עכשיו' : r.status_he"></span></div>
         <div class="rt-meta muted sm"><span x-html="rtIcon(r.schedule ? 'clock' : 'mail')"></span><span x-text="rtLine(r)" dir="auto"></span></div>
         <div class="rt-meta muted sm" x-show="r.status==='active' && r.next_run_at"><span>הבא:</span><span x-text="rtWhen(r.next_run_at)"></span><span x-text="'· '+r.mode_he"></span></div>
         <div class="rt-last sm" x-show="r.last_summary" dir="auto"><span class="muted" x-text="rtWhen(r.last_run_at)"></span> <span :class="{error: r.last_status==='error'}" x-text="r.last_summary"></span></div>
@@ -47,6 +47,41 @@
         </div>
       </div>
 
+      <!-- disputes: the assistant and the second opinion (Jev) still disagree after his second look; the owner decides -->
+      <div class="sect rt-disp" x-show="(rt.cur.disputes||[]).length" data-test="rt-disputes">
+        <h3 x-text="'לבירור ('+(rt.cur.disputes||[]).length+')'"></h3>
+        <template x-for="o in rt.cur.disputes" :key="o.run+'-'+o.email_id">
+          <div class="rt-dq sm">
+            <a :href="'/email/'+o.email_id" @click.prevent="go('/email/'+o.email_id)" x-text="o.subject || ('#'+o.email_id)" dir="auto"></a>
+            <div><b>אלכס:</b> <span x-text="rtDecHe(o)"></span><span x-show="o.why || o.detail" x-text="' · '+(o.why || o.detail)" dir="auto"></span></div>
+            <div><b>ג׳ף:</b> <span x-text="rtJevSays(o)"></span></div>
+            <div class="btnrow"><button class="btn small" @click="rtRule(o, 'alex')" :disabled="rt.busy">אלכס צודק</button><button class="btn small" @click="rtRule(o, 'jev')" :disabled="rt.busy">ג׳ף צודק</button></div>
+          </div>
+        </template>
+      </div>
+
+      <!-- the report: the owner looks here when he wants (no message is sent) -->
+      <div class="sect rt-rep" x-show="rtRep() && rtRep().runs" data-test="rt-report">
+        <div class="rt-rep-h"><h3>דוח</h3>
+          <div class="rt-modes"><template x-for="d in [7, 30]" :key="d"><button type="button" class="chip" :class="{on: rt.repDays===d}" @click="rt.repDays=d" x-text="d+' ימים'"></button></template></div></div>
+        <template x-if="rtRep()">
+          <div>
+            <div class="rt-nums">
+              <template x-for="c in [['מיילים', rtRep().mails], ['בוצעו', rtRep().done], ['דולגו', rtRep().skipped], ['בלי דיווח', rtRep().missing], ['שגיאות', rtRep().errors]]" :key="c[0]">
+                <div :class="{bad: (c[0]==='שגיאות' || c[0]==='בלי דיווח') && c[1]}"><b x-text="c[1]"></b><span x-text="c[0]"></span></div>
+              </template>
+            </div>
+            <p class="sm muted" x-show="rtRep().reasons.length" x-text="'דולגו: '+rtRep().reasons.map(r => r[0]+' ('+r[1]+')').join(', ')" dir="auto"></p>
+            <h4 class="rt-jev-h">ג׳ף</h4>
+            <div class="rt-nums">
+              <template x-for="c in [['נבדקו', rtRep().jev.checked], ['הסכים', rtRep().jev.agree], ['ספק', rtRep().jev.doubts], ['אלכס שינה', rtRep().jev.changed], ['אלכס עמד', rtRep().jev.kept], ['לבירור', rtRep().jev.open], ['הוכרע: אלכס', rtRep().jev.alex], ['הוכרע: ג׳ף', rtRep().jev.jev]]" :key="c[0]">
+                <div><b x-text="c[1]"></b><span x-text="c[0]"></span></div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+
       <!-- runs: a plan that waits is answered here -->
       <div class="sect rt-runs" x-show="(rt.cur.runs||[]).length">
         <h3>ריצות</h3>
@@ -64,6 +99,7 @@
                   <span class="rt-oc-i" x-html="rtIcon(o.outcome==='done' ? 'check' : o.outcome==='skipped' ? 'minus' : 'x')"></span>
                   <span class="rt-oc-s" x-text="o.subject || ('#'+o.email_id)" dir="auto"></span>
                   <span class="muted" x-text="o.outcome==='missing' ? 'בלי דיווח' : o.detail" dir="auto"></span>
+                  <span class="rt-oc-j" x-show="o.rethink" x-text="rtSecond(o)" dir="auto"></span>
                 </a>
               </template>
             </details>

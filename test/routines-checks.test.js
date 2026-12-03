@@ -6,15 +6,28 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-rtchk-'));
 process.env.MESIMOT_SEMANTIC = '0'; process.env.MESIMOT_LOCK = path.join(tmp, 'runner.lock'); process.env.MESIMOT_RUN_LOG = path.join(tmp, 'runs');
 process.env.MESIMOT_AGENT_DIR = path.join(tmp, 'agent'); fs.mkdirSync(process.env.MESIMOT_AGENT_DIR, { recursive: true });
 process.env.MESIMOT_FILES = path.join(tmp, 'files');
-process.env.MESIMOT_CLAUDE_BIN = path.join(__dirname, 'fixtures', 'fake-claude.sh'); process.env.FAKE_CLAUDE_REPLY = '';
+// the fake CLI answers by the kind of pass: the second look (FAKE_SECOND), the forgotten mails (FAKE_MISSING, else the same reply), the run itself (FAKE_CLAUDE_REPLY)
+const bin = path.join(tmp, 'fake-claude.sh');
+fs.writeFileSync(bin, `#!/usr/bin/env bash
+python3 - "$@" <<'PY'
+import json, os, sys
+a = ' '.join(sys.argv[1:])
+r = os.environ.get('FAKE_CLAUDE_REPLY', '')
+if 'SECOND OPINION questions' in a and 'FAKE_SECOND' in os.environ: r = os.environ['FAKE_SECOND']
+print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": r}))
+PY
+`); fs.chmodSync(bin, 0o755);
+process.env.MESIMOT_CLAUDE_BIN = bin; process.env.FAKE_CLAUDE_REPLY = '';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { open } = require('../lib/db');
 const { createStore } = require('../lib/store');
 const R = require('../lib/routines');
 const { createRunner } = require('../lib/runner');
+const jev = require('../lib/jev');
 
 test('the report: one line per mail, done or skip, Hebrew words too; lines about other mail are dropped; the rest is the log', () => {
+  assert.equal(R.parseReport('#5 keep: יש בו דוח ביקור', [5]).outcomes.get(5).outcome, 'keep');
   const r = R.parseReport('תויקו 2 דוחות\n#12 done: נשמר ב-בטיחות/2026\n- #13 skip: לא דוח בטיחות\n[email 99] done: x\nemail 14: בוצע - שורה בטבלה', [12, 13, 14, 15]);
   assert.deepEqual([...r.outcomes.entries()], [[12, { outcome: 'done', detail: 'נשמר ב-בטיחות/2026' }], [13, { outcome: 'skipped', detail: 'לא דוח בטיחות' }], [14, { outcome: 'done', detail: 'שורה בטבלה' }]]);
   assert.deepEqual(r.missing, [15]); assert.equal(r.log, 'תויקו 2 דוחות');
@@ -30,7 +43,7 @@ function setup() {
   return { db, store, runner, rt, id: r0.id, mail };
 }
 
-test('a run that forgets a mail: one more pass, then the run is an error, the owner is told, the mail goes back to the inbox once', async () => {
+test('a run that forgets a mail: one more pass, then the run is an error (on the page, no message), the mail goes back to the inbox once', async () => {
   const { db, runner, rt, id, mail } = setup();
   const a = mail('דוח בטיחות 1'), b = mail('דוח בטיחות 2');
   assert.equal(rt.scanMail(), 2);
@@ -44,7 +57,7 @@ test('a run that forgets a mail: one more pass, then the run is an error, the ow
   assert.match(run.error, /1 מיילים בלי דיווח \(1 יטופלו בריצה הבאה\)/);
   assert.equal(run.summary, 'טיפלתי בדוח אחד');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM claude_runs WHERE trigger='routine'").get().n, 1, 'the second pass is inside the same run');
-  assert.match(db.prepare("SELECT text FROM chat_messages WHERE author='claude' ORDER BY id DESC").get().text, /הבדיקה אחרי הריצה מצאה בעיה/);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM chat_messages WHERE author='claude'").get().n, 0, 'no message: the problem is on the routine page');
   // the forgotten mail is back in the inbox (once); the next run accounts for it with a skip
   const again = rt.due(Date.now() + 11 * 60000)[0]; assert.deepEqual(again.emails, [b]);
   process.env.FAKE_CLAUDE_REPLY = `לא נמצא דבר חדש\n#${b} skip: לא דוח בטיחות`;
@@ -76,19 +89,53 @@ test('the check after the run: saved files must exist, written rows must read ba
   assert.deepEqual(v2.problems, ['c.pdf: השמירה נכשלה (אין הרשאה)']);
 });
 
-test('the Sunday summary: once, from 08:00, only routines that ran; mail, done, skipped with reasons, forgotten, errors', async () => {
-  const { db, runner, rt, id, mail } = setup();
+test('the second opinion: Jev agrees -> nothing; unsure or against -> the assistant looks again and keeps or changes; still apart and Jev was sure -> the owner decides on the page', async () => {
+  const { db, store, runner, rt, id, mail } = setup();
+  const a = mail('דוח בקר בטיחות נובמבר'), b = mail('בטיחות: הזמנה לכנס'), c = mail('ביקור בטיחות רבעוני'), d = mail('בטיחות בעבודה - ניוזלטר');
+  rt.scanMail();
+  // Jev: a belongs (agrees with done), b surely belongs (against Alex's skip), c unsure about done, d surely does not belong (against done)
+  const P = { 'דוח בקר בטיחות נובמבר': 0.95, 'בטיחות: הזמנה לכנס': 0.9, 'ביקור בטיחות רבעוני': 0.5, 'בטיחות בעבודה - ניוזלטר': 0.05 };
+  const asked = [];
+  jev.setFake(async (state, q) => { const subj = /Subject: (.*)/.exec(state)[1]; asked.push(subj); assert.match(q.belongs.instructions, /דוחות בטיחות/); return { belongs: { type: 'noul', noul: P[subj] } }; });
+  // the run writes a sheet row, so "done" is visible
+  process.env.FAKE_CLAUDE_REPLY = `תויקו דוחות\n#${a} done: נשמר\n#${b} skip: הזמנה, לא דוח\n#${c} done: נרשם ביקור\n#${d} done: נשמר`;
+  // the second look: c he keeps with a reason (Jev was only unsure: accepted), d he changes to skip, b he keeps (Jev was sure: a dispute)
+  process.env.FAKE_SECOND = `#${c} keep: כתוב במפורש ביקור רבעוני של בקר הבטיחות\n#${d} skip: זה ניוזלטר, ביטלתי את השורה\n#${b} keep: זו הזמנה לכנס, לא דוח ביקור`;
+  const item = rt.due(Date.now() + 11 * 60000)[0];
+  const rrId = await runner.runRoutine(item);
+  assert.deepEqual(asked.sort(), Object.keys(P).sort(), 'Jev read every decided mail');
+  const run = rt.runs(id)[0]; assert.equal(run.id, rrId);
+  const o = Object.fromEntries(run.outcomes.map((x) => [x.email_id, x]));
+  assert.deepEqual([o[a].jev_verdict, o[a].rethink, o[a].dispute], ['agree', null, null]);
+  assert.deepEqual([o[b].jev_verdict, o[b].outcome, o[b].rethink, o[b].dispute, o[b].why], ['against', 'skipped', 'kept', 'open', 'זו הזמנה לכנס, לא דוח ביקור']);
+  assert.deepEqual([o[c].jev_verdict, o[c].outcome, o[c].rethink, o[c].dispute], ['unsure', 'done', 'kept', null]);
+  assert.deepEqual([o[d].jev_verdict, o[d].first, o[d].outcome, o[d].rethink, o[d].dispute], ['against', 'done', 'skipped', 'changed', null]);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM chat_messages WHERE author='claude'").get().n, 0, 'nothing is sent to the owner: it is all on the page');
+  // the page: one dispute, the report counts the second opinion
+  let v = rt.get(id);
+  assert.deepEqual(v.disputes.map((x) => x.email_id), [b]); assert.equal(rt.list()[0].disputes_n, 1);
+  assert.deepEqual(v.report[7].jev, { checked: 4, agree: 1, doubts: 3, changed: 1, kept: 2, open: 1, alex: 0, jev: 0, none: 0 });
+  // the owner: Jev is right -> the mail goes back with the ruling, a run is requested; the next prompt carries it, and it is a precedent
+  assert.throws(() => rt.rule(store.ownerId(), rrId, b, 'nobody'), /מי צודק/);
+  v = rt.rule(store.ownerId(), rrId, b, 'jev');
+  assert.deepEqual(v.disputes, []); assert.equal(v.report[7].jev.jev, 1);
+  assert.throws(() => rt.rule(store.ownerId(), rrId, b, 'alex'), /כבר הוכרע/);
+  const next = rt.due()[0]; assert.equal(next.trigger, 'manual'); assert.deepEqual(next.emails, [b]);
+  const prompt = runner.routinePrompt(rt.row(id), next, 'run');
+  assert.match(prompt, new RegExp(`\\[email ${b}\\].*THE OWNER RULED: this mail BELONGS`));
+  assert.match(prompt, /THE OWNER'S RULINGS[\s\S]*"בטיחות: הזמנה לכנס": belongs/);
+  // Jev not reachable: no second opinion, the run goes on
+  jev.setFake(null); delete process.env.FAKE_SECOND;
+});
+
+test('the report on the page: the last 7 / 30 days of mail, results, reasons and failed runs; no message is sent', async () => {
+  const { db, rt, id, mail } = setup();
   const a = mail('דוח בטיחות'), b = mail('בטיחות פרסומת'); rt.scanMail();
   const it = rt.due(Date.now() + 11 * 60000)[0]; const { id: rr } = rt.begin(it, null);
   rt.setOutcomes(rr, new Map([[a, { outcome: 'done', detail: 'נשמר' }], [b, { outcome: 'skipped', detail: 'פרסומת' }]])); rt.finish(rr, { status: 'ok', summary: 'x' });
-  const st = rt.weekStats(new Date(Date.now() - 86400000).toISOString());
-  assert.deepEqual(st.map((x) => [x.id, x.mails, x.done, x.skipped, x.missing, x.errors, x.reasons]), [[id, 2, 1, 1, 0, 0, [['פרסומת', 1]]]]);
-  // 2026-12-06 is a Sunday (Israel UTC+2): not before 08:00, then once
-  const at = (d, hm) => new Date(`2026-12-${d}T${hm}:00+02:00`);
-  db.prepare('UPDATE routine_runs SET started_at=?').run('2026-12-05T10:00:00.000Z'); db.prepare('UPDATE routine_inbox SET created_at=?').run('2026-12-05T10:00:00.000Z');
-  assert.equal(runner.routinesWeekly({ at: at('06', '07:30') }), null);
-  assert.equal(runner.routinesWeekly({ at: at('05', '09:00') }), null, 'Saturday');
-  const sent = runner.routinesWeekly({ at: at('06', '08:05') }); assert.equal(sent.length, 1);
-  assert.match(db.prepare("SELECT text FROM chat_messages WHERE author='claude' ORDER BY id DESC").get().text, /^שגרות, 7 הימים האחרונים:\n• דוחות בטיחות: 2 מיילים · 1 בוצעו · 1 דולגו\n   דולגו: פרסומת \(1\)\n📌 .*\/routines$/);
-  assert.equal(runner.routinesWeekly({ at: at('06', '09:00') }), null, 'once a Sunday');
+  const r7 = rt.report(id, 7);
+  assert.deepEqual([r7.runs, r7.mails, r7.done, r7.skipped, r7.missing, r7.errors, r7.reasons], [1, 2, 1, 1, 0, 0, [['פרסומת', 1]]]);
+  db.prepare('UPDATE routine_runs SET started_at=?').run(new Date(Date.now() - 10 * 86400000).toISOString()); db.prepare('UPDATE routine_inbox SET created_at=?').run(new Date(Date.now() - 10 * 86400000).toISOString());
+  assert.equal(rt.report(id, 7).runs, 0); assert.equal(rt.report(id, 30).done, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM chat_messages").get().n, 0);
 });

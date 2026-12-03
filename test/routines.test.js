@@ -186,3 +186,23 @@ test('the run prompt: the instructions, the notes, the phase; the plan phase say
   const exec = runner.routinePrompt(r, { routine: r, trigger: 'approved', emails: [] }, 'exec', '1. לשמור');
   assert.match(exec, /EXECUTE THE APPROVED PLAN[\s\S]*1\. לשמור/);
 });
+
+test('a dispute is settled by the owner only (his page); a routine run cannot rule on its own dispute; the badge counts open disputes', async () => {
+  const { db, store, app, run, agent, call } = setup();
+  const owner = await app.ownerH();
+  const rt = R.createRoutines({ db, store });
+  const r = (await call('POST', '/api/routines', owner, {})).json();
+  await call('PATCH', `/api/routines/${r.id}`, owner, SPEC);
+  const m = Number(db.prepare("INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES ('d1','x@y.example','בטיחות: כנס','2026-12-01T08:00:00Z','x')").run().lastInsertRowid);
+  await call('POST', `/api/routines/${r.id}/run`, owner, {});
+  const { id: rr } = rt.begin(rt.due()[0], null);
+  rt.setOutcomes(rr, new Map([[m, { outcome: 'skipped', detail: 'כנס', jev: 0.92, jev_verdict: 'against', rethink: 'kept', why: 'הזמנה', dispute: 'open' }]]));
+  rt.finish(rr, { status: 'ok', summary: 'x' });
+  assert.equal((await call('GET', '/api/bootstrap', owner)).json().routines_waiting, 1);
+  assert.equal((await call('POST', `/api/routines/${r.id}/rule`, agent(run('routine')), { run: rr, email: m, who: 'alex' })).statusCode, 403);
+  assert.equal((await call('POST', `/api/routines/${r.id + 1}/rule`, owner, { run: rr, email: m, who: 'alex' })).statusCode, 404, 'the run must be of this routine');
+  const ok = await call('POST', `/api/routines/${r.id}/rule`, owner, { run: rr, email: m, who: 'alex' });
+  assert.equal(ok.statusCode, 200, ok.body); assert.deepEqual(ok.json().disputes, []);
+  assert.equal((await call('GET', '/api/bootstrap', owner)).json().routines_waiting, 0);
+  assert.deepEqual(rt.rulingsOf(r.id).map((x) => [x.email_id, x.belongs, x.who]), [[m, false, 'alex']]);
+});

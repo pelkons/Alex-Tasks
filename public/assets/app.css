@@ -2386,6 +2386,19 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .rt-oc-row.o-done .rt-oc-i { color: var(--ok); }
 .rt-oc-row.o-skipped .rt-oc-i { color: var(--muted); }
 .rt-oc-row.o-missing .rt-oc-i { color: var(--danger); }
+.rt-oc-row > .rt-oc-j { grid-column: 2; color: var(--warn); }
+.rt-dq { padding: 8px 0; border-top: 1px solid var(--border); display: grid; gap: 3px; }
+.rt-dq:first-of-type { border-top: 0; }
+.rt-dq .btnrow { display: flex; gap: 8px; margin-top: 4px; }
+.rt-disp h3, .rt-rep h3 { margin: 0 0 8px; font-size: .95rem; }
+.rt-rep-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.rt-rep-h h3 { margin: 0; }
+.rt-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.rt-nums > div { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border: 1px solid var(--border); border-radius: 8px; }
+.rt-nums b { font-size: 1.05rem; }
+.rt-nums span { font-size: .75rem; color: var(--muted); text-align: center; }
+.rt-nums .bad b { color: var(--danger); }
+.rt-jev-h { margin: 10px 0 6px; font-size: .85rem; color: var(--muted); font-weight: 600; }
 .rt-spec summary { cursor: pointer; font-weight: 600; font-size: .95rem; }
 .rt-ins { white-space: pre-wrap; margin: 8px 0 0; max-height: 360px; overflow: auto; }
 .rt-chat .sc-feed { max-height: calc(100vh - 300px); min-height: 200px; }

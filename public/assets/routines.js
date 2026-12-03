@@ -20,7 +20,7 @@
   const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', skipped: 'דולג', done: 'בוצע' };
   const TRIG_HE = { schedule: 'לפי זמן', mail: 'דואר חדש', manual: 'ידני', approved: 'אחרי אישור' };
   window.MesimotRoutines = {
-    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, specOpen: false }),
+    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, specOpen: false, repDays: 7 }),
     methods: {
       rtIcon(k) { return svg(k); },
       rtRunHe(s) { return RUN_HE[s] || s; },
@@ -30,7 +30,7 @@
         const s = this.rt; s.loading = true; s.err = '';
         try { s.items = (await this.api('GET', '/api/routines')).items; this.rtBadge(); } catch (e) { s.err = e.message || 'טעינה נכשלה'; } finally { s.loading = false; }
       },
-      rtBadge() { if (this.boot) this.boot.routines_waiting = this.rt.items.filter((x) => x.open && x.open.status === 'waiting').length; },
+      rtBadge() { if (this.boot) this.boot.routines_waiting = this.rt.items.reduce((n, x) => n + (x.open && x.open.status === 'waiting' ? 1 : 0) + (x.disputes_n || 0), 0); },
       async rtOpen(id) {
         const s = this.rt; s.err = '';
         try { const r = await this.api('GET', '/api/routines/' + id); if (this.route.name === 'routines' && this.route.id === id) { s.cur = r; s.specOpen = !r.ready; } }
@@ -79,6 +79,19 @@
         const v = x.verify || {}; const ok = v.checked && !(v.problems || []).length;
         return [`${n('done')} בוצעו`, n('skipped') ? `${n('skipped')} דולגו` : '', n('missing') ? `${n('missing')} בלי דיווח` : '', ok ? '✓ נבדק' : ''].filter(Boolean).join(' · ');
       },
+      // the second opinion (Jev, "ג׳ף"): what it said about the assistant's decision, with its confidence in its own view
+      rtJevSays(o) { if (o.jev === null || o.jev === undefined) return ''; const belongs = o.jev >= 0.5; return `${belongs ? 'שייך' : 'לא שייך'} · ${Math.round((belongs ? o.jev : 1 - o.jev) * 100)}%`; },
+      rtDecHe(o) { return o.outcome === 'done' ? 'בוצע' : o.outcome === 'skipped' ? 'דולג' : 'בלי דיווח'; },
+      rtSecond(o) {
+        if (!o.rethink) return '';
+        return `ג׳ף: ${this.rtJevSays(o)} → ${o.rethink === 'changed' ? 'אלכס שינה' : 'אלכס עמד על שלו'}${o.why && o.why !== o.detail ? ': ' + o.why : ''}${o.dispute === 'alex' ? ' · הוכרע: אלכס' : o.dispute === 'jev' ? ' · הוכרע: ג׳ף' : ''}`;
+      },
+      async rtRule(o, who) {
+        const c = this.rt.cur; if (!c || this.rt.busy) return; this.rt.busy = true;
+        try { this.rt.cur = await this.api('POST', `/api/routines/${c.id}/rule`, { run: o.run, email: o.email_id, who }); if (this.boot && this.boot.routines_waiting) this.boot.routines_waiting--; this.toast(who === 'jev' ? 'אלכס יתקן' : 'נשמר'); }
+        catch (e) { this.fail(e); } finally { this.rt.busy = false; }
+      },
+      rtRep() { const c = this.rt.cur; return c && c.report ? c.report[this.rt.repDays] : null; },
       rtLine(r) { return [r.schedule_he, r.mail_he ? 'דואר: ' + r.mail_he : ''].filter(Boolean).join(' · ') || 'עוד לא הוגדר'; },
     },
   };

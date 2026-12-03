@@ -52,21 +52,35 @@ The run is checked by code, not taken on the assistant's word (lib/runner.js `ru
    - Each file the run saved must be a finished save job that exists in the work folder. With Google Drive the code looks the file up; with Alex Link the job's own "done" counts.
    - Each sheet row the run wrote (table `sheet_writes`) is read back. Plain text must match. Numbers, dates and formulas only need to be present, because Google formats them.
    - A "done" with nothing visible (no file, no row, no message, no change) is not believed.
-3. **Any problem** makes the run an error and sends the owner a short message with the routine's link.
+3. **Any problem** makes the run an error. The error shows on the routine's page; no message is sent.
 
 The per-mail results are kept in `routine_outcomes` and shown under each run on the routine's page. The check is kept in `routine_runs.verify`.
 
-## Weekly summary
+## The second opinion (Jev)
 
-On Sunday from 08:00 (Jerusalem) the main chat gets one message about the routines that ran in the last 7 days. For each routine it lists:
+After the per-mail report, Jev reads each mail the run decided on (lib/jev.js, lib/runner.js `secondOpinion`). Jev is a small decision model, the one the owner calls "Jeff". For each mail it gives the probability that the mail belongs to the routine. Its verdict on the assistant's decision is one of:
+
+- **agree** (≥ 70% for the decision): nothing happens.
+- **unsure** or **against** (≥ 80% the other way): the mail goes back to the assistant in the same run, with what Jev thinks and what the run already did. He answers per mail:
+  - `#ID keep: why`, with the concrete fact in the mail;
+  - or a new `done` / `skip`, after fixing what he did.
+- **Still apart after his second look, and Jev was sure (against):** a dispute. It waits on the routine's page under "לבירור", with "אלכס צודק" / "ג׳ף צודק" buttons (`POST /api/routines/:id/rule`, owner only). When Jev was only unsure, the assistant's explained decision stands.
+- **The owner's ruling** is a precedent in every later prompt of the routine. "ג׳ף צודק" also sends the mail back to the routine with the ruling, and a run starts soon. If the assistant had skipped the mail, it is handled now. If he had filed it, what can be undone is undone.
+
+Without the bridge (`~/.config/mesimot/jev.env`) or with no answer, the verdict is `none` and the run goes on.
+
+## The report (on the page, never sent)
+
+Nothing about routines is sent to the chat. That covers the run errors, the failed checks and the summaries. The page shows everything; the only exception is the plan confirmation card of the "first" and "ask" modes. The tab's badge counts the plans that wait and the open disputes.
+
+The routine's page has a "דוח" section for 7 or 30 days. It shows:
 
 - the mail collected;
-- what was done;
-- what was skipped, with the main reasons;
-- what was forgotten;
-- the failed runs.
+- done, skipped (with the main reasons), without a report;
+- the failed runs;
+- what Jev did: checked, agreed, doubted; the assistant changed or kept; open disputes; the owner's rulings for each side.
 
-When no routine ran, nothing is sent (`routinesWeekly`).
+These numbers measure how useful the second opinion is in practice.
 
 ## Google Sheets
 
