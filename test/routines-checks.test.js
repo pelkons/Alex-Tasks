@@ -263,35 +263,43 @@ test('a step is any action in words; a DO line is one allowed mesimot command th
   const run = rt.runs(id)[0]; assert.equal(run.status, 'error'); assert.match(run.error, /הערה במשימה 7: task 7 not found/);
 });
 
-test('a routine the owner built on the page: Alex reads his steps once and the code fills the mail words and the old-mail date; again only when the steps change', async () => {
+test('the owner wrote his steps on the page: a minute later Alex sums up in the routine chat what he understood; the code fills the words, the old-mail date and the schedule', async () => {
   const db = open(':memory:'); const store = createStore(db); const runner = createRunner(db); const rt = runner.routines;
+  const later = () => Date.now() + 61000;
   const r = rt.create(store.ownerId(), {});
-  rt.update(store.ownerId(), r.id, { steps: ['לסרוק את המיילים ולחפש נושאי בטיחות', 'לאסוף את כל החומר שלוש שנים אחורה'], schedule: { kind: 'weekly', days: [0, 3], time: '08:00' } });
-  rt.setStatus(store.ownerId(), r.id, 'active', { owner: true });
-  const old = Number(db.prepare('INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES (?,?,?,?,?)').run('m-old', 'x@y.example', 'דוח בטיחות ישן', '2025-03-01T08:00:00Z', 'גוף').lastInsertRowid);
-  db.prepare('UPDATE routines SET mail_cursor=?, mail_start=? WHERE id=?').run(old, old, r.id);
-  assert.deepEqual(rt.ruleGuessDue().map((x) => x.id), [r.id]);
-  assert.match(runner.ruleGuessPrompt(rt.row(r.id)), /שלוש שנים אחורה/);
-  process.env.FAKE_CLAUDE_REPLY = 'WORDS: בטיחות, ממונה בטיחות, safety\nSINCE: 2024-01-01';
-  await runner.ruleGuessTick();
+  rt.update(store.ownerId(), r.id, { steps: ['לסרוק את המיילים ולחפש נושאי בטיחות', 'לאסוף את כל החומר שלוש שנים אחורה', 'פעמיים בשבוע לעדכן'] });
+  assert.deepEqual(rt.stepsReadDue().map((x) => x.id), [], 'he is still writing: wait a minute');
+  db.prepare('UPDATE routines SET updated_at=? WHERE id=?').run(new Date(Date.now() - 61000).toISOString(), r.id);
+  assert.deepEqual(rt.stepsReadDue().map((x) => x.id), [r.id]);
+  assert.match(runner.stepsReadPrompt(rt.row(r.id)), /שלוש שנים אחורה/);
+  process.env.FAKE_CLAUDE_REPLY = 'SUMMARY:\nהבנתי שהשגרה אוספת מיילים על בטיחות.\nהאם לשמור גם חוזים?\nWORDS: בטיחות, ממונה בטיחות, safety\nSINCE: 2024-01-01\nSCHEDULE: {"kind":"weekly","days":[0,3],"time":"08:00"}';
+  await runner.stepsReadTick();
   let v = rt.get(r.id);
   assert.deepEqual(v.mail_rule.words, ['בטיחות', 'ממונה בטיחות', 'safety']);
-  assert.equal(v.mail_since, '2024-01-01');
-  assert.equal(v.inbox, 1, 'the old matching mail went to the inbox at once');
-  assert.deepEqual(rt.ruleGuessDue(), [], 'read once');
-  // he clears the words: not guessed again for the same steps; new steps: read again
-  rt.update(store.ownerId(), r.id, { mail_rule: null });
-  assert.deepEqual(rt.ruleGuessDue(), []);
+  assert.equal(v.mail_since, '2024-01-01'); assert.equal(v.schedule_he, 'ימים א׳,ד׳ ב-08:00');
+  const msgs = db.prepare("SELECT * FROM chat_messages WHERE scope_ref=?").all(`routine:${r.id}`);
+  assert.equal(msgs.length, 1); assert.equal(msgs[0].author, 'claude'); assert.equal(msgs[0].scope, 'entity'); assert.equal(msgs[0].tg_sent, 1); assert.equal(msgs[0].in_main, null);
+  assert.match(msgs[0].text, /^הבנתי/); assert.doesNotMatch(msgs[0].text, /\?|WORDS/, 'a summary, not a question that would hold the routine back');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM chat_messages WHERE scope_ref IS NULL').get().n, 0, 'nothing in the main chat');
+  assert.deepEqual(rt.stepsReadDue(later()), [], 'read once');
+  // he turns it on: the old matching mail goes to the inbox
+  const old = Number(db.prepare('INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES (?,?,?,?,?)').run('m-old', 'x@y.example', 'דוח בטיחות ישן', '2025-03-01T08:00:00Z', 'גוף').lastInsertRowid);
+  rt.setStatus(store.ownerId(), r.id, 'active', { owner: true });
+  assert.equal(rt.get(r.id).inbox, 1); assert.ok(old);
+  // new steps: read again; the words Alex filled follow the steps, the date and the schedule stay
   rt.update(store.ownerId(), r.id, { steps: ['לסרוק את המיילים על ביקורי בטיחות'] });
-  assert.deepEqual(rt.ruleGuessDue().map((x) => x.id), [r.id]);
-  process.env.FAKE_CLAUDE_REPLY = 'WORDS: none';
-  await runner.ruleGuessTick();
-  v = rt.get(r.id); assert.equal(v.mail_rule, null); assert.deepEqual(rt.ruleGuessDue(), []);
-  // a draft the owner is still editing waits a minute; words he set himself are never replaced
-  const d = rt.create(store.ownerId(), {}); rt.update(store.ownerId(), d.id, { steps: ['x y'] });
-  assert.deepEqual(rt.ruleGuessDue().map((x) => x.id), []);
-  assert.deepEqual(rt.ruleGuessDue(Date.now() + 61000).map((x) => x.id), [d.id]);
-  rt.update(store.ownerId(), d.id, { mail_rule: { words: ['שלו'] } });
-  assert.deepEqual(rt.ruleGuessDue(Date.now() + 61000), []);
+  assert.deepEqual(rt.stepsReadDue(later()).map((x) => x.id), [r.id]);
+  process.env.FAKE_CLAUDE_REPLY = 'SUMMARY:\nהבנתי: ביקורי בטיחות.\nWORDS: ביקור בטיחות\nSINCE: none\nSCHEDULE: none';
+  db.prepare('UPDATE routines SET updated_at=? WHERE id=?').run(new Date(Date.now() - 61000).toISOString(), r.id);
+  await runner.stepsReadTick();
+  v = rt.get(r.id); assert.deepEqual(v.mail_rule.words, ['ביקור בטיחות']); assert.equal(v.mail_since, '2024-01-01'); assert.ok(v.schedule);
+  // words he set himself are never replaced
+  rt.update(store.ownerId(), r.id, { mail_rule: { words: ['שלו'] } });
+  rt.update(store.ownerId(), r.id, { steps: ['משהו אחר לגמרי'] });
+  db.prepare('UPDATE routines SET updated_at=? WHERE id=?').run(new Date(Date.now() - 61000).toISOString(), r.id);
+  process.env.FAKE_CLAUDE_REPLY = 'SUMMARY:\nהבנתי.\nWORDS: אחר\nSINCE: none\nSCHEDULE: none';
+  await runner.stepsReadTick();
+  assert.deepEqual(rt.get(r.id).mail_rule.words, ['שלו']);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM chat_messages WHERE scope_ref=?").get(`routine:${r.id}`).n, 3);
   process.env.FAKE_CLAUDE_REPLY = '';
 });
