@@ -153,7 +153,8 @@ function app() {
     },
     toast(msg, err = false) {
       this.toastMsg = msg; this.toastErr = err; clearTimeout(this._toastT);
-      this._toastT = setTimeout(() => { this.toastMsg = ''; }, err ? 4000 : 1800);
+      // long enough to read (about 70 ms a character, 3.5-10 s; an error at least 6 s); a tap closes it
+      this._toastT = setTimeout(() => { this.toastMsg = ''; }, Math.min(10000, Math.max(err ? 6000 : 3500, 1500 + String(msg || '').length * 70)));
     },
     fail(e) { this.toast(e && e.message && /[֐-׿]/.test(e.message) ? e.message : 'אירעה שגיאה. נסו שוב', true); },
     ask(msg, ok) { return new Promise((resolve) => { this.dlg = { msg, ok, resolve }; }); },
@@ -594,7 +595,7 @@ function app() {
         await call;
         if (closing) {
           this.tasks = this.tasks.filter((x) => x.id !== t.id); this.openTasks = this.openTasks.filter((x) => x.id !== t.id);
-          this.doneUndo = { id: t.id, prev, title: t.title }; clearTimeout(this._doneT); this._doneT = setTimeout(() => { this.doneUndo = null; }, 5000);
+          this.doneUndo = { id: t.id, prev, title: t.title }; clearTimeout(this._doneT); this._doneT = setTimeout(() => { this.doneUndo = null; }, 8000);
         }
         Promise.all([this.loadLists(), this.loadBoot()]).catch(() => {});
         if (this.route.id === t.id) await this.loadDetail(true);

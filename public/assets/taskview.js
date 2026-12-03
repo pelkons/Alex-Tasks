@@ -161,7 +161,7 @@
         const next = rows.filter((x) => x.id !== id)[Math.max(0, i)] || null;
         if (next && window.matchMedia && window.matchMedia('(min-width: 900px)').matches) this.openTask(next.id); else this.go('/tasks');
       },
-      tvUndo(t, prev, msg) { this.doneUndo = { id: t.id, prev, title: t.title, msg }; clearTimeout(this._doneT); this._doneT = setTimeout(() => { this.doneUndo = null; }, 5000); },
+      tvUndo(t, prev, msg) { this.doneUndo = { id: t.id, prev, title: t.title, msg }; clearTimeout(this._doneT); this._doneT = setTimeout(() => { this.doneUndo = null; }, 8000); },
       async tvWait() {
         const t = this.tvTask(); if (!t) return;
         const st = this.boot.statuses.find((s) => s.name_he === 'ממתין'); if (!st) return;

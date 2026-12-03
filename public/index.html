@@ -2384,7 +2384,7 @@
 </div>
 
 <div class="toast done-toast" x-show="doneUndo" x-cloak x-transition.opacity><span class="dt-msg" x-text="(doneUndo && doneUndo.msg) || '✔ הושלם'">✔ הושלם</span><button type="button" class="dt-undo" @click="undoDoneNow()">ביטול</button></div>
-<div class="toast" :class="{err: toastErr}" x-show="toastMsg" x-transition.opacity><span x-text="toastMsg"></span></div>
+<div class="toast" :class="{err: toastErr, up: doneUndo || (purgeUndo && purgeLeft()>0)}" x-show="toastMsg" x-cloak x-transition.opacity role="status" aria-live="polite"><span x-text="toastMsg" @click="toastMsg=''"></span></div>
 
 <!-- project settings: a real dialog on document.body level (fixed, centered, backdrop), never inside a pane -->
 <div class="sheet-bg" x-show="menuOpen && pp" x-cloak x-transition.opacity @click.self="closeMenu()" @keydown.escape.window="menuOpen && closeMenu()" @keydown.tab="trapTab($event)">

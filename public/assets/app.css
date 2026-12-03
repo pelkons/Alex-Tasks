@@ -2303,3 +2303,7 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .gd-err { display: block; padding: 6px 0; }
 .tv-seg .tv-seg-x { display: inline-flex; align-items: center; gap: 4px; }
 .tv-seg .tv-seg-x svg { opacity: .8; }
+
+/* a message stays readable: a tap closes it, and it moves up above an undo bar instead of covering it */
+.toast:not(.done-toast) span { pointer-events: auto; cursor: pointer; }
+.toast.up { top: calc(env(safe-area-inset-top) + 76px); bottom: auto !important; }
