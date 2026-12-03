@@ -29,7 +29,7 @@
   const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', skipped: 'דולג', done: 'בוצע' };
   const TRIG_HE = { schedule: 'לפי זמן', mail: 'דואר חדש', manual: 'ידני', approved: 'אחרי אישור' };
   window.MesimotRoutines = {
-    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7, edit: null, addOpen: false }),
+    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7, edit: null, addOpen: false, when: null }),
     methods: {
       rtIcon(k) { return svg(k); },
       rtRunHe(s) { return RUN_HE[s] || s; },
@@ -45,9 +45,31 @@
         if (s.sheet) L.push([s.sheet, (s.columns || []).join(' · ')].filter(Boolean).join(' — '));
         return L.join('\n');
       },
-      rtStepEdit(i) { const s = this.rtSteps()[i]; this.rt.edit = { i, kind: s.kind, text: s.text || '', folder: s.folder || '', name: s.name || '', sheet: s.sheet || '', columns: (s.columns || []).join(', ') }; },
-      rtStepAdd() { this.rt.edit = { i: this.rtSteps().length, kind: 'do', text: '', folder: '', name: '', sheet: '', columns: '' }; },
+      rtStepEdit(i) { const s = this.rtSteps()[i]; this.rt.when = null; this.rt.edit = { i, kind: s.kind, text: s.text || '', folder: s.folder || '', name: s.name || '', sheet: s.sheet || '', columns: (s.columns || []).join(', ') }; },
+      rtStepAdd() { this.rt.when = null; this.rt.edit = { i: this.rtSteps().length, kind: 'do', text: '', folder: '', name: '', sheet: '', columns: '' }; },
       rtStepCancel() { this.rt.edit = null; },
+      // "מתי" on the page: days of the week and an hour, mail with words, old mail from a date (Alex may also set a monthly / hourly schedule
+      // or a rule by senders / projects in the chat: those stay as they are until the owner touches that part here)
+      RT_DAYS: ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'],
+      rtWhenEdit() {
+        const c = this.rt.cur; if (!c) return; const s = c.schedule, m = c.mail_rule;
+        const simple = !s || s.kind === 'daily' || s.kind === 'weekly';
+        this.rt.edit = null;
+        this.rt.when = { days: !s ? [] : s.kind === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : simple ? [...(s.days || [])] : [], time: (s && s.time) || '08:00', other: simple ? '' : c.schedule_he, words: ((m && m.words) || []).join(', '), since: c.mail_since || '' };
+      },
+      rtWhenDay(d) { const w = this.rt.when; w.other = ''; w.days = w.days.includes(d) ? w.days.filter((x) => x !== d) : [...w.days, d].sort(); },
+      async rtWhenSave() {
+        const w = this.rt.when, c = this.rt.cur; if (!w || !c) return;
+        const body = {};
+        if (!w.other) body.schedule = !w.days.length ? null : w.days.length === 7 ? { kind: 'daily', time: w.time || '08:00' } : { kind: 'weekly', days: w.days, time: w.time || '08:00' };
+        const words = w.words.split(/[,،\n]/).map((x) => x.trim()).filter((x) => x.length >= 2);
+        const m = c.mail_rule || {};
+        const rest = (m.from && m.from.length) || (m.projects && m.projects.length);
+        body.mail_rule = words.length || rest ? { ...m, words } : null;
+        body.mail_since = body.mail_rule ? (w.since || null) : null;
+        if (this.rt.busy) return; this.rt.busy = true;
+        try { this.rt.cur = await this.api('PATCH', '/api/routines/' + c.id, body); this.rt.when = null; } catch (e) { this.fail(e); } finally { this.rt.busy = false; }
+      },
       async rtStepsPut(steps) {
         if (this.rt.busy) return false; this.rt.busy = true;
         try { this.rt.cur = await this.api('PATCH', '/api/routines/' + this.rt.cur.id, { steps }); return true; } catch (e) { this.fail(e); return false; } finally { this.rt.busy = false; }
@@ -115,7 +137,6 @@
         try { this.rt.cur = await this.api('PATCH', '/api/routines/' + c.id, body); } catch (e) { this.fail(e); }
       },
       rtToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
-      async rtSince(v) { if (this.rt.cur && (this.rt.cur.mail_since || '') !== (v || '')) await this.rtSet({ mail_since: v || null }); },
       async rtName(el) {
         const c = this.rt.cur; if (!c) return; const v = el.value.trim();
         if (!v) { el.value = c.name; return; }
@@ -123,12 +144,17 @@
       },
       async rtMode(m) { if (this.rt.cur && this.rt.cur.mode !== m) await this.rtSet({ mode: m }); },
       async rtToggle() {
-        const c = this.rt.cur; if (!c || this.rt.busy) return; this.rt.busy = true;
+        const c = this.rt.cur; if (!c || this.rt.busy) return;
+        if (c.status !== 'active' && !c.ready) { this.toast('קודם להוסיף שלב: מה השגרה עושה'); this.rtStepAdd(); return; }
+        if (c.status !== 'active' && !c.when_set) { this.toast('קודם לקבוע מתי השגרה רצה'); this.rtWhenEdit(); return; }
+        this.rt.busy = true;
         try { this.rt.cur = await this.api('POST', `/api/routines/${c.id}/status`, { status: c.status === 'active' ? 'paused' : 'active' }); this.toast(this.rt.cur.status === 'active' ? 'השגרה פעילה' : 'השגרה מושהית'); }
         catch (e) { this.fail(e); } finally { this.rt.busy = false; }
       },
       async rtRun() {
-        const c = this.rt.cur; if (!c || this.rt.busy) return; this.rt.busy = true;
+        const c = this.rt.cur; if (!c || this.rt.busy) return;
+        if (!c.ready) { this.toast('קודם להוסיף שלב: מה השגרה עושה'); this.rtStepAdd(); return; }
+        this.rt.busy = true;
         try { this.rt.cur = await this.api('POST', `/api/routines/${c.id}/run`, {}); this.toast('אלכס יתחיל בקרוב'); } catch (e) { this.fail(e); } finally { this.rt.busy = false; }
       },
       async rtDelete() {

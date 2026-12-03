@@ -19,7 +19,7 @@ The spec:
 * **mail rule** (optional): `{"words":[...],"from":[...],"projects":[ids],"exclude":[...],"include_sent":false}`. Every group that is given must match; words
   are searched in the subject, the body and the attachment names.
 * **old mail from** (optional, `mail_since`, `YYYY-MM-DD`): the owner says it in the chat ("include the mail from 1 September") or picks the day on the page
-  (the small date field beside the mail rule). When the routine is turned on, every matching mail from that Jerusalem day up to that moment goes to its inbox
+  (in the "מתי" card). When the routine is turned on, every matching mail from that Jerusalem day up to that moment goes to its inbox
   too, so the runs handle it like new mail: one line per mail, the second opinion, the checks; 40 per run, the page shows how many still wait. A later date
   (or none) takes the old mail that still waits back out; mail already handled stays handled. Without a date only mail from the moment it was turned on is
   collected, and a first run does not search for older mail itself.
@@ -30,6 +30,9 @@ The spec:
   a sheet may carry `sheet` (path or id) and `columns` in order: then the code checks every run against them. The assistant builds the chain from the
   conversation (`mesimot routine set ID --steps '<json array>'`, the whole chain at once); the owner edits, moves, deletes and adds steps on the page
   (tap a step; PATCH `{steps}`). Up to 12; `normSteps` in `lib/routines.js` checks them.
+* **the owner may build it alone on the page**: his steps are enough to run it ("הרץ עכשיו") even with no name and no instructions (the run is told
+  the steps are the whole job); turning it on also needs a "when". He taps "מתי" to pick days of the week and an hour, words for mail and the old-mail
+  date; a monthly or hourly schedule or a rule by senders or projects (set by the assistant in the chat) stays as it is until he changes that part.
 
 ## Who decides what
 

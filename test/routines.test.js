@@ -207,3 +207,23 @@ test('a dispute is settled by the owner only (his page); a routine run cannot ru
   assert.equal((await call('GET', '/api/bootstrap', owner)).json().routines_waiting, 0);
   assert.deepEqual(rt.rulingsOf(r.id).map((x) => [x.email_id, x.belongs, x.who]), [[m, false, 'alex']]);
 });
+
+test('a routine the owner built himself on the page: his steps are enough to run it; turning it on needs only a "when"', async () => {
+  const { app, call } = setup();
+  const owner = await app.ownerH();
+  const r = (await call('POST', '/api/routines', owner, {})).json();
+  assert.equal(r.ready, false); assert.equal(r.when_set, false);
+  // nothing written yet: neither on nor run now
+  assert.match((await call('POST', `/api/routines/${r.id}/status`, owner, { status: 'active' })).json().error, /שלבים/);
+  assert.match((await call('POST', `/api/routines/${r.id}/run`, owner, {})).json().error, /שלבים/);
+  // his steps, no name, no instructions: ready to run now, not yet to turn on
+  let v = (await call('PATCH', `/api/routines/${r.id}`, owner, { steps: ['לסרוק את המיילים על בטיחות', 'פעמיים בשבוע לעדכן את הגיליון'] })).json();
+  assert.equal(v.ready, true); assert.equal(v.when_set, false);
+  assert.match((await call('POST', `/api/routines/${r.id}/status`, owner, { status: 'active' })).json().error, /מתי/);
+  assert.equal((await call('POST', `/api/routines/${r.id}/run`, owner, {})).statusCode, 200);
+  // the "when" from the page: two days a week, mail with words, old mail from a date
+  v = (await call('PATCH', `/api/routines/${r.id}`, owner, { schedule: { kind: 'weekly', days: [0, 3], time: '07:30' }, mail_rule: { words: ['בטיחות'] }, mail_since: '2024-01-01' })).json();
+  assert.equal(v.when_set, true);
+  v = (await call('POST', `/api/routines/${r.id}/status`, owner, { status: 'active' })).json();
+  assert.equal(v.status, 'active'); assert.ok(v.next_run_at);
+});

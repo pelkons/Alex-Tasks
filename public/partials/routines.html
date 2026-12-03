@@ -38,8 +38,8 @@
         </template>
       </div>
       <div class="rt-btns">
-        <button class="btn" :class="{primary: rt.cur.status!=='active'}" @click="rtToggle()" :disabled="rt.busy || (rt.cur.status!=='active' && (!rt.cur.ready || rtHeld()))" data-test="rt-toggle"><span x-html="rtIcon(rt.cur.status==='active' ? 'pause' : 'play')"></span><span x-text="rt.cur.status==='active' ? 'השהיה' : 'הפעלה'"></span></button>
-        <button class="btn" @click="rtRun()" :disabled="rt.busy || !rt.cur.ready || rtHeld() || !!(rt.cur.open && ['running','approved'].includes(rt.cur.open.status))" data-test="rt-run"><span x-html="rtIcon('run')"></span>הרץ עכשיו</button>
+        <button class="btn" :class="{primary: rt.cur.status!=='active'}" @click="rtToggle()" :disabled="rt.busy || (rt.cur.status!=='active' && rtHeld())" data-test="rt-toggle"><span x-html="rtIcon(rt.cur.status==='active' ? 'pause' : 'play')"></span><span x-text="rt.cur.status==='active' ? 'השהיה' : 'הפעלה'"></span></button>
+        <button class="btn" @click="rtRun()" :disabled="rt.busy || rtHeld() || !!(rt.cur.open && ['running','approved'].includes(rt.cur.open.status))" data-test="rt-run"><span x-html="rtIcon('run')"></span>הרץ עכשיו</button>
         <button class="btn rt-del" @click="rtDelete()" aria-label="מחיקת השגרה" title="מחיקת השגרה" x-html="rtIcon('trash')"></button>
       </div>
     </div>
@@ -60,22 +60,34 @@
         <ol class="rt-steps">
           <li class="rt-step">
             <span class="rt-num" x-html="rtIcon('clock')"></span>
-            <div class="rt-sb">
-              <div class="rt-sh"><b>מתי</b></div>
+            <button type="button" class="rt-sb rt-sv" x-show="!rt.when" @click="rtWhenEdit()" :disabled="!!rt.edit" data-test="rt-when">
+              <span class="rt-sh"><b>מתי</b><span class="rt-pen" x-html="rtIcon('edit')"></span></span>
               <dl class="rt-facts">
                 <template x-if="rt.cur.schedule_he"><div><dt><span x-html="rtIcon('clock')"></span>זמן</dt><dd x-text="rt.cur.schedule_he"></dd></div></template>
                 <template x-if="rt.cur.mail_he"><div><dt><span x-html="rtIcon('mail')"></span>דואר</dt><dd x-text="rt.cur.mail_he" dir="auto"></dd></div></template>
-                <template x-if="rt.cur.mail_rule"><div class="rt-since" data-test="rt-since"><dt><span x-html="rtIcon('cal')"></span>דואר ישן</dt>
-                  <dd><input type="date" :value="rt.cur.mail_since || ''" :max="rtToday()" @change="rtSince($event.target.value)" aria-label="דואר ישן מתאריך"><span class="muted" x-show="rt.cur.inbox" x-text="'נשארו '+rt.cur.inbox"></span></dd></div></template>
+                <template x-if="rt.cur.mail_rule && rt.cur.mail_since"><div data-test="rt-since"><dt><span x-html="rtIcon('cal')"></span>דואר ישן</dt><dd><span x-text="'מ-' + rt.cur.mail_since.split('-').reverse().join('/')"></span> <span class="muted" x-show="rt.cur.inbox" x-text="'נשארו '+rt.cur.inbox"></span></dd></div></template>
                 <template x-if="rt.cur.status==='active' && rt.cur.next_run_at"><div><dt><span x-html="rtIcon('play')"></span>הבא</dt><dd x-text="rtWhen(rt.cur.next_run_at)"></dd></div></template>
               </dl>
-              <div class="sm muted" x-show="!rt.cur.schedule_he && !rt.cur.mail_rule">עוד לא נקבע</div>
-            </div>
+              <span class="sm muted" x-show="!rt.cur.when_set">עוד לא נקבע</span>
+            </button>
+            <form class="rt-sb rt-sedit" x-show="rt.when" @submit.prevent="rtWhenSave()" data-test="rt-when-form">
+              <template x-if="rt.when"><div class="rt-ef">
+                <b>מתי</b>
+                <div class="rt-days" role="group" aria-label="ימים">
+                  <template x-for="(d, k) in RT_DAYS" :key="k"><button type="button" :class="{on: rt.when.days.includes(k)}" :aria-pressed="rt.when.days.includes(k)" @click="rtWhenDay(k)" x-text="d"></button></template>
+                </div>
+                <p class="sm muted" x-show="rt.when.other" x-text="rt.when.other"></p>
+                <label class="sm muted">שעה<input type="time" x-model="rt.when.time"></label>
+                <label class="sm muted">דואר עם המילים<input x-model="rt.when.words" placeholder="בטיחות, ממונה בטיחות" dir="auto"></label>
+                <label class="sm muted" x-show="rt.when.words.trim() || (rt.cur.mail_rule && ((rt.cur.mail_rule.from||[]).length || (rt.cur.mail_rule.projects||[]).length))">גם דואר ישן מתאריך<input type="date" x-model="rt.when.since" :max="rtToday()"></label>
+                <div class="rt-efoot"><button class="btn small primary" type="submit" :disabled="rt.busy">שמירה</button><button class="btn small" type="button" @click="rt.when = null">ביטול</button></div>
+              </div></template>
+            </form>
           </li>
           <template x-for="(s, i) in rtStepsView()" :key="i + ':' + s.kind + (s._new ? ':new' : '')">
             <li class="rt-step" :data-test="'rt-step-' + (i + 1)">
               <span class="rt-num" x-text="i + 1"></span>
-              <button type="button" class="rt-sb rt-sv" x-show="!rtEditing(i)" @click="rtStepEdit(i)" :disabled="!!rt.edit" :data-test="'rt-step-edit-' + (i + 1)">
+              <button type="button" class="rt-sb rt-sv" x-show="!rtEditing(i)" @click="rtStepEdit(i)" :disabled="!!rt.edit || !!rt.when" :data-test="'rt-step-edit-' + (i + 1)">
                 <span class="rt-sh"><span class="rt-sd" x-text="s.text || rtStepX(s)" dir="auto"></span><span class="rt-pen" x-html="rtIcon('edit')"></span></span>
                 <span class="rt-sx sm" x-show="rtStepX(s)" x-text="rtStepX(s)" dir="auto"></span>
               </button>
@@ -104,7 +116,7 @@
               </form>
             </li>
           </template>
-          <li class="rt-step rt-add" x-show="!rt.edit">
+          <li class="rt-step rt-add" x-show="!rt.edit && !rt.when">
             <span class="rt-num" x-html="rtIcon('plus')"></span>
             <div class="rt-addw">
               <button type="button" class="rt-addb" @click="rtStepAdd()" data-test="rt-add">שלב חדש</button>
