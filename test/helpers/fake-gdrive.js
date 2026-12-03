@@ -56,6 +56,7 @@ function createFakeGoogle({ email = 'owner@mail.example', clientId = 'test-clien
     MY_ROOT: 'myroot',
     add(o) { const id = o.id || `fid${String(++seq).padStart(6, '0')}`; const t = tick(); const r = { id, name: o.name, mimeType: o.mimeType || 'application/octet-stream', parents: o.parents || ['myroot'], trashed: false, createdTime: o.createdTime || t, modifiedTime: t, content: o.content !== undefined ? Buffer.from(o.content) : null, webViewLink: `https://drive.google.com/file/d/${id}/view`, ownedByMe: true }; if (r.mimeType !== FOLDER && r.content) r.size = String(r.content.length); files.set(id, r); return r; },
     folder(name, parent = 'myroot', extra = {}) { return f.add({ name, mimeType: FOLDER, parents: [parent], ...extra }); },
+    byName(name) { return [...files.values()].find((x) => x.name === name) || null; },
     expireAccess() { tokens.clear(); },
     revokeAll() { refreshTokens.clear(); tokens.clear(); },
     childrenOf(id) { return [...files.values()].filter((x) => (x.parents || []).includes(id) && !x.trashed); },
@@ -105,6 +106,20 @@ function createFakeGoogle({ email = 'owner@mail.example', clientId = 'test-clien
     const auth = String(h.authorization || ''); const tok = auth.replace(/^Bearer /, '');
     if (!tokens.has(tok) || tokens.get(tok) < Date.now()) return gerr(401, 'authError', 'Invalid Credentials');
     const p = u.pathname;
+    // Google Sheets v4 (only the calls lib/drive-google.js makes): tab titles, values get / put (A1 ranges on the first tab) and append
+    if (u.host === 'sheets.googleapis.com') {
+      if (f.sheetsOff) return new Response(JSON.stringify({ error: { code: 403, message: 'Google Sheets API has not been used in project 123 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/sheets.googleapis.com/overview?project=123 then retry.', status: 'PERMISSION_DENIED', details: [{ reason: 'SERVICE_DISABLED' }] } }), { status: 403, headers: { 'content-type': 'application/json' } });
+      const sm = /^\/v4\/spreadsheets\/([^/]+)(?:\/values\/(.+?))?(:append)?$/.exec(p);
+      const x = sm && files.get(decodeURIComponent(sm[1])); if (!x || x.mimeType !== 'application/vnd.google-apps.spreadsheet') return gerr(404, 'notFound', 'Requested entity was not found.');
+      x.grid = x.grid || []; f.sheetCalls = (f.sheetCalls || 0) + 1;
+      if (!sm[2]) return json({ sheets: [{ properties: { title: 'Sheet1', gridProperties: { rowCount: 1000, columnCount: 26 } } }] });
+      const rg = decodeURIComponent(sm[2]); const cell = /([A-Z]+)(\d+)/.exec(rg.split('!').pop()); const col = cell ? cell[1].charCodeAt(0) - 65 : 0; const row0 = cell ? +cell[2] - 1 : 0;
+      if (method === 'GET') return json({ range: `Sheet1!A${row0 + 1}:Z`, values: x.grid.slice(row0).map((r) => r.slice(col)) });
+      const b = JSON.parse(await bodyText(init)); if (u.searchParams.get('valueInputOption') !== 'USER_ENTERED') return gerr(400, 'badInput', 'valueInputOption');
+      if (sm[3]) { const start = x.grid.length; x.grid.push(...b.values.map((r) => [...r])); return json({ updates: { updatedRange: `Sheet1!A${start + 1}:Z${x.grid.length}`, updatedRows: b.values.length } }); }
+      b.values.forEach((r, i) => { const row = x.grid[row0 + i] = x.grid[row0 + i] || []; r.forEach((v, j) => { row[col + j] = v; }); });
+      return json({ updatedRange: rg, updatedCells: b.values.reduce((n, r) => n + r.length, 0) });
+    }
     if (p === '/drive/v3/about') return json({ user: { emailAddress: email, displayName: 'Owner' } });
     if (p === '/drive/v3/files' && method === 'GET') {
       let pred; try { pred = compile(String(u.searchParams.get('q') || 'trashed = false').replace(/'root' in parents/g, "'myroot' in parents")); } catch (e) { return gerr(400, 'invalidQuery', e.message); }

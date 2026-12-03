@@ -13,6 +13,7 @@ Start with the [README](../README.md) in the root. A coding agent should start w
 | [PUSH.md](PUSH.md) | Web push notifications on the phone. |
 | [BACKUP.md](BACKUP.md) | The optional nightly encrypted off-site backup to Proton Drive. |
 | [ENCRYPTION.md](ENCRYPTION.md) | What is encrypted, the key, restore on a new server, key rotation. |
+| [ROUTINES.md](ROUTINES.md) | Routines ("שגרות"): standing jobs set up in a chat, on a schedule or on new mail; Google Sheets. |
 | [TRASH.md](TRASH.md) | The recycle bin: what goes there and how it is restored. |
 | [WRITING-STYLES.md](WRITING-STYLES.md) | The rules of a writing style, the resolver and the gate. |
 | [PRIORITY-RULES.md](PRIORITY-RULES.md) | The owner's rules for how important a task made from a mail is: the levels, the conditions and how each is detected, the lock, the re-evaluation. |

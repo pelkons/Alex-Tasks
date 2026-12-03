@@ -1,5 +1,5 @@
-const CACHE = 'mesimot-v11';
-const SHELL = ['/assets/app.css', '/assets/app.js', '/assets/sha256.js', '/assets/layout.js', '/assets/push.js', '/assets/taskview.js', '/assets/approvals.js', '/assets/badge-96.png', '/assets/vendor/alpine.min.js', '/assets/vendor/heebo-400.ttf', '/assets/vendor/heebo-500.ttf', '/assets/vendor/heebo-700.ttf', '/assets/icon-192.png', '/assets/logo-64.png', '/assets/favicon-32.png'];
+const CACHE = 'mesimot-v12';
+const SHELL = ['/assets/app.css', '/assets/app.js', '/assets/sha256.js', '/assets/layout.js', '/assets/push.js', '/assets/taskview.js', '/assets/approvals.js', '/assets/routines.js', '/assets/badge-96.png', '/assets/vendor/alpine.min.js', '/assets/vendor/heebo-400.ttf', '/assets/vendor/heebo-500.ttf', '/assets/vendor/heebo-700.ttf', '/assets/icon-192.png', '/assets/logo-64.png', '/assets/favicon-32.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

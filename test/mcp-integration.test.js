@@ -242,6 +242,19 @@ test('the real MCP server against the real API: every tool is called for real', 
       const r = (await ok(name, args)).json;
       assert.equal(r.available, false, `${name}: ${JSON.stringify(r)}`); assert.match(r.reason_he, /Google Drive/);
     }
+    // sheets: read answers like drive_read; writing outside the owner's chat or his routine is refused
+    { const r = (await ok('sheet_read', { path: 'בטיחות/ביקורים' })).json; assert.equal(r.available, false, JSON.stringify(r)); }
+    await refused('sheet_create', { name: 'ביקורים' }, /The server refused \(HTTP 403\)/);
+    await refused('sheet_write', { path: 'בטיחות/ביקורים', rows: [['2026-12-10']] }, /The server refused \(HTTP 403\)/);
+    // routines: the agent reads them and fills the spec (who may turn one on: test/routines.test.js)
+    const rt = (await app.inject({ method: 'POST', url: '/api/routines', headers: hdr, payload: {} })).json();
+    if (rt.id) {
+      assert.ok((await ok('routine_show', {})).json.items.some((x) => x.id === rt.id));
+      await ok('routine_set', { id: rt.id, title: 'מעקב בטיחות', schedule: { kind: 'monthly', nth: 2, weekday: 4, time: '14:00' } });
+      assert.match((await ok('routine_show', { id: rt.id })).json.schedule_he, /חמישי/);
+      await refused('routine_set', { id: rt.id, status: 'active' }, /HTTP 400.*השגרה/); // a draft without instructions cannot be turned on
+      await refused('routine_run', { id: rt.id }, /HTTP 4\d\d/);
+    } else { called.add('routine_show'); called.add('routine_set'); called.add('routine_run'); assert.fail('routine create: ' + JSON.stringify(rt)); }
 
     // the assistant's own changes are logged as the assistant, like the CLI
     const actors = db.prepare("SELECT DISTINCT actor_id FROM events WHERE entity='task' AND action='create'").all();

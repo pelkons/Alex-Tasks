@@ -107,6 +107,8 @@ const USAGE = `mesimot <command>
   outbox draft --kind meeting --to "a@b.com, c@d.com" [--cc optional@x.com] --subject S --start "DD/MM/YYYY HH:mm" [--duration 60] [--location X] [--repeat weekly [--days wed,thu] [--until DD/MM/YYYY | --count N] [--interval 2]] [--body TEXT]   (a real Outlook MEETING INVITE with attendees; body optional)
   drive status [job] | save <fileid,..> [--project P --subfolder S --name N] | list [path] [--project P] | mkdir <path> | move <path> --to <folder> | rename <path> --name N | delete <path> | cancel <job>   (the owner's work folder (OneDrive...): ONLY when he asks; delete asks him with a card)
   drive read <path> [--project P --offset N --max N] | search "<words>" [--project P --names-only --limit N]   (read-only, Google Drive: the text of a document, a search in the work folder)
+  sheet create --name N [--project P | --dir D] [--headers "a,b,c"] | read <path>|--id ID [--project P --range "A1:F50"] | append <path>|--id ID --rows '[["..",".."]]' [--tab T] | update <path>|--id ID --range "B5:C5" --rows '[[..]]'   (Google Sheets in the work folder; writing: the owner's request or his routine)
+  routine list | show <id> | log <id> | set <id> [--title T --instructions "..." --schedule '<json>|none' --mail '<json>|none' --outputs "..." --mode auto|first|ask --status active|paused] | state <id> --text "..." | run <id>   (the owner's standing jobs "שגרות")
   confirm task-delete <id> | project-delete <project> --tasks move:<project>|unassign|delete | person-delete <id> | protocol-delete <id>   (asks the owner with two buttons; his "yes" moves it to the recycle bin)
   trash list [--kind task|project|person|protocol|calendar|chat|filter] | restore <trash id> | delete <trash id> | empty   (recycle bin; delete and empty are PERMANENT: they ask the owner like confirm)
   filter list|add|preview|delete|enable|disable   (owner mail filters: --sender/--domain/--text/--regex --action delete|skip|fyi|task [--project P] [--earlier])  filter earlier <id> [--apply]
@@ -401,6 +403,33 @@ async function main() {
         const r = require('child_process').spawnSync(process.execPath, [require('path').join(__dirname, 'mesimot-runner'), ...args], { stdio: 'inherit' });
         process.exit(r.status ?? 2); }
       fail('usage: style for|check|feedback|list|show|suggest|analyse|try'); }
+    case 'sheet': { // GOOGLE SHEETS in the work folder (lib/drive-google.js): read any time; create and write only for the owner's request or his routine
+      const ref = { ...(opt.id ? { id: String(opt.id) } : {}), ...(arg ? { path: arg } : {}), ...(opt.project ? { project: opt.project } : {}) };
+      const rowsOf = () => { if (!opt.rows || opt.rows === true) fail('--rows is required: a JSON array of rows, e.g. \'[["2026-12-10","ביקור"]]\''); try { const v = JSON.parse(opt.rows); return Array.isArray(v[0]) ? v : [v]; } catch { fail('--rows must be JSON, e.g. \'[["a","b"],["c","d"]]\''); } };
+      if (sub === 'create') { if (!opt.name || opt.name === true) fail('usage: sheet create --name "..." [--project P | --dir "folder"] [--headers "a,b,c"]'); return out(await api('POST', '/api/sheets/create', { name: opt.name, ...pick(opt, ['project', 'dir', 'headers']) })); }
+      if (!ref.id && !ref.path) fail(`usage: sheet ${sub || 'read'} <path> | --id ID`);
+      if (sub === 'read') return out(await api('POST', '/api/sheets/read', { ...ref, ...(opt.range ? { range: opt.range } : {}), ...(opt.max ? { max_rows: +opt.max } : {}) }));
+      if (sub === 'append') return out(await api('POST', '/api/sheets/append', { ...ref, rows: rowsOf(), ...(opt.tab ? { tab: opt.tab } : {}) }));
+      if (sub === 'update') { if (!opt.range || opt.range === true) fail('usage: sheet update <path>|--id ID --range "B5:C5" --rows \'[["..",".."]]\''); return out(await api('POST', '/api/sheets/update', { ...ref, range: opt.range, rows: rowsOf() })); }
+      fail('usage: sheet create | read | append | update'); }
+    case 'routine': { // THE OWNER'S STANDING JOBS "שגרות" (lib/routines.js): the spec is written in the routine's chat; its runs keep their notes with `state`
+      const id = arg;
+      if (sub === 'list' || !sub) return out(await api('GET', '/api/routines'));
+      if (!id) fail(`usage: routine ${sub} <id>`);
+      if (sub === 'show') return out(await api('GET', `/api/routines/${id}`));
+      if (sub === 'log') return out(await api('GET', `/api/routines/${id}/runs${opt.limit ? '?limit=' + +opt.limit : ''}`));
+      if (sub === 'run') return out(await api('POST', `/api/routines/${id}/run`, {}));
+      if (sub === 'state') { if (opt.text === undefined || opt.text === true) fail('usage: routine state <id> --text "..." (the whole text, replaces the old one)'); return out(await api('PATCH', `/api/routines/${id}`, { state: opt.text })); }
+      if (sub === 'set') {
+        const b = pick(opt, ['title', 'instructions', 'outputs', 'mode']);
+        if (opt.schedule !== undefined) b.schedule = opt.schedule === true || opt.schedule === 'none' ? null : opt.schedule;
+        if (opt.mail !== undefined) b.mail_rule = opt.mail === true || opt.mail === 'none' ? null : opt.mail;
+        if (opt.state !== undefined) b.state = opt.state === true ? '' : opt.state;
+        if (opt.status) b.status = opt.status;
+        if (!Object.keys(b).length) fail('usage: routine set <id> --title | --instructions | --schedule | --mail | --outputs | --mode | --status');
+        return out(await api('PATCH', `/api/routines/${id}`, b));
+      }
+      fail('usage: routine list | show | log | set | state | run'); }
     case 'drive': { // THE WORK FOLDER (OneDrive / Google Drive / Dropbox / a folder; done by its executor: Alex Link or Google Drive): writes ONLY when the owner asks in the chat. Paths are relative to
       // the work folder (or to the project folder with --project). delete only posts a confirmation card. The owner gets one chat line with each result.
       const P = pick(opt, ['project']);

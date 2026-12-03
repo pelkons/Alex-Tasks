@@ -60,6 +60,7 @@ function app() {
   return {
     push: MesimotPush.state(), ...MesimotPush.methods,
     ap: MesimotApprovals.state(), ...MesimotApprovals.methods, // the "הצעות" screen (assets/approvals.js)
+    rt: MesimotRoutines.state(), ...MesimotRoutines.methods, // the "שגרות" screen (assets/routines.js)
     tv: MesimotTaskView.state(), ...MesimotTaskView.methods, // the second task view (assets/taskview.js), Settings "תצוגת משימות חדשה" // web push on this device (assets/push.js)
     ready: false, boot: { statuses: [], priorities: [], people: [], projects: [], today: '' },
     route: { name: 'dash', id: null }, dash: null, dashErr: '', dashTab: (() => { try { return localStorage.getItem('dashTab') || 'overdue'; } catch (e) { return 'overdue'; } })(), dashMore: false, dashPast: false, dashAllProj: false, dashFeedAll: false, dashHov: -1, tasks: [], overdue: [], openTasks: [], attention: [], detail: null, detailError: '',
@@ -187,6 +188,8 @@ function app() {
       if (path === '/archive') return { name: 'archive', id: null };
       if (path === '/trash') return { name: 'trash', id: null };
       if (path === '/approvals') return { name: 'approvals', id: null };
+      if (path === '/routines') return { name: 'routines', id: null };
+      if ((m = /^\/routines\/(\d+)$/.exec(path))) return { name: 'routines', id: +m[1] };
       return { name: 'dash', id: null };
     },
     go(path, replace) {
@@ -219,6 +222,7 @@ function app() {
         else if (r.name === 'archive') { await this.loadBoot(); await this.loadArchive(); }
         else if (r.name === 'trash') { await this.loadBoot(); await this.loadBin(); }
         else if (r.name === 'approvals') { await this.loadBoot(); await this.apLoad(); }
+        else if (r.name === 'routines') { await this.loadBoot(); if (r.id) { if (!prev || prev.name !== 'routines' || prev.id !== r.id) this.rt.cur = null; await this.rtOpen(r.id); } else { clearInterval(this.rt.poll); await this.rtLoad(); } }
         else if (r.name === 'search') { const q = new URLSearchParams(location.search).get('q'); if (q) this.sq.q = q; await this.loadBoot(); if (this.sq.q) this.runSearch(); }
         else if (r.name === 'mail') await this.mailEnter(prev);
         else if (r.name === 'email') { this.mailThreadOpen = null; await this.loadEmail(r.id); }
@@ -664,7 +668,7 @@ function app() {
     startPurgeTimer() { if (this._pt) return; this._pt = setInterval(() => { this.purgeTick++; if (!this.purgeLeft()) { clearInterval(this._pt); this._pt = null; } }, 1000); },
     showBinBar(r, title) { if (!r || !r.trash_id) return; this.purgeUndo = { token: r.trash_id, title: title || r.title || '', until: Date.now() + 12000 }; this.startPurgeTimer(); },
     binKeepText() { const d = this.boot && this.boot.trash_days !== undefined ? +this.boot.trash_days : 60; return d > 0 ? `אפשר לשחזר מהסל במשך ${d} ימים.` : 'אפשר לשחזר מהסל.'; },
-    confirmDone(c) { const r = c && c.result; if (!r) return 'בוצע.'; if (r.choice_label) return 'נבחר: ' + String(r.choice_label).replace(/\s*\(.*$/, '') + (r.by === 'timeout' ? ' (אחרי 7 ימים בלי תשובה)' : '') + '.'; if (r.trash_id) return this.restoredBins[r.trash_id] ? 'הועבר לסל ושוחזר.' : 'הועבר לסל.'; if (r.purged !== undefined) return 'נמחק סופית.'; return 'בוצע.'; },
+    confirmDone(c) { const r = c && c.result; if (!r) return 'בוצע.'; if (r.approved) return 'אושר, אלכס מבצע.'; if (r.choice_label) return 'נבחר: ' + String(r.choice_label).replace(/\s*\(.*$/, '') + (r.by === 'timeout' ? ' (אחרי 7 ימים בלי תשובה)' : '') + '.'; if (r.trash_id) return this.restoredBins[r.trash_id] ? 'הועבר לסל ושוחזר.' : 'הועבר לסל.'; if (r.purged !== undefined) return 'נמחק סופית.'; return 'בוצע.'; },
     canRestore(c) { return !!(c && c.status === 'yes' && c.result && c.result.trash_id && !this.restoredBins[c.result.trash_id]); },
     async confirmPurge() {
       const t = this.purgeDlg?.t; if (!t) return;

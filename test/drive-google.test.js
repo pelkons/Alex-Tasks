@@ -333,6 +333,34 @@ test('the site routes: the owner\'s session only for the Google settings; the ca
   await app.close();
 });
 
+test('Google Sheets: created in a project folder with headers, never twice; rows added and cells changed as typed; read back; only sheets below the root; a disabled API says how to enable it', async () => {
+  const L = lib(); await ready(L);
+  const p = project(L, 'מגדל הים');
+  let r = await L.drive.sheetCreate(L.owner, { project: p, dir: 'בטיחות', name: 'ביקורי בטיחות', headers: 'תאריך, סוג, סטטוס' });
+  assert.equal(r.created, true); assert.equal(r.path, 'מגדל הים/בטיחות/ביקורי בטיחות'); assert.deepEqual(r.headers, ['תאריך', 'סוג', 'סטטוס']);
+  const again = await L.drive.sheetCreate(L.owner, { project: p, dir: 'בטיחות', name: 'ביקורי בטיחות' });
+  assert.equal(again.exists, true); assert.equal(again.id, r.id, 'the same name is the same sheet, not a second one');
+  r = await L.drive.sheetAppend(L.owner, { project: p, path: 'בטיחות/ביקורי בטיחות', rows: [['2026-11-12', 'חודשי', 'בוצע'], ['2026-12-10', 'חודשי', 'מתוכנן']] });
+  assert.equal(r.appended, 2);
+  r = await L.drive.sheetUpdate(L.owner, { id: again.id, range: 'C3', rows: '[["בוצע"]]' }); assert.equal(r.updated_cells, 1);
+  r = await L.drive.sheetRead(L.owner, { path: 'מגדל הים/בטיחות/ביקורי בטיחות' });
+  assert.deepEqual(r.rows, [['תאריך', 'סוג', 'סטטוס'], ['2026-11-12', 'חודשי', 'בוצע'], ['2026-12-10', 'חודשי', 'בוצע']]); assert.deepEqual(r.tabs, ['Sheet1']);
+  // the assistant outside the owner's chat or his routine: read yes, write no
+  const bg = { owner: false, run: 5, chat: false };
+  assert.equal((await L.drive.sheetRead(bg, { id: again.id })).rows.length, 3);
+  await assert.rejects(() => L.drive.sheetAppend(bg, { id: again.id, rows: [['x']] }), (e) => e.status === 403);
+  await assert.rejects(() => L.drive.sheetCreate(bg, { name: 'x' }), (e) => e.status === 403);
+  // not a sheet, outside the root, a bad range, no rows
+  L.fake.add({ name: 'notes.txt', parents: [L.fake.byName('Work').id], content: 'x' });
+  await assert.rejects(() => L.drive.sheetRead(L.owner, { path: 'notes.txt' }), (e) => e.extra && e.extra.code === 'not_sheet');
+  const out = L.fake.add({ name: 'private', mimeType: 'application/vnd.google-apps.spreadsheet', parents: [L.fake.byName('Private').id] });
+  await assert.rejects(() => L.drive.sheetRead(L.owner, { id: out.id }), (e) => e.status === 403 && e.extra.code === 'outside_root');
+  await assert.rejects(() => L.drive.sheetUpdate(L.owner, { id: again.id, range: 'a!b!c', rows: [['x']] }), (e) => e.extra && e.extra.code === 'bad_range');
+  await assert.rejects(() => L.drive.sheetAppend(L.owner, { id: again.id, rows: [] }), /חסרות שורות/);
+  L.fake.sheetsOff = true;
+  await assert.rejects(() => L.drive.sheetRead(L.owner, { id: again.id }), (e) => e.extra && e.extra.code === 'sheets_disabled' && /Google Sheets API[\s\S]*console\.developers\.google\.com\/apis\/api\/sheets\.googleapis\.com/.test(e.message));
+});
+
 test('helpers: numbered names like Alex Link, Drive query strings escaped', () => {
   assert.equal(G.numbered('a.pdf', 2), 'a (2).pdf'); assert.equal(G.numbered('archive.tar.gz', 3), 'archive.tar (3).gz'); assert.equal(G.numbered('folder.v2', 2, true), 'folder.v2 (2)'); assert.equal(G.numbered('.env', 2), '.env (2)');
   assert.equal(G.freeName('a.pdf', ['A.PDF', 'a (2).pdf']), 'a (3).pdf');

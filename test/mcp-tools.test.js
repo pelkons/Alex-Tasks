@@ -68,6 +68,12 @@ const CASES = {
   drive_cancel: [{ id: 7 }, [{ m: 'POST', url: '/api/drive/jobs/7/cancel', body: {} }]],
   drive_read: [{ project: 'Tower', path: 'plans/a.docx', offset: 20000 }, [{ m: 'POST', url: '/api/drive/read', body: { path: 'plans/a.docx', project: 'Tower', offset: 20000 } }]],
   drive_search: [{ q: 'permit', names_only: true }, [{ m: 'POST', url: '/api/drive/search', body: { q: 'permit', names_only: true } }]],
+  sheet_create: [{ name: 'Visits', project: 'Tower', headers: 'date, kind' }, [{ m: 'POST', url: '/api/sheets/create', body: { name: 'Visits', project: 'Tower', headers: ['date', 'kind'] } }]],
+  sheet_read: [{ path: 'safety/Visits', range: 'A1:C9' }, [{ m: 'POST', url: '/api/sheets/read', body: { path: 'safety/Visits', range: 'A1:C9' } }]],
+  sheet_write: [{ id: 'abc', rows: [['2026-12-10', 'monthly']] }, [{ m: 'POST', url: '/api/sheets/append', body: { id: 'abc', rows: [['2026-12-10', 'monthly']] } }]],
+  routine_show: [{ id: 3 }, [{ m: 'GET', url: '/api/routines/3' }]],
+  routine_set: [{ id: 3, title: 'Safety', schedule: { kind: 'weekly', days: [4], time: '14:00' }, mail: 'none', state: 'sheet abc' }, [{ m: 'PATCH', url: '/api/routines/3', body: { title: 'Safety', state: 'sheet abc', schedule: { kind: 'weekly', days: [4], time: '14:00' }, mail_rule: null } }]],
+  routine_run: [{ id: 3 }, [{ m: 'POST', url: '/api/routines/3/run', body: {} }]],
   style_check: [{ to: 'a@x.example', body: 'B' }, [{ m: 'POST', url: '/api/styles/check', body: { to: 'a@x.example', body: 'B' } }]],
   confirm: [{ kind: 'project_delete', id: 'Tower', tasks: 'move:Park' }, [{ m: 'POST', url: '/api/confirm', body: { kind: 'project_delete', id: 'Tower', payload: { tasks: 'move:Park' } } }]],
   trash_restore: [{ id: 7 }, [{ m: 'POST', url: '/api/trash/7/restore', body: {} }]],
@@ -161,6 +167,12 @@ const BAD = {
   drive_cancel: [{}, /"id" is required/],
   drive_read: [{ project: 'Tower' }, /"path" is required/],
   drive_search: [{ q: 'x', limit: 99 }, /"limit" must be at most 50/],
+  sheet_create: [{ project: 'Tower' }, /"name" is required/],
+  sheet_read: [{ range: 'A1' }, /"path" or "id" is required/],
+  sheet_write: [{ path: 'x' }, /"rows" is required/],
+  routine_show: [{ id: 'x' }, /"id" must be an integer/],
+  routine_set: [{ id: 1, mode: 'fast' }, /"mode" must be one of/],
+  routine_run: [{}, /"id" is required/],
   style_check: [{ to: 'a' }, /"body" is required/],
   confirm: [{ kind: 'task_delete' }, /"id" is required for kind "task_delete"/],
   trash_restore: [{ id: 'x' }, /"id" must be an integer/],
@@ -217,7 +229,7 @@ test('every tool has a name, a short description, a schema, an example valid for
     const v = validateArgs(t, t.example, {}); assert.ok(v.ok, `${t.name} example: ${v.error}`);
     assert.ok(!('required' in t.schema) || t.schema.required.every((k) => k in t.schema.properties), `${t.name}: required names unknown properties`);
   }
-  assert.ok(TOOLS.length >= 70 && TOOLS.length <= 90, `about 75 tools with full parity, got ${TOOLS.length}`);
+  assert.ok(TOOLS.length >= 80 && TOOLS.length <= 100, `about 95 tools with full parity, got ${TOOLS.length}`);
 });
 
 test('coverage: every tool has a call test and a refusal test', () => {

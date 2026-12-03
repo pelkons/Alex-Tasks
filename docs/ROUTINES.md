@@ -1,0 +1,61 @@
+# Routines ("שגרות")
+
+A routine is a standing job the owner gives the assistant: "watch every safety mail, file the reports in the project folders and keep a sheet of the
+inspector's visits", "every second Thursday at 14:00 send me ...". Code: `lib/routines.js` (the model, schedules, the mail rule), `lib/runner.js`
+(`routinesTick`, `runRoutine`, `routinePrompt`), the screen `public/partials/routines.html` + `public/assets/routines.js`.
+
+## Setting one up
+
+The "שגרות" tab lists the routines. "שגרה חדשה" makes a draft and opens its page. The page has its own chat (scope `routine:ID`): the owner says what he
+wants, the assistant asks short questions and saves the spec as it becomes clear (`mesimot routine set ID --title --instructions --schedule --mail --outputs`).
+It may also prepare a Google Sheet (`mesimot sheet create`) and folders, and keeps its own notes for the later runs (`mesimot routine state ID --text`).
+
+The spec:
+
+* **instructions**: the full Hebrew text the later runs follow (they see only it, the notes and the new items).
+* **schedule** (optional, Asia/Jerusalem): `{"kind":"daily","time":"08:00","days":[0,1,2,3,4]}`, `{"kind":"weekly","days":[4],"time":"14:00"}`,
+  `{"kind":"monthly","nth":2,"weekday":4,"time":"14:00"}` (the 2nd Thursday; `nth: -1` = the last), `{"kind":"monthly","day":31,"time":"09:00"}` (a short
+  month: its last day), `{"kind":"hourly","every":2,"from":"08:00","to":"18:00"}`. Any kind takes `"months":[1,4,7,10]` (quarterly).
+* **mail rule** (optional): `{"words":[...],"from":[...],"projects":[ids],"exclude":[...],"include_sent":false}`. Every group that is given must match; words
+  are searched in the subject, the body and the attachment names. Mail that arrived before the routine was turned on is not collected.
+* **outputs**: one line for the page (where the results go).
+
+## Who decides what
+
+The **owner** chooses the work mode and turns the routine on or off (the buttons on the page; the assistant only when he says so in that chat):
+
+| Mode | What a run does |
+|---|---|
+| אוטומטי (`auto`) | The work, straight away. |
+| ריצה ראשונה איתי (`first`) | The first run only plans and waits for his "כן, לבצע"; after that run worked the mode becomes `auto`. |
+| תמיד לשאול (`ask`) | Every run plans and waits. |
+
+A **plan** run is read-only in code: while a run with trigger `routine_plan` is open the server refuses every non-GET call of the assistant except the
+read-only POSTs (`drive/list|read|search`, `sheets/read`). Its final answer becomes a confirmation card (main chat, Telegram, and the runs list on the page);
+"yes" lets the next tick execute exactly that plan; "no" rejects it.
+
+In a working run (`routine`) the routine is the owner's request: it may save to the work folder and write sheets (`CHAT_TRIGGERS` in `lib/drive.js`), and its
+messages reach the main chat and Telegram with a link to the routine. It may change only its notes, never the spec. It never sends mail and never deletes.
+
+## When it runs
+
+Every 30 seconds the runner collects matching mail, then starts what is due, most urgent first: an approved plan, "הרץ עכשיו", the schedule, collected mail
+(once nothing new came for 10 minutes, at most an hour after the first). One run per routine at a time; a scheduled run while a plan still waits, or missed by
+more than a day (the server was down), is recorded as skipped.
+
+## Google Sheets
+
+`mesimot sheet create|read|append|update` (MCP `sheet_create`, `sheet_read`, `sheet_write`), Google Drive only, below the work folder. Cells are written as
+typed (`USER_ENTERED`). The Google Cloud project of the Drive connection needs the **Google Sheets API** enabled once; until then the calls answer with
+`sheets_disabled` and the console link.
+
+## Routes
+
+| Route | Who |
+|---|---|
+| `GET /api/routines`, `GET /api/routines/:id`, `GET /api/routines/:id/runs` | anyone signed in |
+| `POST /api/routines`, `POST /api/routines/:id/status`, `/run`, `/restore`, `DELETE /api/routines/:id` | the owner (his session, the CLI by hand, or the assistant in his chat) |
+| `PATCH /api/routines/:id` | the spec; `mode` / `status` only the owner; in a routine run only `state` |
+| `POST /api/sheets/create|read|append|update` | read any run; write the owner's chat or a routine run |
+
+Tests: `test/routines.test.js`, the sheets part of `test/drive-google.test.js`.

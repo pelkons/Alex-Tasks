@@ -8,7 +8,7 @@ With Google Drive no PC has to be on. The server talks to Google with the owner'
 
 ## Setup (once)
 
-1. In the [Google Cloud console](https://console.cloud.google.com/) create a project (any name) and enable the **Google Drive API** for it.
+1. In the [Google Cloud console](https://console.cloud.google.com/) create a project (any name) and enable the **Google Drive API** for it (and the **Google Sheets API** for the routines' sheets, [ROUTINES.md](ROUTINES.md)).
 2. OAuth consent screen: user type **External**, publishing status **In production** (in "Testing" Google expires the refresh token after 7 days). Add the scope
    `https://www.googleapis.com/auth/drive`. As long as the app is not verified Google shows an "unverified app" warning on the consent screen: it is your own app, continue.
 3. Credentials → Create credentials → **OAuth client ID**, application type **Web application**. Authorized redirect URI:
