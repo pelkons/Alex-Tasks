@@ -109,10 +109,16 @@ function createFakeGoogle({ email = 'owner@mail.example', clientId = 'test-clien
     // Google Sheets v4 (only the calls lib/drive-google.js makes): tab titles, values get / put (A1 ranges on the first tab) and append
     if (u.host === 'sheets.googleapis.com') {
       if (f.sheetsOff) return new Response(JSON.stringify({ error: { code: 403, message: 'Google Sheets API has not been used in project 123 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/sheets.googleapis.com/overview?project=123 then retry.', status: 'PERMISSION_DENIED', details: [{ reason: 'SERVICE_DISABLED' }] } }), { status: 403, headers: { 'content-type': 'application/json' } });
-      const sm = /^\/v4\/spreadsheets\/([^/]+)(?:\/values\/(.+?))?(:append)?$/.exec(p);
+      const sm = /^\/v4\/spreadsheets\/([^/:]+)(?:\/values\/(.+?))?(:append|:batchUpdate)?$/.exec(p);
       const x = sm && files.get(decodeURIComponent(sm[1])); if (!x || x.mimeType !== 'application/vnd.google-apps.spreadsheet') return gerr(404, 'notFound', 'Requested entity was not found.');
       x.grid = x.grid || []; f.sheetCalls = (f.sheetCalls || 0) + 1;
-      if (!sm[2]) return json({ sheets: [{ properties: { title: 'Sheet1', gridProperties: { rowCount: 1000, columnCount: 26 } } }] });
+      x.tab = x.tab || { sheetId: 0, title: 'Sheet1', rightToLeft: false, gridProperties: { rowCount: 1000, columnCount: 26 } };
+      if (sm[3] === ':batchUpdate') { // the direction, the locale, the header row
+        const b = JSON.parse(await bodyText(init)); x.batch = (x.batch || []).concat(b.requests);
+        for (const q of b.requests) { const sp = q.updateSheetProperties; if (sp && sp.properties.sheetId === 0 && sp.fields === 'rightToLeft') x.tab.rightToLeft = sp.properties.rightToLeft; if (q.updateSpreadsheetProperties) x.locale = q.updateSpreadsheetProperties.properties.locale; }
+        return json({ replies: [] });
+      }
+      if (!sm[2]) return json({ sheets: [{ properties: { ...x.tab } }] });
       const rg = decodeURIComponent(sm[2]); const cell = /([A-Z]+)(\d+)/.exec(rg.split('!').pop()); const col = cell ? cell[1].charCodeAt(0) - 65 : 0; const row0 = cell ? +cell[2] - 1 : 0;
       if (method === 'GET') return json({ range: `Sheet1!A${row0 + 1}:Z`, values: x.grid.slice(row0).map((r) => r.slice(col)) });
       const b = JSON.parse(await bodyText(init)); if (u.searchParams.get('valueInputOption') !== 'USER_ENTERED') return gerr(400, 'badInput', 'valueInputOption');

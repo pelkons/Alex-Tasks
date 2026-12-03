@@ -338,6 +338,8 @@ test('Google Sheets: created in a project folder with headers, never twice; rows
   const p = project(L, 'מגדל הים');
   let r = await L.drive.sheetCreate(L.owner, { project: p, dir: 'בטיחות', name: 'ביקורי בטיחות', headers: 'תאריך, סוג, סטטוס' });
   assert.equal(r.created, true); assert.equal(r.path, 'מגדל הים/בטיחות/ביקורי בטיחות'); assert.deepEqual(r.headers, ['תאריך', 'סוג', 'סטטוס']);
+  { const x = L.fake.files.get(r.id); assert.equal(x.tab.rightToLeft, true, 'a Hebrew sheet reads right to left'); assert.equal(x.locale, 'iw_IL');
+    assert.ok(x.batch.some((q) => q.repeatCell && q.repeatCell.cell.userEnteredFormat.textFormat.bold), 'a bold header row'); }
   const again = await L.drive.sheetCreate(L.owner, { project: p, dir: 'בטיחות', name: 'ביקורי בטיחות' });
   assert.equal(again.exists, true); assert.equal(again.id, r.id, 'the same name is the same sheet, not a second one');
   r = await L.drive.sheetAppend(L.owner, { project: p, path: 'בטיחות/ביקורי בטיחות', rows: [['2026-11-12', 'חודשי', 'בוצע'], ['2026-12-10', 'חודשי', 'מתוכנן']] });
@@ -350,6 +352,13 @@ test('Google Sheets: created in a project folder with headers, never twice; rows
   assert.equal((await L.drive.sheetRead(bg, { id: again.id })).rows.length, 3);
   await assert.rejects(() => L.drive.sheetAppend(bg, { id: again.id, rows: [['x']] }), (e) => e.status === 403);
   await assert.rejects(() => L.drive.sheetCreate(bg, { name: 'x' }), (e) => e.status === 403);
+  // an older Hebrew sheet made left to right: the owner's or a routine's read or write turns it; a background read does not write
+  const old = L.fake.add({ name: 'ישן', mimeType: 'application/vnd.google-apps.spreadsheet', parents: [L.fake.byName('Work').id] });
+  old.grid = [['תאריך', 'פרויקט']];
+  await L.drive.sheetRead(bg, { id: old.id }); assert.equal(old.tab.rightToLeft, false);
+  await L.drive.sheetRead(L.owner, { id: old.id }); assert.equal(old.tab.rightToLeft, true);
+  const en = L.fake.add({ name: 'Costs', mimeType: 'application/vnd.google-apps.spreadsheet', parents: [L.fake.byName('Work').id] });
+  await L.drive.sheetAppend(L.owner, { id: en.id, rows: [['a', 1]] }); assert.equal(en.tab.rightToLeft, false, 'an English sheet stays as it is');
   // not a sheet, outside the root, a bad range, no rows
   L.fake.add({ name: 'notes.txt', parents: [L.fake.byName('Work').id], content: 'x' });
   await assert.rejects(() => L.drive.sheetRead(L.owner, { path: 'notes.txt' }), (e) => e.extra && e.extra.code === 'not_sheet');
