@@ -279,6 +279,7 @@ test('the owner wrote his steps on the page: a minute later Alex sums up in the 
   assert.equal(v.mail_since, '2024-01-01'); assert.equal(v.schedule_he, 'ימים א׳,ד׳ ב-08:00');
   const msgs = db.prepare("SELECT * FROM chat_messages WHERE scope_ref=?").all(`routine:${r.id}`);
   assert.equal(msgs.length, 1); assert.equal(msgs[0].author, 'claude'); assert.equal(msgs[0].scope, 'entity'); assert.equal(msgs[0].tg_sent, 1); assert.equal(msgs[0].in_main, null);
+  assert.match(v.understood, /^הבנתי/, 'shown on the page too'); assert.ok(v.understood_at);
   assert.match(msgs[0].text, /^הבנתי/); assert.doesNotMatch(msgs[0].text, /\?|WORDS/, 'a summary, not a question that would hold the routine back');
   assert.equal(db.prepare('SELECT COUNT(*) n FROM chat_messages WHERE scope_ref IS NULL').get().n, 0, 'nothing in the main chat');
   assert.deepEqual(rt.stepsReadDue(later()), [], 'read once');

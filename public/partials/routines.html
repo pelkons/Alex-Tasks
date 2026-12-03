@@ -126,6 +126,12 @@
         </ol>
       </div>
 
+      <!-- what Alex understood from the owner's steps (lib/routines.js setStepsRead): the same text is in the routine's chat, where he answers him -->
+      <div class="sect rt-card2 rt-und" x-show="rt.cur.understood" data-test="rt-understood">
+        <h3><span x-text="'מה ' + assistantName() + ' הבין'"></span><span class="muted sm" x-text="rtWhen(rt.cur.understood_at)"></span></h3>
+        <p class="rt-ins sm" x-text="rt.cur.understood" dir="auto"></p>
+      </div>
+
       <!-- disputes: the assistant and the second opinion (Jev) still disagree after his second look; the owner decides -->
       <div class="sect rt-card2 rt-disp" x-show="(rt.cur.disputes||[]).length" data-test="rt-disputes">
         <h3 x-text="'לבירור ('+(rt.cur.disputes||[]).length+')'"></h3>
