@@ -1,5 +1,11 @@
 # Alex Tasks (package and CLI name: mesimot)
 
+> [!CAUTION]
+> **THE FIRST RULE OF THIS PROJECT: CODE FIRST, THE AI ONLY WHERE CODE CANNOT DO IT.**
+> Everything that can be done by a script is done by a script: written in the code, deterministic, tested. The work goes to the assistant (Alex) only where
+> code is impossible or the job really needs an AI (reading and understanding free text, deciding, writing). Before you give the assistant any step, try to do
+> it in code first: collecting, matching, counting, dates, moving files, writing rows, checking results. And whatever the assistant does, code checks it after.
+
 A Hebrew task board that an AI coding agent operates for its owner. This file is the map for any coding agent opened in this repository (Claude Code reads it as `CLAUDE.md`, Gemini CLI as `GEMINI.md`; both are links to this file).
 
 Two different agents use this repository. Do not mix them up:
