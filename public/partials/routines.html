@@ -55,7 +55,18 @@
             <div class="rt-run-h sm"><span class="muted" x-text="rtWhen(x.started_at)"></span><span x-text="rtTrigHe(x.trigger)"></span><b x-text="rtRunHe(x.status)"></b></div>
             <p class="rt-run-t sm" x-show="x.status==='waiting' && x.plan" x-text="x.plan" dir="auto"></p>
             <div class="btnrow" x-show="x.status==='waiting' && x.confirm_id"><button class="btn primary small" @click="rtAnswer(x, true)" :disabled="rt.busy">כן, לבצע</button><button class="btn small" @click="rtAnswer(x, false)" :disabled="rt.busy">לא</button></div>
-            <p class="rt-run-t sm" x-show="x.status!=='waiting' && (x.summary || x.error)" :class="{error: x.status==='error'}" x-text="x.summary || x.error" dir="auto"></p>
+            <p class="rt-run-t sm" x-show="x.status!=='waiting' && x.summary" x-text="x.summary" dir="auto"></p>
+            <p class="rt-run-t sm error" x-show="x.status==='error' && x.error" x-text="x.error" dir="auto"></p>
+            <details class="rt-oc sm" x-show="(x.outcomes||[]).length">
+              <summary x-text="rtOcLine(x)"></summary>
+              <template x-for="o in x.outcomes" :key="o.email_id">
+                <a class="rt-oc-row" :class="'o-'+o.outcome" :href="'/email/'+o.email_id" @click.prevent="go('/email/'+o.email_id)">
+                  <span class="rt-oc-i" x-html="rtIcon(o.outcome==='done' ? 'check' : o.outcome==='skipped' ? 'minus' : 'x')"></span>
+                  <span class="rt-oc-s" x-text="o.subject || ('#'+o.email_id)" dir="auto"></span>
+                  <span class="muted" x-text="o.outcome==='missing' ? 'בלי דיווח' : o.detail" dir="auto"></span>
+                </a>
+              </template>
+            </details>
           </div>
         </template>
       </div>

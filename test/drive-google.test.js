@@ -357,6 +357,15 @@ test('Google Sheets: created in a project folder with headers, never twice; rows
   await assert.rejects(() => L.drive.sheetRead(L.owner, { id: out.id }), (e) => e.status === 403 && e.extra.code === 'outside_root');
   await assert.rejects(() => L.drive.sheetUpdate(L.owner, { id: again.id, range: 'a!b!c', rows: [['x']] }), (e) => e.extra && e.extra.code === 'bad_range');
   await assert.rejects(() => L.drive.sheetAppend(L.owner, { id: again.id, rows: [] }), /חסרות שורות/);
+  // a routine run's write is logged with its range, and the code's check reads it back; a saved path exists or not
+  const rtRun = { owner: false, run: 77, chat: true };
+  await L.drive.sheetAppend(rtRun, { id: again.id, rows: [['2027-01-14', 'רבעוני', 'מתוכנן']] });
+  const w = L.db.prepare('SELECT * FROM sheet_writes WHERE run_id=77').get();
+  assert.equal(w.sheet_id, again.id); assert.match(w.range, /!A4:[A-Z]+4$/); assert.deepEqual(JSON.parse(w.rows), [['2027-01-14', 'רבעוני', 'מתוכנן']]);
+  assert.deepEqual((await L.drive.rangeNow(w.sheet_id, w.range)).rows, [['2027-01-14', 'רבעוני', 'מתוכנן']]);
+  assert.equal(L.db.prepare('SELECT COUNT(*) n FROM sheet_writes').get().n, 1, 'only runs are logged, not the owner');
+  assert.equal((await L.drive.exists('מגדל הים/בטיחות/ביקורי בטיחות')).exists, true);
+  assert.equal((await L.drive.exists('מגדל הים/בטיחות/אין כזה.pdf')).exists, false);
   L.fake.sheetsOff = true;
   await assert.rejects(() => L.drive.sheetRead(L.owner, { id: again.id }), (e) => e.extra && e.extra.code === 'sheets_disabled' && /Google Sheets API[\s\S]*console\.developers\.google\.com\/apis\/api\/sheets\.googleapis\.com/.test(e.message));
 });

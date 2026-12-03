@@ -43,6 +43,31 @@ Every 30 seconds the runner collects matching mail, then starts what is due, mos
 (once nothing new came for 10 minutes, at most an hour after the first). One run per routine at a time; a scheduled run while a plan still waits, or missed by
 more than a day (the server was down), is recorded as skipped.
 
+## Checks after every run
+
+The run is checked by code, not taken on the assistant's word (lib/runner.js `runRoutine`, `verifyRun`).
+
+1. **One line per mail.** The final answer ends with one line for every collected mail: `#ID done: what and where` or `#ID skip: why`. A mail without a line gets one more pass in the same run, and that pass is told what the run already did, so nothing is filed twice. A mail that is still missing counts as forgotten. It goes back to the inbox once, so the next run picks it up, and the run is marked as an error.
+2. **The result is really there.**
+   - Each file the run saved must be a finished save job that exists in the work folder. With Google Drive the code looks the file up; with Alex Link the job's own "done" counts.
+   - Each sheet row the run wrote (table `sheet_writes`) is read back. Plain text must match. Numbers, dates and formulas only need to be present, because Google formats them.
+   - A "done" with nothing visible (no file, no row, no message, no change) is not believed.
+3. **Any problem** makes the run an error and sends the owner a short message with the routine's link.
+
+The per-mail results are kept in `routine_outcomes` and shown under each run on the routine's page. The check is kept in `routine_runs.verify`.
+
+## Weekly summary
+
+On Sunday from 08:00 (Jerusalem) the main chat gets one message about the routines that ran in the last 7 days. For each routine it lists:
+
+- the mail collected;
+- what was done;
+- what was skipped, with the main reasons;
+- what was forgotten;
+- the failed runs.
+
+When no routine ran, nothing is sent (`routinesWeekly`).
+
 ## Google Sheets
 
 `mesimot sheet create|read|append|update` (MCP `sheet_create`, `sheet_read`, `sheet_write`), Google Drive only, below the work folder. Cells are written as

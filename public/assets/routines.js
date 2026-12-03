@@ -14,6 +14,7 @@
     back: '<path d="M9 18l6-6-6-6"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    minus: '<path d="M5 12h14"/>',
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
   const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', skipped: 'דולג', done: 'בוצע' };
@@ -71,6 +72,12 @@
         if (!run.confirm_id || this.rt.busy) return; this.rt.busy = true;
         try { await this.api('POST', `/api/confirm/${run.confirm_id}/answer`, { yes }); this.toast(yes ? 'אושר, אלכס מבצע' : 'בסדר, לא בוצע'); await this.rtOpen(this.rt.cur.id); }
         catch (e) { this.fail(e); } finally { this.rt.busy = false; }
+      },
+      // "3 בוצעו · 1 דולג · ✓ נבדק": the per-mail result of a run and the code's check after it
+      rtOcLine(x) {
+        const n = (k) => (x.outcomes || []).filter((o) => o.outcome === k).length;
+        const v = x.verify || {}; const ok = v.checked && !(v.problems || []).length;
+        return [`${n('done')} בוצעו`, n('skipped') ? `${n('skipped')} דולגו` : '', n('missing') ? `${n('missing')} בלי דיווח` : '', ok ? '✓ נבדק' : ''].filter(Boolean).join(' · ');
       },
       rtLine(r) { return [r.schedule_he, r.mail_he ? 'דואר: ' + r.mail_he : ''].filter(Boolean).join(' · ') || 'עוד לא הוגדר'; },
     },

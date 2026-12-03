@@ -2377,6 +2377,15 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .rt-run.s-ok .rt-run-h b, .rt-run.s-done .rt-run-h b { color: var(--ok); }
 .rt-run-t { margin: 4px 0 0; white-space: pre-wrap; }
 .rt-run .btnrow { display: flex; gap: 8px; margin-top: 6px; }
+.rt-oc { margin-top: 4px; }
+.rt-oc summary { cursor: pointer; color: var(--muted); }
+.rt-oc-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 6px; padding: 3px 0; color: inherit; text-decoration: none; }
+.rt-oc-row > .muted { grid-column: 2; }
+.rt-oc-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-oc-i svg { width: 14px; height: 14px; vertical-align: -2px; }
+.rt-oc-row.o-done .rt-oc-i { color: var(--ok); }
+.rt-oc-row.o-skipped .rt-oc-i { color: var(--muted); }
+.rt-oc-row.o-missing .rt-oc-i { color: var(--danger); }
 .rt-spec summary { cursor: pointer; font-weight: 600; font-size: .95rem; }
 .rt-ins { white-space: pre-wrap; margin: 8px 0 0; max-height: 360px; overflow: auto; }
 .rt-chat .sc-feed { max-height: calc(100vh - 300px); min-height: 200px; }
