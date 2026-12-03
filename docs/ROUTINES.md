@@ -24,11 +24,12 @@ The spec:
   (or none) takes the old mail that still waits back out; mail already handled stays handled. Without a date only mail from the moment it was turned on is
   collected, and a first run does not search for older mail itself.
 * **outputs**: one line for the page (where the results go).
-* **steps** (`steps`, the heart of it): the chain the owner sees as cards on the page: "מתי" (the schedule and the mail rule), then 1, 2, 3 ... Each step is
-  `{"kind": "filter"|"save"|"sheet"|"task", "text": "..."}`; a save step has `folder` (from the work folder's root; a `{…}` part is one folder the run fills
-  in, e.g. `בטיחות/{פרויקט}`) and an optional file-name pattern `name`; a sheet step has `sheet` (path or id) and `columns` in order. The assistant builds the
-  chain from the conversation (`mesimot routine set ID --steps '<json array>'`, the whole chain at once); the owner edits, moves, deletes and adds steps on
-  the page (PATCH `{steps}`). Up to 12; `normSteps` in `lib/routines.js` checks them.
+* **steps** (`steps`, the heart of it): the chain the owner sees as cards on the page: "מתי" (the schedule and the mail rule), then 1, 2, 3 ... A step is
+  ANY action of his work in his own words (`{"text": "..."}` or just the text); it is not bound to a service. A step that files to the work folder may carry
+  `folder` (from the root; a `{…}` part is one folder the run fills in, e.g. `בטיחות/{פרויקט}`) and an optional file-name pattern `name`; a step that writes
+  a sheet may carry `sheet` (path or id) and `columns` in order: then the code checks every run against them. The assistant builds the chain from the
+  conversation (`mesimot routine set ID --steps '<json array>'`, the whole chain at once); the owner edits, moves, deletes and adds steps on the page
+  (tap a step; PATCH `{steps}`). Up to 12; `normSteps` in `lib/routines.js` checks them.
 
 ## Who decides what
 
@@ -44,6 +45,9 @@ The **owner** chooses the work mode and turns the routine on or off (the buttons
 every non-GET call of the assistant except the read-only POSTs `drive/list|read|search`, `sheets/read`, and every chat message). Its final answer is lines
 the code reads (`parsePlan` in `lib/routines.js`), one group per mail:
 `#<email id> SAVE <file id> | <folder from the root> | <name>`, `#<email id> SHEET <sheet> [@<range>] | v ; v`, `#<email id> TASK <title> [| <project>]`,
+`#<email id> DO <what, in Hebrew> | <one command of bin/mesimot>` (any other action: the code runs that command, as the assistant, only from the list
+`DO_ALLOWED` in `lib/routines.js`: task add/update, note add, draft add, calendar add/update, file classify, fact set, drive save/mkdir/move/rename,
+sheet create/append/update, person add/update, project status/profile, outbox draft; never delete, never send, never chat),
 `#<email id> done: ...` / `#<email id> skip: <why>`, and `ASK <question>`, `NOTES <text>`.
 
 Then, before anything is done:
@@ -58,7 +62,7 @@ skipped mail, questions, "נדחו N"; no ids, no markdown) and keeps the decisi
 lets the next tick carry out exactly those decisions, with no model at all; "no" rejects them. In a working run the code carries them out straight away.
 
 The code carries them out in the order of the steps (`carryOut` in `lib/runner.js`): `drive.save` with `dir` from the root (never inside a project's
-folder), `sheetAppend` / `sheetUpdate` of the step's sheet, `createTask`, then the notes. Then `verifyRun` reads it all back, including every planned file in
+folder), `sheetAppend` / `sheetUpdate` of the step's sheet, `createTask`, the DO commands (`bin/mesimot` with the argument list, no shell), then the notes. Then `verifyRun` reads it all back, including every planned file in
 its planned folder (a file moved since is checked where it is now). A card whose run no longer waits (the routine was deleted) loses its buttons and says why.
 
 Before the first run, "הפעלה" and "הרץ עכשיו" are refused while the setup chat ends with the assistant's question: the routine waits for his answers.

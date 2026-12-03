@@ -2513,3 +2513,7 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .rt-wait h3 { color: var(--warn); }
 .rt-wait .rt-run-t { white-space: pre-wrap; margin: 0 0 8px; }
 .rt-wait .rt-pair .btn { min-width: 110px; }
+.rt-sv .rt-sh { align-items: flex-start; gap: 10px; }
+.rt-sv .rt-sh .rt-sd { flex: 1; min-width: 0; margin: 0; padding-top: 4px; }
+.rt-sv .rt-sx { white-space: pre-line; }
+.rt-sv .rt-pen { margin-top: 6px; }

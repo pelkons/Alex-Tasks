@@ -242,3 +242,23 @@ test('before the first run the routine waits for the answers: no "on" or "run no
   assert.match(p, /SAVE <file id> \| <folder from the work folder's ROOT/); assert.match(p, /never message the owner/); assert.match(p, /Do not try to do the steps yourself/);
   assert.doesNotMatch(p, /mesimot chat send|mesimot drive save/);
 });
+
+test('a step is any action in words; a DO line is one allowed mesimot command the CODE runs (never delete, send or chat); the card says it in words', async () => {
+  assert.deepEqual(R.normSteps(['לבדוק כל דוח', { text: 'לשמור', folder: '`בטיחות` / {פרויקט}' }]), [{ kind: 'do', text: 'לבדוק כל דוח' }, { kind: 'do', text: 'לשמור', folder: 'בטיחות/{פרויקט}' }]);
+  assert.deepEqual(R.doCheck('calendar add --title "ביקור בקר" --start 2026-12-10T09:00'), { argv: ['calendar', 'add', '--title', 'ביקור בקר', '--start', '2026-12-10T09:00'] });
+  for (const bad of ['chat send --text x', 'drive delete a.pdf', 'trash empty', 'outbox submit 3', 'task add --title "x']) assert.ok(R.doCheck(bad).error, bad);
+  const { db, store, runner, rt, id, mail } = setup();
+  rt.update(store.ownerId(), id, { steps: [{ text: 'רק דוחות ביקור' }, { text: 'לקבוע ביקור הבא ביומן' }, { text: 'הערה במשימה של הפרויקט' }] }, { owner: true });
+  db.prepare("UPDATE routines SET mode='ask' WHERE id=?").run(id);
+  const a = mail('דוח בטיחות 3'); rt.scanMail();
+  process.env.FAKE_CLAUDE_REPLY = `ביקור אחד\n#${a} DO ביקור הבא ביומן 10/12 | mesimot calendar add --title "ביקור בקר בטיחות" --start 2026-12-10T09:00\n#${a} DO הערה במשימה 7 | note add --task 7 --text "התקבל דוח"\n#${a} DO למחוק את הדוח | drive delete "בטיחות/a.pdf"\n#${a} done: נקבע ביקור`;
+  const rrId = await runner.runRoutine(rt.due(Date.now() + 11 * 60000)[0]);
+  const c = db.prepare("SELECT * FROM confirmations WHERE kind='routine_plan'").get();
+  assert.equal(c.text.split('\n📌')[0], 'דוחות בטיחות: לבצע?\nפעולות (2):\n• ביקור הבא ביומן 10/12\n• הערה במשימה 7\nנדחו 1 (פירוט בדף)');
+  rt.approvePlan(rrId);
+  const ran = []; runner.store.hooks.routineCli = async (argv) => { ran.push(argv); return argv[0] === 'note' ? { ok: false, error: 'task 7 not found' } : { ok: true }; };
+  await runner.runRoutine(rt.due(Date.now() + 11 * 60000).find((x) => x.phase === 'exec'));
+  delete runner.store.hooks.routineCli;
+  assert.deepEqual(ran, [['calendar', 'add', '--title', 'ביקור בקר בטיחות', '--start', '2026-12-10T09:00'], ['note', 'add', '--task', '7', '--text', 'התקבל דוח']]);
+  const run = rt.runs(id)[0]; assert.equal(run.status, 'error'); assert.match(run.error, /הערה במשימה 7: task 7 not found/);
+});

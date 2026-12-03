@@ -76,20 +76,18 @@
             <li class="rt-step" :data-test="'rt-step-' + (i + 1)">
               <span class="rt-num" x-text="i + 1"></span>
               <button type="button" class="rt-sb rt-sv" x-show="!rtEditing(i)" @click="rtStepEdit(i)" :disabled="!!rt.edit" :data-test="'rt-step-edit-' + (i + 1)">
-                <span class="rt-sh"><span class="rt-sk" x-html="rtIcon(RT_STEP[s.kind][1])"></span><b x-text="RT_STEP[s.kind][0]"></b><span class="rt-pen" x-html="rtIcon('edit')"></span></span>
-                <span class="rt-sd" x-show="s.text" x-text="s.text" dir="auto"></span>
+                <span class="rt-sh"><span class="rt-sd" x-text="s.text || rtStepX(s)" dir="auto"></span><span class="rt-pen" x-html="rtIcon('edit')"></span></span>
                 <span class="rt-sx sm" x-show="rtStepX(s)" x-text="rtStepX(s)" dir="auto"></span>
               </button>
               <form class="rt-sb rt-sedit" x-show="rtEditing(i)" @submit.prevent="rtStepSave()" data-test="rt-step-form">
-                <div class="rt-sh"><span class="rt-sk" x-html="rtIcon(RT_STEP[s.kind][1])"></span><b x-text="RT_STEP[s.kind][0]"></b></div>
                 <template x-if="rtEditing(i)">
                   <div class="rt-ef">
-                    <textarea rows="2" x-model="rt.edit.text" placeholder="מה לעשות" dir="auto"></textarea>
-                    <template x-if="s.kind === 'save'"><div class="rt-ef">
+                    <textarea rows="2" x-model="rt.edit.text" placeholder="מה לעשות בשלב הזה" dir="auto" x-init="$nextTick(() => $el.focus())"></textarea>
+                    <template x-if="rt.edit.folder || rt.edit.name"><div class="rt-ef">
                       <label class="sm muted">תיקייה<input x-model="rt.edit.folder" placeholder="בטיחות/{פרויקט}" dir="auto"></label>
                       <label class="sm muted">שם קובץ<input x-model="rt.edit.name" placeholder="{תאריך} {נושא}" dir="auto"></label>
                     </div></template>
-                    <template x-if="s.kind === 'sheet'"><div class="rt-ef">
+                    <template x-if="rt.edit.sheet || rt.edit.columns"><div class="rt-ef">
                       <label class="sm muted">גיליון<input x-model="rt.edit.sheet" placeholder="בטיחות/ביקורים" dir="auto"></label>
                       <label class="sm muted">עמודות<input x-model="rt.edit.columns" placeholder="פרויקט, תאריך, סוג" dir="auto"></label>
                     </div></template>
@@ -109,14 +107,8 @@
           <li class="rt-step rt-add" x-show="!rt.edit">
             <span class="rt-num" x-html="rtIcon('plus')"></span>
             <div class="rt-addw">
-              <button type="button" class="rt-addb" x-show="!rt.addOpen" @click="rt.addOpen = true" data-test="rt-add">שלב חדש</button>
-              <div class="rt-addk" x-show="rt.addOpen">
-                <template x-for="k in Object.keys(RT_STEP)" :key="k">
-                  <button type="button" class="btn small" @click="rt.addOpen = false; rtStepAdd(k)" :data-test="'rt-add-' + k"><span x-html="rtIcon(RT_STEP[k][1])"></span><span x-text="RT_STEP[k][0]"></span></button>
-                </template>
-                <button type="button" class="rt-ib" @click="rt.addOpen = false" aria-label="ביטול" x-html="rtIcon('x')"></button>
-              </div>
-              <p class="sm muted rt-nosteps" x-show="!rtSteps().length && !rt.addOpen">או ספר ל<span x-text="assistantName()"></span> בצ׳אט, והוא יבנה את השלבים</p>
+              <button type="button" class="rt-addb" @click="rtStepAdd()" data-test="rt-add">שלב חדש</button>
+              <p class="sm muted rt-nosteps" x-show="!rtSteps().length">או ספר ל<span x-text="assistantName()"></span> בצ׳אט, והוא יבנה את השלבים</p>
             </div>
           </li>
         </ol>

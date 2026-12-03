@@ -40,12 +40,13 @@
       rtStepsView() { const e = this.rt.edit; const st = this.rtSteps(); return e && e.i === st.length ? [...st, { kind: e.kind, _new: true }] : st; },
       rtEditing(i) { return !!this.rt.edit && this.rt.edit.i === i; },
       rtStepX(s) {
-        if (s.kind === 'save') return (s.folder || '') + (s.name ? ' · שם: ' + s.name : '');
-        if (s.kind === 'sheet') return [s.sheet, (s.columns || []).join(' · ')].filter(Boolean).join(' — ');
-        return '';
+        const L = [];
+        if (s.folder) L.push(s.folder + (s.name ? ' · ' + s.name : ''));
+        if (s.sheet) L.push([s.sheet, (s.columns || []).join(' · ')].filter(Boolean).join(' — '));
+        return L.join('\n');
       },
       rtStepEdit(i) { const s = this.rtSteps()[i]; this.rt.edit = { i, kind: s.kind, text: s.text || '', folder: s.folder || '', name: s.name || '', sheet: s.sheet || '', columns: (s.columns || []).join(', ') }; },
-      rtStepAdd(kind) { this.rt.edit = { i: this.rtSteps().length, kind, text: '', folder: '', name: '', sheet: '', columns: '' }; },
+      rtStepAdd() { this.rt.edit = { i: this.rtSteps().length, kind: 'do', text: '', folder: '', name: '', sheet: '', columns: '' }; },
       rtStepCancel() { this.rt.edit = null; },
       async rtStepsPut(steps) {
         if (this.rt.busy) return false; this.rt.busy = true;
@@ -53,14 +54,15 @@
       },
       async rtStepSave() {
         const e = this.rt.edit; if (!e) return;
-        const st = { kind: e.kind, text: e.text.trim() };
-        if (e.kind === 'save') Object.assign(st, { folder: e.folder.trim(), name: e.name.trim() });
-        if (e.kind === 'sheet') Object.assign(st, { sheet: e.sheet.trim(), columns: e.columns.split(/[,،]/).map((x) => x.trim()).filter(Boolean) });
+        const st = { kind: e.kind || 'do', text: e.text.trim() };
+        if (!st.text) { this.toast('מה לעשות בשלב הזה?'); return; }
+        if (e.folder.trim()) Object.assign(st, { folder: e.folder.trim(), name: e.name.trim() });
+        if (e.sheet.trim()) Object.assign(st, { sheet: e.sheet.trim(), columns: e.columns.split(/[,،]/).map((x) => x.trim()).filter(Boolean) });
         const all = this.rtSteps().map((x) => ({ ...x })); all[e.i] = st;
         if (await this.rtStepsPut(all)) this.rt.edit = null;
       },
       async rtStepMove(i, d) { const a = this.rtSteps().map((x) => ({ ...x })); const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; if (await this.rtStepsPut(a) && this.rt.edit) this.rt.edit.i = j; },
-      async rtStepDel(i) { const s = this.rtSteps()[i]; if (!confirm(`למחוק את שלב ${i + 1} (${this.RT_STEP[s.kind][0]})?`)) return; if (await this.rtStepsPut(this.rtSteps().filter((_, k) => k !== i))) this.rt.edit = null; },
+      async rtStepDel(i) { if (!confirm(`למחוק את שלב ${i + 1}?`)) return; if (await this.rtStepsPut(this.rtSteps().filter((_, k) => k !== i))) this.rt.edit = null; },
       // the owner may not start it while Alex works on his message or waits for his answers
       rtHeld() { const c = this.rt.cur; return !!c && (this.awaitIn('routine:' + c.id) || (!!c.asked && !c.last_run_at)); },
       rtState() {
@@ -74,8 +76,9 @@
       // the plan's lines in words: "folder/name" for a file, the values of a sheet row, the reason a mail is skipped (no ids, no codes)
       rtPlanHe(t) {
         return String(t || '').split('\n').map((l) => {
-          const m = /^\s*[-*•]?\s*(?:#\d+\s+)?(SAVE|SHEET|TASK|ASK)\b\s*:?\s*(.*)$/i.exec(l); const p = m ? m[2].split('|').map((x) => x.trim()) : [];
+          const m = /^\s*[-*•]?\s*(?:#\d+\s+)?(SAVE|SHEET|TASK|DO|ASK)\b\s*:?\s*(.*)$/i.exec(l); const p = m ? m[2].split('|').map((x) => x.trim()) : [];
           if (m && /^save$/i.test(m[1])) return '• ' + [p[1], p[2]].filter(Boolean).join('/');
+          if (m && /^do$/i.test(m[1])) return '• ' + (p[0] || m[2]);
           if (m && /^sheet$/i.test(m[1])) return '• ' + p[0].replace(/\s*@\S+$/, '') + ': ' + (p[1] || '').split(';').map((x) => x.trim()).join(' · ');
           if (m) return '• ' + m[2].trim();
           const r = /^\s*#\d+\s*(?:skip|done)\s*:\s*(.*)$/i.exec(l); if (r) return '– ' + r[1];

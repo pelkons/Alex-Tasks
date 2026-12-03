@@ -183,9 +183,9 @@ test('the run prompt: the instructions, the notes, the phase; the plan phase say
   const plan = runner.routinePrompt(r, { routine: r, trigger: 'mail', emails: [mail] }, 'plan');
   assert.match(plan, /PHASE: DECIDE \(the owner approves/); assert.match(plan, /לשמור דוחות בטיחות/); assert.match(plan, /גיליון: בטיחות\/ביקורים/); assert.match(plan, new RegExp(`\\[email ${mail}\\]`));
   assert.match(plan, /FIRST working run/);
-  rt.update(store.ownerId(), r0.id, { steps: [{ kind: 'save', folder: 'בטיחות/{פרויקט}' }, { kind: 'sheet', sheet: 'בטיחות/ביקורים', columns: 'פרויקט,תאריך' }] }, { owner: true });
+  rt.update(store.ownerId(), r0.id, { steps: [{ text: 'לשמור כל דוח', folder: 'בטיחות/{פרויקט}' }, { text: 'לרשום ביקור', sheet: 'בטיחות/ביקורים', columns: 'פרויקט,תאריך' }, 'לקבוע את הביקור הבא ביומן'] }, { owner: true });
   const p2 = runner.routinePrompt(rt.row(r0.id), { routine: r, trigger: 'mail', emails: [mail] }, 'run');
-  assert.match(p2, /1\. שמירה \(save\) → folder "בטיחות\/\{פרויקט\}"[\s\S]*2\. גיליון \(sheet\) → sheet "בטיחות\/ביקורים", columns: פרויקט ; תאריך/);
+  assert.match(p2, /1\. לשמור כל דוח \[files go to: "בטיחות\/\{פרויקט\}"\]\n  2\. לרשום ביקור \[sheet: "בטיחות\/ביקורים", columns: פרויקט ; תאריך\]\n  3\. לקבוע את הביקור הבא ביומן/); assert.match(p2, /#<email id> DO /);
 });
 
 test('a dispute is settled by the owner only (his page); a routine run cannot rule on its own dispute; the badge counts open disputes', async () => {
