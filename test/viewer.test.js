@@ -91,7 +91,9 @@ test('viewer: a signed link opens one PDF without a cookie; bad, expired, other 
 test('viewer on its own address: only the viewer and signed links there, framed by the site, no session; same-site API calls refused', async () => {
   process.env.MESIMOT_VIEWER_URL = 'https://pdf.example.test';
   process.env.MESIMOT_PUBLIC_URL = 'https://tasks.example.test';
+  process.env.MESIMOT_VIEWER_MIRROR_URL = 'https://pdf-mirror.example.test';
   require('../lib/config').reload();
+  require('../lib/config').get().mirror_url = 'https://tasks-mirror.example.test';
   try {
     const db = open(':memory:');
     auth.setPassword(db, 'correct horse battery'); auth.resetFailures();
@@ -100,11 +102,15 @@ test('viewer on its own address: only the viewer and signed links there, framed 
     const cookie = `mesimot_session=${r0.cookies[0].value}`;
     const web = { cookie, 'x-mesimot': '1', host: 'tasks.example.test' };
     const pdf = await upload(app, { authorization: `Bearer ${TOKEN}` }, 'plan.pdf', PDF, 'application/pdf');
-    const v = (await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer`, headers: web })).json();
+    const ask = (origin) => app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer?origin=${encodeURIComponent(origin)}`, headers: web }).then((r) => r.json());
+    const v = await ask('https://tasks.example.test');
     assert.equal(v.own, true);
     assert.ok(v.url.startsWith('https://pdf.example.test/pdfcraft/index.html?file=https%3A%2F%2Fpdf.example.test%2Fapi%2Ffiles%2F'), v.url);
-    // from another address of the site (the mirror, localhost) the viewer stays on the opaque origin
-    const local = (await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer`, headers: { ...web, host: '127.0.0.1:8110' } })).json();
+    // from the mirror: the viewer's mirror (the mirror's proxy reaches the server under the main host name)
+    const m = await ask('https://tasks-mirror.example.test');
+    assert.ok(m.url.startsWith('https://pdf-mirror.example.test/pdfcraft/index.html?file=https%3A%2F%2Fpdf-mirror.example.test%2F'), m.url);
+    // from any other address the viewer stays on the opaque origin
+    const local = await ask('http://127.0.0.1:8110');
     assert.equal(local.own, false);
     assert.ok(local.url.startsWith('/pdfcraft/'));
 
@@ -115,7 +121,7 @@ test('viewer on its own address: only the viewer and signed links there, framed 
     const page = await app.inject({ method: 'GET', url: '/pdfcraft/index.html', headers: vh });
     assert.equal(page.statusCode, 200);
     assert.equal(page.headers['x-frame-options'], undefined);
-    assert.equal(page.headers['content-security-policy'], 'frame-ancestors https://tasks.example.test');
+    assert.equal(page.headers['content-security-policy'], 'frame-ancestors https://tasks.example.test https://tasks-mirror.example.test');
     // nothing else on the viewer's address, even with the owner's cookie
     for (const u of ['/', '/login', '/api/tasks', `/api/files/${pdf.id}/viewer`, `/api/files/${pdf.id}/download`, '/assets/app.js']) {
       const r = await app.inject({ method: 'GET', url: u, headers: { ...vh, cookie } });
@@ -126,7 +132,7 @@ test('viewer on its own address: only the viewer and signed links there, framed 
     assert.equal((await app.inject({ method: 'GET', url: '/api/tasks', headers: { ...web, 'sec-fetch-site': 'same-origin' } })).statusCode, 200);
     db.close();
   } finally {
-    delete process.env.MESIMOT_VIEWER_URL; delete process.env.MESIMOT_PUBLIC_URL;
+    delete process.env.MESIMOT_VIEWER_URL; delete process.env.MESIMOT_PUBLIC_URL; delete process.env.MESIMOT_VIEWER_MIRROR_URL;
     require('../lib/config').reload();
   }
 });

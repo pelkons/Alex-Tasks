@@ -50,5 +50,6 @@
       }
     }
   },
-  "mirror_url": "https://tasks-mirror.example.workers.dev"
+  "mirror_url": "https://tasks-mirror.example.workers.dev",
+  "viewer_mirror_url": "https://pdf-mirror.example.workers.dev"
 }

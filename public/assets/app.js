@@ -1151,7 +1151,7 @@ function app() {
       if (this.pdfv && this.pdfv.id === id) return;
       this.pdfv = { id, name: name || 'PDF', url: '', own: false, full: this.pdfv ? this.pdfv.full : false };
       try {
-        const r = await this.api('GET', '/api/files/' + id + '/viewer');
+        const r = await this.api('GET', '/api/files/' + id + '/viewer?origin=' + encodeURIComponent(location.origin));
         if (!this.pdfv || this.pdfv.id !== id) return;
         if (!r.available) { this.pdfv = null; window.open(tab, '_blank', 'noopener'); return; }
         this.pdfv.own = !!r.own; this.pdfv.url = r.url;
