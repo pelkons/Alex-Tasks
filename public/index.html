@@ -2223,7 +2223,7 @@
     <button type="button" class="newmsg-btn" x-show="newBelow>0" x-cloak @click="scrollFeed()"><span>↓ הודעות חדשות</span> <b x-text="newBelow"></b></button>
   </div>
   <div class="feed sc-feed cp-pfeed" x-show="cpMode()" x-effect="cpMsgs().length && scScroll()">
-    <div class="empty" x-show="cpMsgs().length===0 && !cpThinking()"><b x-text="cpCtx() && cpCtx().kind==='task' ? 'עדיין אין שיחה על המשימה' : 'עדיין אין שיחה על הפרויקט'"></b><span x-text="cpCtx() && cpCtx().kind==='task' ? 'אפשר לשאול את אלכס על המשימה, לבקש טיוטה או עדכון' : 'שאלו את אלכס על הפרויקט או בקשו ממנו עדכון'"></span></div>
+    <div class="empty" x-show="cpMsgs().length===0 && !cpThinking()"><b x-text="cpCtx() && cpCtx().kind==='routine' ? 'מה השגרה צריכה לעשות?' : cpCtx() && cpCtx().kind==='task' ? 'עדיין אין שיחה על המשימה' : 'עדיין אין שיחה על הפרויקט'"></b><span x-text="cpCtx() && cpCtx().kind==='routine' ? 'ספר ל'+assistantName()+' מה לחפש, מה לעשות עם מה שנמצא, ומתי. הוא ישאל ויבנה את השלבים.' : cpCtx() && cpCtx().kind==='task' ? 'אפשר לשאול את אלכס על המשימה, לבקש טיוטה או עדכון' : 'שאלו את אלכס על הפרויקט או בקשו ממנו עדכון'"></span></div>
     <button type="button" class="tc-more" x-show="cpCtx() && convHidden(cpMsgs(), cpCtx().ref)" @click="unfold(cpCtx().ref)" x-text="'הודעות קודמות ('+(cpCtx() ? convHidden(cpMsgs(), cpCtx().ref) : 0)+')'"></button>
     <template x-for="{m, day, key} in (cpCtx() ? convItems(cpMsgs(), cpCtx().ref) : [])" :key="key">
       <div class="tc-item" :class="m.author"><div class="day-sep" x-show="day"><span x-text="day"></span></div>

@@ -31,14 +31,30 @@
         x-init="if (!rt.cur.name) $nextTick(() => $el.focus())" @keydown.enter.prevent="$el.blur()" @keydown.escape="$el.value = rt.cur.name; $el.blur()" @blur="rtName($el)">
       <span class="rt-st" :class="'s-'+rtState()[0]" data-test="rt-state"><span class="dots" x-show="rtState()[0]==='busy'"><i></i><i></i><i></i></span><span x-text="rtState()[1]"></span></span>
     </div>
-    <div class="rt-about">
-      <div class="rt-ins" :class="{clamp: !rt.insOpen}" x-show="rt.cur.instructions" x-text="rt.cur.instructions" dir="auto" data-test="rt-ins"></div>
-      <button type="button" class="rt-more" x-show="rt.cur.instructions && rt.cur.instructions.split('\n').length + rt.cur.instructions.length / 90 > 3" @click="rt.insOpen = !rt.insOpen" x-text="rt.insOpen ? 'פחות' : 'עוד'"></button>
+    <div class="rt-ctlrow">
+      <div class="rt-seg" role="radiogroup" aria-label="מצב עבודה">
+        <template x-for="m in RT_MODES" :key="m[0]">
+          <button type="button" role="radio" :aria-checked="rt.cur.mode===m[0]" :class="{on: rt.cur.mode===m[0]}" @click="rtMode(m[0])" x-text="m[1]" :title="m[2]" :data-test="'rt-mode-'+m[0]"></button>
+        </template>
+      </div>
+      <div class="rt-btns">
+        <button class="btn" :class="{primary: rt.cur.status!=='active'}" @click="rtToggle()" :disabled="rt.busy || (rt.cur.status!=='active' && (!rt.cur.ready || rtHeld()))" data-test="rt-toggle"><span x-html="rtIcon(rt.cur.status==='active' ? 'pause' : 'play')"></span><span x-text="rt.cur.status==='active' ? 'השהיה' : 'הפעלה'"></span></button>
+        <button class="btn" @click="rtRun()" :disabled="rt.busy || !rt.cur.ready || rtHeld() || !!(rt.cur.open && ['running','approved'].includes(rt.cur.open.status))" data-test="rt-run"><span x-html="rtIcon('run')"></span>הרץ עכשיו</button>
+        <button class="btn rt-del" @click="rtDelete()" aria-label="מחיקת השגרה" title="מחיקת השגרה" x-html="rtIcon('trash')"></button>
+      </div>
     </div>
+    <p class="rt-hint sm muted" x-text="(RT_MODES.find(m => m[0]===rt.cur.mode) || [])[2]"></p>
   </div>
-  <div class="rt-grid">
-    <div class="rt-side">
-      <!-- when and where to: the facts -->
+  <div class="rt-col">
+      <!-- a plan that waits for the owner: first thing on the page -->
+      <template x-for="x in (rt.cur.runs||[]).filter(x => x.status==='waiting')" :key="'w'+x.id">
+        <div class="sect rt-card2 rt-wait" data-test="rt-wait">
+          <h3>ממתין לאישור שלך</h3>
+          <p class="rt-run-t" x-text="x.summary" dir="auto"></p>
+          <details class="rt-oc sm" x-show="x.plan"><summary>פירוט</summary><p class="rt-run-t sm" x-text="rtPlanHe(x.plan)" dir="auto"></p></details>
+          <div class="rt-pair" x-show="x.confirm_id"><button class="btn primary" @click="rtAnswer(x, true)" :disabled="rt.busy">כן, לבצע</button><button class="btn" @click="rtAnswer(x, false)" :disabled="rt.busy">לא</button></div>
+        </div>
+      </template>
       <!-- THE CHAIN: "מתי" (the trigger), then the owner's steps in order; Alex builds them from the chat, the owner edits, moves, deletes and adds -->
       <div class="sect rt-card2 rt-chain" data-test="rt-chain">
         <ol class="rt-steps">
@@ -59,19 +75,11 @@
           <template x-for="(s, i) in rtStepsView()" :key="i + ':' + s.kind + (s._new ? ':new' : '')">
             <li class="rt-step" :data-test="'rt-step-' + (i + 1)">
               <span class="rt-num" x-text="i + 1"></span>
-              <div class="rt-sb" x-show="!rtEditing(i)">
-                <div class="rt-sh">
-                  <span class="rt-sk" x-html="rtIcon(RT_STEP[s.kind][1])"></span><b x-text="RT_STEP[s.kind][0]"></b>
-                  <span class="rt-sact">
-                    <button type="button" class="rt-ib" @click="rtStepMove(i, -1)" :disabled="i === 0 || rt.busy" aria-label="למעלה" title="למעלה" x-html="rtIcon('up')"></button>
-                    <button type="button" class="rt-ib" @click="rtStepMove(i, 1)" :disabled="i === rtSteps().length - 1 || rt.busy" aria-label="למטה" title="למטה" x-html="rtIcon('down')"></button>
-                    <button type="button" class="rt-ib" @click="rtStepEdit(i)" aria-label="עריכה" title="עריכה" x-html="rtIcon('edit')" :data-test="'rt-step-edit-' + (i + 1)"></button>
-                    <button type="button" class="rt-ib" @click="rtStepDel(i)" :disabled="rt.busy" aria-label="מחיקה" title="מחיקה" x-html="rtIcon('trash')"></button>
-                  </span>
-                </div>
-                <div class="rt-sd" x-show="s.text" x-text="s.text" dir="auto"></div>
-                <div class="rt-sx sm" x-show="rtStepX(s)" x-text="rtStepX(s)" dir="auto"></div>
-              </div>
+              <button type="button" class="rt-sb rt-sv" x-show="!rtEditing(i)" @click="rtStepEdit(i)" :disabled="!!rt.edit" :data-test="'rt-step-edit-' + (i + 1)">
+                <span class="rt-sh"><span class="rt-sk" x-html="rtIcon(RT_STEP[s.kind][1])"></span><b x-text="RT_STEP[s.kind][0]"></b><span class="rt-pen" x-html="rtIcon('edit')"></span></span>
+                <span class="rt-sd" x-show="s.text" x-text="s.text" dir="auto"></span>
+                <span class="rt-sx sm" x-show="rtStepX(s)" x-text="rtStepX(s)" dir="auto"></span>
+              </button>
               <form class="rt-sb rt-sedit" x-show="rtEditing(i)" @submit.prevent="rtStepSave()" data-test="rt-step-form">
                 <div class="rt-sh"><span class="rt-sk" x-html="rtIcon(RT_STEP[s.kind][1])"></span><b x-text="RT_STEP[s.kind][0]"></b></div>
                 <template x-if="rtEditing(i)">
@@ -85,7 +93,14 @@
                       <label class="sm muted">גיליון<input x-model="rt.edit.sheet" placeholder="בטיחות/ביקורים" dir="auto"></label>
                       <label class="sm muted">עמודות<input x-model="rt.edit.columns" placeholder="פרויקט, תאריך, סוג" dir="auto"></label>
                     </div></template>
-                    <div class="rt-pair"><button class="btn small primary" type="submit" :disabled="rt.busy">שמירה</button><button class="btn small" type="button" @click="rtStepCancel()">ביטול</button></div>
+                    <div class="rt-efoot">
+                      <button class="btn small primary" type="submit" :disabled="rt.busy">שמירה</button><button class="btn small" type="button" @click="rtStepCancel()">ביטול</button>
+                      <span class="rt-sact" x-show="!s._new">
+                        <button type="button" class="rt-ib" @click="rtStepMove(i, -1)" :disabled="i === 0 || rt.busy" aria-label="שלב קודם" title="להזיז למעלה" x-html="rtIcon('up')"></button>
+                        <button type="button" class="rt-ib" @click="rtStepMove(i, 1)" :disabled="i === rtSteps().length - 1 || rt.busy" aria-label="שלב הבא" title="להזיז למטה" x-html="rtIcon('down')"></button>
+                        <button type="button" class="rt-ib rt-ib-del" @click="rtStepDel(i)" :disabled="rt.busy" aria-label="מחיקת השלב" title="מחיקת השלב" x-html="rtIcon('trash')"></button>
+                      </span>
+                    </div>
                   </div>
                 </template>
               </form>
@@ -93,28 +108,18 @@
           </template>
           <li class="rt-step rt-add" x-show="!rt.edit">
             <span class="rt-num" x-html="rtIcon('plus')"></span>
-            <div class="rt-addk">
-              <template x-for="k in Object.keys(RT_STEP)" :key="k">
-                <button type="button" class="btn small" @click="rtStepAdd(k)" :data-test="'rt-add-' + k"><span x-html="rtIcon(RT_STEP[k][1])"></span><span x-text="RT_STEP[k][0]"></span></button>
-              </template>
+            <div class="rt-addw">
+              <button type="button" class="rt-addb" x-show="!rt.addOpen" @click="rt.addOpen = true" data-test="rt-add">שלב חדש</button>
+              <div class="rt-addk" x-show="rt.addOpen">
+                <template x-for="k in Object.keys(RT_STEP)" :key="k">
+                  <button type="button" class="btn small" @click="rt.addOpen = false; rtStepAdd(k)" :data-test="'rt-add-' + k"><span x-html="rtIcon(RT_STEP[k][1])"></span><span x-text="RT_STEP[k][0]"></span></button>
+                </template>
+                <button type="button" class="rt-ib" @click="rt.addOpen = false" aria-label="ביטול" x-html="rtIcon('x')"></button>
+              </div>
+              <p class="sm muted rt-nosteps" x-show="!rtSteps().length && !rt.addOpen">או ספר ל<span x-text="assistantName()"></span> בצ׳אט, והוא יבנה את השלבים</p>
             </div>
           </li>
         </ol>
-      </div>
-
-      <!-- the controls: the work mode and on / off are the owner's -->
-      <div class="sect rt-card2 rt-ctl">
-        <div class="rt-seg" role="radiogroup" aria-label="מצב עבודה">
-          <template x-for="m in RT_MODES" :key="m[0]">
-            <button type="button" role="radio" :aria-checked="rt.cur.mode===m[0]" :class="{on: rt.cur.mode===m[0]}" @click="rtMode(m[0])" x-text="m[1]" :data-test="'rt-mode-'+m[0]"></button>
-          </template>
-        </div>
-        <p class="rt-hint sm muted" x-text="(RT_MODES.find(m => m[0]===rt.cur.mode) || [])[2]"></p>
-        <div class="rt-btns">
-          <button class="btn" :class="{primary: rt.cur.status!=='active'}" @click="rtToggle()" :disabled="rt.busy || (rt.cur.status!=='active' && (!rt.cur.ready || rtHeld()))" data-test="rt-toggle"><span x-html="rtIcon(rt.cur.status==='active' ? 'pause' : 'play')"></span><span x-text="rt.cur.status==='active' ? 'השהיה' : 'הפעלה'"></span></button>
-          <button class="btn" @click="rtRun()" :disabled="rt.busy || !rt.cur.ready || rtHeld() || !!(rt.cur.open && ['running','approved'].includes(rt.cur.open.status))" data-test="rt-run"><span x-html="rtIcon('run')"></span>הרץ עכשיו</button>
-          <button class="btn rt-del" @click="rtDelete()" aria-label="מחיקה" title="מחיקה" x-html="rtIcon('trash')"></button>
-        </div>
       </div>
 
       <!-- disputes: the assistant and the second opinion (Jev) still disagree after his second look; the owner decides -->
@@ -158,9 +163,6 @@
         <template x-for="x in rt.cur.runs" :key="x.id">
           <div class="rt-run" :class="'s-'+x.status">
             <div class="rt-run-h sm"><span class="muted" x-text="rtWhen(x.started_at)"></span><span x-text="rtTrigHe(x.trigger)"></span><b x-text="rtRunHe(x.status)"></b></div>
-            <p class="rt-run-t sm" x-show="x.status==='waiting'" x-text="x.summary" dir="auto"></p>
-            <details class="rt-oc sm" x-show="x.status==='waiting' && x.plan"><summary>פירוט</summary><p class="rt-run-t sm" x-text="rtPlanHe(x.plan)" dir="auto"></p></details>
-            <div class="rt-pair" x-show="x.status==='waiting' && x.confirm_id"><button class="btn primary small" @click="rtAnswer(x, true)" :disabled="rt.busy">כן, לבצע</button><button class="btn small" @click="rtAnswer(x, false)" :disabled="rt.busy">לא</button></div>
             <p class="rt-run-t sm" x-show="x.status!=='waiting' && x.summary" x-text="x.summary" dir="auto"></p>
             <p class="rt-run-t sm error" x-show="x.status==='error' && x.error" x-text="x.error" dir="auto"></p>
             <details class="rt-oc sm" x-show="(x.outcomes||[]).length">
@@ -183,39 +185,6 @@
         <summary>הערות של <span x-text="assistantName()"></span></summary>
         <p class="rt-ins sm muted" x-text="rt.cur.state" dir="auto"></p>
       </details>
-    </div>
-
-<div class="sect rt-card2 sc-chat rt-chat" x-data x-init="scLoad('routine:'+rt.cur.id)">
-  <h3>שיחה עם <span x-text="assistantName()"></span></h3>
-  <div class="tc-feed sc-feed" x-show="scMsgs('routine:'+rt.cur.id).length>0" x-effect="scMsgs('routine:'+rt.cur.id).length && scScroll()">
-    <button type="button" class="tc-more" x-show="convHidden(scMsgs('routine:'+rt.cur.id), 'routine:'+rt.cur.id)" @click="unfold('routine:'+rt.cur.id)" x-text="'הודעות קודמות ('+convHidden(scMsgs('routine:'+rt.cur.id), 'routine:'+rt.cur.id)+')'"></button>
-    <template x-for="{m, day, key} in convItems(scMsgs('routine:'+rt.cur.id), 'routine:'+rt.cur.id)" :key="key">
-      <div class="tc-item" :class="m.author"><div class="day-sep" x-show="day"><span x-text="day"></span></div>
-      <div class="bubble tc-b" :class="m.author">
-        <div class="b-head"><span class="actor" :class="{claude: m.author==='claude'}" x-text="m.author==='claude' ? assistantName() : ownerName()"></span><span class="b-time" x-text="hm(m.created_at)" :title="fmtDateTime(m.created_at)"></span></div>
-        <div class="b-text" x-show="!m.confirm" x-html="chatHtml(m.text, m.refs)"></div>
-        <div class="cf-card" x-show="m.confirm" x-cloak>
-          <p class="b-text" x-text="m.confirm ? m.confirm.text : ''"></p>
-          <div class="btnrow" x-show="m.confirm && !m.confirm.options && m.confirm.status==='open'"><button class="btn danger" @click="answerConfirm(m, true)" x-text="(m.confirm && m.confirm.yes_label) || 'כן, למחוק'"></button><button class="btn" @click="answerConfirm(m, false)">לא</button></div>
-          <p class="muted sm" x-show="m.confirm && m.confirm.status==='no'" x-text="m.confirm && m.confirm.kind==='routine_plan' ? 'בסדר, לא בוצע.' : 'בסדר, לא נמחק.'"></p>
-          <p class="muted sm" x-show="m.confirm && m.confirm.status==='failed'" x-text="m.confirm && m.confirm.result ? m.confirm.result.error : ''"></p>
-          <p class="sm" x-show="m.confirm && m.confirm.status==='yes'"><b x-text="confirmDone(m.confirm)"></b></p>
-        </div>
-      </div></div>
-    </template>
-    <div class="bubble claude thinking-b" x-show="awaitIn('routine:'+rt.cur.id)" aria-label="אלכס כותב"><span class="dots"><i></i><i></i><i></i></span></div>
-  </div>
-  <div class="tc-feed sc-feed rt-hello" x-show="!scMsgs('routine:'+rt.cur.id).length" data-test="rt-hello">
-    <div class="bubble tc-b claude"><div class="b-head"><span class="actor claude" x-text="assistantName()"></span></div>
-      <div class="b-text">ספר לי מה השגרה צריכה לעשות: מה לחפש, מה לעשות עם מה שנמצא, ומתי. אשאל שאלות ואבנה את השלבים.</div></div>
-    <div class="bubble claude thinking-b" x-show="awaitIn('routine:'+rt.cur.id)" aria-label="אלכס כותב"><span class="dots"><i></i><i></i><i></i></span></div>
-  </div>
-  <form class="tc-form" @submit.prevent="scSend('routine:'+rt.cur.id)">
-    <textarea x-model="sc.text" rows="1" class="tc-in comp-input" :placeholder="rt.cur.ready ? 'כתוב ל'+assistantName()+'…' : 'מה '+assistantName()+' צריך לעשות?'" :aria-label="'כתוב ל'+assistantName()" enterkeyhint="send" @input="autosize($event.target)"
-      @keydown.enter="if(!$event.shiftKey && !$event.isComposing){ $event.preventDefault(); scSend('routine:'+rt.cur.id); }" data-test="rt-chat-in"></textarea>
-    <button type="submit" class="btn primary" :disabled="sc.sending || !sc.text.trim()">שליחה</button>
-  </form>
-</div>
   </div>
   </div>
   </template>

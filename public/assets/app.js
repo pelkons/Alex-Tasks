@@ -95,7 +95,7 @@ function app() {
       this.$watch('chatOpen', (v) => document.documentElement.classList.toggle('chat-lock', !!v));
       this.$watch(() => `${this.tvOn()}|${this.route.name}`, () => this.tvBody());
       // the chat panel of a project page shows the project's chat; the choice (project / main) holds while the owner stays on that page
-      this.$watch(() => { const c = this.cpCtx(); return c ? c.ref : ''; }, (ref) => { this.cpSel = 'ctx'; if (ref) { if (ref.startsWith('project:')) this.scLoad(ref); this.scScroll(); } });
+      this.$watch(() => { const c = this.cpCtx(); return c ? c.ref : ''; }, (ref) => { this.cpSel = 'ctx'; if (ref) { if (ref.startsWith('project:') || ref.startsWith('routine:')) this.scLoad(ref); this.scScroll(); } });
       for (const k of ['chatText', 'sc.text']) this.$watch(k, () => this.resizeComposers());
       // never let the browser open a dropped file (it would leave the app): dragging files over anything that is not a drop zone does nothing
       for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); if (t === 'drop') this.dropping = null; } });
@@ -819,6 +819,7 @@ function app() {
       const r = this.route; if (!r || !r.id) return null;
       const pj = this.pp && this.pp.project;
       if (r.name === 'projects' && pj && pj.id === r.id) return { kind: 'project', ref: 'project:' + pj.id, id: pj.id, name: pj.name_he, label: 'הפרויקט', noun: 'הפרויקט' };
+      if (r.name === 'routines' && this.rt && this.rt.cur && this.rt.cur.id === r.id) return { kind: 'routine', ref: 'routine:' + r.id, id: r.id, name: this.rt.cur.name || 'שגרה', label: 'השגרה', noun: 'השגרה' };
       if (r.name === 'task' && this.detail && this.detail.id === r.id) return { kind: 'task', ref: 'task:' + r.id, id: r.id, name: '#' + r.id + ' ' + this.clipText(this.detail.title || '', 30), label: 'המשימה', noun: 'המשימה' };
       return null;
     },

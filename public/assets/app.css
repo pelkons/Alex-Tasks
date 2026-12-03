@@ -2482,3 +2482,34 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .rt-addk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 32px; }
 .rt-addk .btn { display: inline-flex; align-items: center; gap: 6px; }
 .rt-addk svg { width: 15px; height: 15px; }
+/* one column: the head with its controls, the chain, then the runs; the chat is the side panel (cpCtx 'routine') */
+.rt-col { display: flex; flex-direction: column; gap: 12px; max-width: 820px; margin-top: 12px; }
+.rt-col > .sect { margin: 0; }
+.rt-one .rt-head { max-width: 820px; box-sizing: border-box; }
+.rt-ctlrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 10px 0; }
+.rt-ctlrow .rt-seg { flex: 1 1 300px; }
+.rt-ctlrow .rt-btns { flex: 0 1 auto; display: flex; gap: 8px; }
+.rt-ctlrow .rt-btns .btn { display: inline-flex; align-items: center; gap: 6px; }
+.rt-ctlrow .rt-btns .rt-del { width: 44px; justify-content: center; }
+.rt-head .rt-hint { margin: 8px 12px 2px; }
+/* a step is one button: tap to edit; move and delete live in the editor */
+.rt-sv { display: block; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.rt-sv:hover:not(:disabled) { border-color: var(--primary); box-shadow: var(--shadow); }
+.rt-sv:disabled { cursor: default; opacity: .6; }
+.rt-sv .rt-sh, .rt-sv .rt-sd, .rt-sv .rt-sx { display: flex; }
+.rt-sv .rt-sd, .rt-sv .rt-sx { display: block; }
+.rt-pen { margin-inline-start: auto; display: inline-flex; color: var(--muted); opacity: .5; }
+.rt-pen svg { width: 15px; height: 15px; }
+.rt-sv:hover .rt-pen { opacity: 1; color: var(--primary); }
+.rt-efoot { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.rt-efoot .rt-sact { margin-inline-start: auto; }
+.rt-ib-del:hover:not(:disabled) { color: var(--danger); }
+.rt-addw { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.rt-addb { align-self: flex-start; min-height: 32px; padding: 0 14px; border: 1px dashed var(--border); border-radius: 10px; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
+.rt-addb:hover { border-color: var(--primary); background: var(--primary-soft); }
+.rt-nosteps { margin: 0; }
+.rt-step .rt-sd { font-size: 1rem; line-height: 1.5; }
+.rt-wait { border-color: var(--warn); }
+.rt-wait h3 { color: var(--warn); }
+.rt-wait .rt-run-t { white-space: pre-wrap; margin: 0 0 8px; }
+.rt-wait .rt-pair .btn { min-width: 110px; }

@@ -29,7 +29,7 @@
   const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', skipped: 'דולג', done: 'בוצע' };
   const TRIG_HE = { schedule: 'לפי זמן', mail: 'דואר חדש', manual: 'ידני', approved: 'אחרי אישור' };
   window.MesimotRoutines = {
-    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7, edit: null }),
+    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7, edit: null, addOpen: false }),
     methods: {
       rtIcon(k) { return svg(k); },
       rtRunHe(s) { return RUN_HE[s] || s; },
@@ -59,8 +59,8 @@
         const all = this.rtSteps().map((x) => ({ ...x })); all[e.i] = st;
         if (await this.rtStepsPut(all)) this.rt.edit = null;
       },
-      async rtStepMove(i, d) { const a = this.rtSteps().map((x) => ({ ...x })); const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; await this.rtStepsPut(a); },
-      async rtStepDel(i) { const s = this.rtSteps()[i]; if (!confirm(`למחוק את שלב ${i + 1} (${this.RT_STEP[s.kind][0]})?`)) return; await this.rtStepsPut(this.rtSteps().filter((_, k) => k !== i)); },
+      async rtStepMove(i, d) { const a = this.rtSteps().map((x) => ({ ...x })); const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; if (await this.rtStepsPut(a) && this.rt.edit) this.rt.edit.i = j; },
+      async rtStepDel(i) { const s = this.rtSteps()[i]; if (!confirm(`למחוק את שלב ${i + 1} (${this.RT_STEP[s.kind][0]})?`)) return; if (await this.rtStepsPut(this.rtSteps().filter((_, k) => k !== i))) this.rt.edit = null; },
       // the owner may not start it while Alex works on his message or waits for his answers
       rtHeld() { const c = this.rt.cur; return !!c && (this.awaitIn('routine:' + c.id) || (!!c.asked && !c.last_run_at)); },
       rtState() {
@@ -91,7 +91,7 @@
       rtBadge() { if (this.boot) this.boot.routines_waiting = this.rt.items.reduce((n, x) => n + (x.open && x.open.status === 'waiting' ? 1 : 0) + (x.disputes_n || 0), 0); },
       async rtOpen(id) {
         const s = this.rt; s.err = '';
-        try { const r = await this.api('GET', '/api/routines/' + id); if (this.route.name === 'routines' && this.route.id === id) { s.cur = r; s.insOpen = false; s.edit = null; } }
+        try { const r = await this.api('GET', '/api/routines/' + id); if (this.route.name === 'routines' && this.route.id === id) { s.cur = r; s.insOpen = false; s.edit = null; s.addOpen = false; } }
         catch (e) { s.err = e.message || 'השגרה לא נמצאה'; s.cur = null; }
         this.rtPoll();
       },
