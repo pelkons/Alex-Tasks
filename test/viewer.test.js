@@ -9,6 +9,12 @@ const path = require('path');
 process.env.MESIMOT_FILES = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-files-'));
 const VDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-viewer-'));
 process.env.MESIMOT_VIEWER_DIR = VDIR;
+const JDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-pdfjs-'));
+process.env.MESIMOT_PDFJS_DIR = JDIR;
+fs.mkdirSync(path.join(JDIR, 'web')); fs.mkdirSync(path.join(JDIR, 'build'));
+fs.writeFileSync(path.join(JDIR, 'web', 'viewer.html'), '<!doctype html><title>pdf.js</title>');
+fs.writeFileSync(path.join(JDIR, 'web', 'viewer.css'), 'body{}');
+fs.writeFileSync(path.join(JDIR, 'build', 'pdf.worker.mjs'), 'export {};');
 process.env.MESIMOT_PDF_VIEWER = 'pdfcraft'; // these tests are PdfCraft's; the browser viewer has its own test below
 fs.writeFileSync(path.join(VDIR, 'index.html'), '<!doctype html><title>viewer</title>');
 fs.writeFileSync(path.join(VDIR, 'app-123.wasm'), Buffer.alloc(10000, 1));
@@ -166,4 +172,37 @@ test('viewer: the browser engine shows the file itself in the panel, framed by t
     // no login, no file
     assert.equal((await app.inject({ method: 'GET', url: v.url })).statusCode, 401);
   } finally { process.env.MESIMOT_PDF_VIEWER = 'pdfcraft'; }
+});
+
+test('viewer: a phone gets pdf.js in the panel through the signed link; its files are revalidated, not cached for good', async () => {
+  const db = open(':memory:');
+  auth.setPassword(db, 'correct horse battery'); auth.resetFailures();
+  const app = build({ db, token: TOKEN, loginDelayMs: 0 }); require('./helpers/owner')(app, db, 'correct horse battery');
+  const bearer = { authorization: `Bearer ${TOKEN}` };
+  const r0 = await app.inject({ method: 'POST', url: '/api/login', payload: { password: 'correct horse battery' } });
+  const web = { cookie: `mesimot_session=${r0.cookies[0].value}`, 'x-mesimot': '1' };
+  const pdf = await upload(app, bearer, 'plan.pdf', PDF, 'application/pdf');
+  for (const eng of ['browser', 'pdfcraft']) { // whichever the desktop uses
+    process.env.MESIMOT_PDF_VIEWER = eng;
+    const v = (await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer?phone=1`, headers: web })).json();
+    assert.equal(v.available, true);
+    assert.ok(v.url.startsWith('/pdfjs/web/viewer.html?file='), v.url);
+    assert.equal(decodeURIComponent(v.url.split('?file=')[1]), v.file);
+    const enc = (u) => { const [p, q] = u.split('?'); return p.split('/').map(encodeURIComponent).join('/') + '?' + q; };
+    assert.equal((await app.inject({ method: 'GET', url: enc(v.file) })).statusCode, 200);
+  }
+  process.env.MESIMOT_PDF_VIEWER = 'pdfcraft';
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer?phone=1`, headers: bearer })).statusCode, 403);
+  // the viewer's files: no login needed, the right types, framed by the site only, checked each time
+  let r = await app.inject({ method: 'GET', url: '/pdfjs/web/viewer.html' });
+  assert.equal(r.statusCode, 200);
+  assert.match(r.headers['content-type'], /text\/html/);
+  assert.equal(r.headers['x-frame-options'], 'SAMEORIGIN');
+  assert.match(r.headers['cache-control'], /no-cache/);
+  assert.ok(r.headers['last-modified']);
+  assert.equal((await app.inject({ method: 'GET', url: '/pdfjs/web/viewer.html', headers: { 'if-modified-since': r.headers['last-modified'] } })).statusCode, 304);
+  assert.match((await app.inject({ method: 'GET', url: '/pdfjs/web/viewer.css' })).headers['content-type'], /text\/css/);
+  assert.match((await app.inject({ method: 'GET', url: '/pdfjs/build/pdf.worker.mjs' })).headers['content-type'], /text\/javascript/);
+  assert.equal((await app.inject({ method: 'GET', url: '/pdfjs/..%2F..%2Fpackage.json' })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'GET', url: '/pdfjs/web/missing.js' })).statusCode, 404);
 });

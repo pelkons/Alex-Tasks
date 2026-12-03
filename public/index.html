@@ -2394,15 +2394,15 @@
 
 <div class="toast done-toast" x-show="doneUndo" x-cloak x-transition.opacity><span class="dt-msg" x-text="(doneUndo && doneUndo.msg) || '✔ הושלם'">✔ הושלם</span><button type="button" class="dt-undo" @click="undoDoneNow()">ביטול</button></div>
 <!-- the PDF viewer (desktop): PdfCraft in a sandboxed frame, on its own address (viewer_url) or on an opaque origin, so a PDF can never reach the site (lib/viewer.js) -->
-<span hidden x-effect="document.body.classList.toggle('pdf-docked', !!(pdfv && !pdfv.full))"></span>
+<span hidden x-effect="document.body.classList.toggle('pdf-docked', !!(pdfv && !pdfv.full && !pdfv.phone))"></span>
 <template x-if="pdfv">
 <section class="pdfv" :class="{full: pdfv.full}" role="dialog" aria-label="PDF" data-test="pdfv">
   <div class="pdfv-h">
     <b dir="auto" x-text="pdfv.name"></b>
-    <button type="button" class="pdfv-b" @click="pdfv.full = !pdfv.full" :title="pdfv.full ? 'חצי מסך' : 'מסך מלא'" :aria-label="pdfv.full ? 'חצי מסך' : 'מסך מלא'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path x-show="!pdfv.full" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/><path x-show="pdfv.full" d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
-    <a class="pdfv-b" :href="'/api/files/'+pdfv.id+'/download?inline=1'" target="_blank" rel="noopener" title="בכרטיסייה" aria-label="בכרטיסייה"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <button type="button" class="pdfv-b" x-show="!pdfv.phone" @click="pdfv.full = !pdfv.full" :title="pdfv.full ? 'חצי מסך' : 'מסך מלא'" :aria-label="pdfv.full ? 'חצי מסך' : 'מסך מלא'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path x-show="!pdfv.full" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/><path x-show="pdfv.full" d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
+    <a class="pdfv-b" x-show="!pdfv.phone" :href="'/api/files/'+pdfv.id+'/download?inline=1'" target="_blank" rel="noopener" title="בכרטיסייה" aria-label="בכרטיסייה"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
     <a class="pdfv-b" :href="'/api/files/'+pdfv.id+'/download'" download title="הורדה" aria-label="הורדה"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
-    <button type="button" class="pdfv-b" @click="pdfv = null" title="סגירה" aria-label="סגירה" data-test="pdfv-x"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button type="button" class="pdfv-b" @click="pdfClose()" title="סגירה" aria-label="סגירה" data-test="pdfv-x"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="pdfv-load" x-show="!pdfv.url">…</div>
   <template x-if="pdfv.url && pdfv.browser"><iframe :src="pdfv.url" title="PDF" data-test="pdfv-frame"></iframe></template>

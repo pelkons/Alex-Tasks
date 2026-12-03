@@ -81,9 +81,9 @@ function app() {
 
     async init() {
       // the copy buttons inside chat messages (chatHtml): one listener for every chat on every screen
-      // a PDF link (data-pdf) opens in the viewer panel on a wide screen; a phone, a modified click or another file keeps the browser's own way
-      document.addEventListener('click', (ev) => { const a = ev.target.closest && ev.target.closest('a[data-pdf]'); if (!a || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || window.innerWidth < 900) return; const m = /\/api\/files\/(\d+)\//.exec(a.getAttribute('href') || ''); if (!m) return; ev.preventDefault(); ev.stopPropagation(); this.pdfOpen(+m[1], a.dataset.pdf); }, true);
-      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.pdfv) { e.stopPropagation(); this.pdfv = null; } }, true);
+      // a PDF link (data-pdf) opens in the viewer panel (a phone's covers the screen); a modified click or another file keeps the browser's own way
+      document.addEventListener('click', (ev) => { const a = ev.target.closest && ev.target.closest('a[data-pdf]'); if (!a || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return; const m = /\/api\/files\/(\d+)\//.exec(a.getAttribute('href') || ''); if (!m) return; ev.preventDefault(); ev.stopPropagation(); this.pdfOpen(+m[1], a.dataset.pdf); }, true);
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.pdfv) { e.stopPropagation(); this.pdfClose(); } }, true);
       document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('.cp-btn[data-copy]'); if (b) { ev.preventDefault(); ev.stopPropagation(); this.copyText(b.dataset.copy); } }, true);
       // one malformed row or value must never blank a screen: the pure render helpers return a harmless default instead of throwing
       for (const [k, d] of [['pc', '#6b7280'], ['pcol', '#6b7280'], ['pname', ''], ['fmtReceived', ''], ['fmtDate', ''], ['fmtDateTime', ''], ['dayOf', ''], ['clipText', ''], ['isLate', false], ['fmtMoney', '']]) {
@@ -106,7 +106,7 @@ function app() {
 
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
       this.pushListen(); this.pushPresence();
-      window.addEventListener('popstate', () => this.onRoute());
+      window.addEventListener('popstate', () => { if (this._pdfHist) { this._pdfHist = false; this.pdfv = null; return; } this.onRoute(); }); // a phone's Back closes the PDF first
       window.addEventListener('scroll', () => this.mailNearEnd(), { passive: true });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (Date.now() - (this._escGuard || 0) < 200 || this.picker || this.menuOpen || this.dlg) return; if (this.route.name === 'task') this.closeTask(); else if (this.chatOpen) this.closeChat(); } });
       this.$nextTick(() => { // drag the sheet down by its header to close it
@@ -1154,14 +1154,18 @@ function app() {
     async pdfOpen(id, name) {
       const tab = '/api/files/' + id + '/download?inline=1';
       if (this.pdfv && this.pdfv.id === id) return;
-      this.pdfv = { id, name: name || 'PDF', url: '', own: false, browser: false, full: this.pdfv ? this.pdfv.full : false };
+      const phone = window.innerWidth < 900;
+      this.pdfv = { id, name: name || 'PDF', url: '', own: false, browser: false, phone, full: this.pdfv ? this.pdfv.full : false };
+      if (phone && !this._pdfHist) { try { history.pushState({ pdfv: 1 }, '', location.href); this._pdfHist = true; } catch (e) { /* no history */ } }
       try {
-        const r = await this.api('GET', '/api/files/' + id + '/viewer?origin=' + encodeURIComponent(location.origin));
+        const r = await this.api('GET', '/api/files/' + id + '/viewer?origin=' + encodeURIComponent(location.origin) + (phone ? '&phone=1' : ''));
         if (!this.pdfv || this.pdfv.id !== id) return;
-        if (!r.available) { this.pdfv = null; window.open(tab, '_blank', 'noopener'); return; }
+        if (!r.available) { this.pdfClose(); window.open(tab, '_blank', 'noopener'); return; }
         this.pdfv.own = !!r.own; this.pdfv.browser = !!r.browser; this.pdfv.url = r.url;
-      } catch (e) { this.pdfv = null; this.fail(e); }
+      } catch (e) { this.pdfClose(); this.fail(e); }
     },
+    // close the PDF panel; on a phone through Back, so the history entry it added goes too
+    pdfClose() { if (this._pdfHist) history.back(); else this.pdfv = null; },
     fileIcon(f) {
       const n = String(f.name || f.original_name || '').toLowerCase(), m = f.mime || '';
       if (/\.(msg|eml)$/.test(n)) return '✉️';
