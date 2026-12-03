@@ -22,6 +22,7 @@
     send: '<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
     note: '<path d="M4 4h16v12l-4 4H4z"/><path d="M16 20v-4h4"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
     clip: '<path d="M21 11 12 20a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8L15 6"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
@@ -33,7 +34,7 @@
   const ICON = (n, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
   window.MesimotTaskView = {
-    state: () => ({ seg: readSeg(), q: '', sort: readPref('tvSort', (v) => SORTS.some((x) => x[0] === v), 'last'), proj: readPref('tvProj', (v) => /^\d+$/.test(v), ''), opts: false, list: [], loaded: false, d: null, more: false, ask: '', askId: 0, askReply: '', listening: false, pop: null,
+    state: () => ({ filesAll: false, seg: readSeg(), q: '', sort: readPref('tvSort', (v) => SORTS.some((x) => x[0] === v), 'last'), proj: readPref('tvProj', (v) => /^\d+$/.test(v), ''), opts: false, list: [], loaded: false, d: null, more: false, ask: '', askId: 0, askReply: '', listening: false, pop: null,
       mail: { open: false, to: null, cc: [], atts: [], subject: '', body: '', typed: false, ai: false, after: 'wait', drafting: false, draftId: null, since: '', reply: null, sending: false, pick: false, pq: '', err: '' } }),
     methods: {
       tvOn() { return !!(this.boot && this.boot.task_view); },
@@ -55,6 +56,9 @@
         }
         if (i.body || i.text) this.tv.pop = { who: i.who, at: i.at, to: i.to ? [i.to] : [], subject: i.subject || '', body: i.body || i.text, quoted: '', files: [], chat: i.kind === 'chat' || i.msg_id ? true : false };
       },
+      // the task's files: name, kind (from the extension) and size; a tap opens it in a new tab
+      tvFiles() { const f = (this.tv.d && this.tv.d.files) || []; return this.tv.filesAll ? f : f.slice(0, 4); },
+      tvFileMeta(f) { const ext = (/\.([a-z0-9]{1,5})$/i.exec(f.name || '') || [])[1]; const kb = f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : f.size ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : ''; return [ext ? ext.toUpperCase() : '', kb, this.tvDay(f.at)].filter(Boolean).join(' · '); },
       tvKindIc(k) { return k === 'mail' || k === 'sent' || k === 'email' ? 'mail' : k === 'chat' ? 'chat' : k === 'note' ? 'note' : k === 'status' ? 'check' : 'user'; },
       // the page classes of the view (the phone's task screen hides the bottom bar and the chat button). On <html>, never <body>: layout.js watches the body's
       // classes and its classList.remove() on a body WITH a class attribute fires its own observer again (an endless loop)

@@ -91,11 +91,21 @@
             <div class="tv-lbl">מה צריך</div>
             <div class="tv-need" x-text="tv.d ? tv.d.need : ''"></div>
           </div>
+          <div class="tv-card" x-show="tv.d && tv.d.files && tv.d.files.length" data-test="tv-files">
+            <div class="tv-lbl" x-text="'קבצים · ' + (tv.d && tv.d.files ? tv.d.files.length : 0)"></div>
+            <template x-for="f in tvFiles()" :key="'f'+f.id">
+              <a class="tv-file" :class="{off: f.discarded}" :href="f.discarded ? null : '/api/files/' + f.id + '/download?inline=1'" target="_blank" rel="noopener">
+                <i x-html="tvIc('file', 18)"></i>
+                <span class="fn"><b dir="auto" x-text="f.name"></b><small x-text="f.discarded ? 'רק ב-Outlook' : tvFileMeta(f)"></small></span>
+              </a>
+            </template>
+            <button type="button" class="tv-more" x-show="!tv.filesAll && tv.d && tv.d.files && tv.d.files.length > 4" @click="tv.filesAll=true" x-text="'עוד ' + (tv.d && tv.d.files ? tv.d.files.length - 4 : 0) + ' ↓'"></button>
+          </div>
           <div class="tv-card" x-show="tv.d && tv.d.timeline.length">
             <div class="tv-lbl">מה קרה</div>
             <ul class="tv-tl">
               <template x-for="i in tvTimeline()" :key="i.key">
-                <li :class="i.kind"><button type="button" class="tv-ti" @click="tvOpen(i)" :disabled="i.kind==='status'"><i x-html="tvIc(tvKindIc(i.kind), 15)"></i><span class="dt" x-text="tvDay(i.at)"></span><span class="tx"><span class="who" x-text="i.who + (i.to ? ' ← ' + i.to : '') + ':'"></span> <span x-text="i.text"></span></span></button></li>
+                <li :class="i.kind"><button type="button" class="tv-ti" @click="tvOpen(i)" :disabled="i.kind==='status'"><i x-html="tvIc(tvKindIc(i.kind), 15)"></i><span class="dt" x-text="tvDay(i.at)"></span><span class="tx"><span class="who" x-text="i.who + (i.to ? ' ← ' + i.to : '') + ':'"></span> <span x-text="i.text"></span></span><span class="tv-ti-f" x-show="i.files" :title="i.files + ' קבצים'"><i x-html="tvIc('clip', 13)"></i><span x-text="i.files"></span></span></button></li>
               </template>
             </ul>
             <button type="button" class="tv-more" x-show="!tv.more && tv.d && tv.d.timeline.length > 3" @click="tv.more=true" x-text="'עוד ' + (tv.d ? tv.d.timeline.length - 3 : 0) + ' ↓'"></button>

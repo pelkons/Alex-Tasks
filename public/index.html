@@ -664,6 +664,11 @@
       <div x-html="mailHeadHtml(emailView)"></div>
       <div class="arch-note" x-show="emailView.archive" data-test="arch-note"><span class="arch-chip">ארכיון</span> <span x-text="emailView.archive ? emailView.archive.note : ''"></span></div>
       <div class="muted" x-show="!emailView.archive" x-text="'התקבל במערכת: '+fmtDateTime(emailView.received_at)"></div>
+      <div class="em-fstrip" x-show="emailView.files.length" data-test="em-fstrip">
+        <template x-for="f in emailView.files" :key="'s'+f.id">
+          <a class="em-fs" :class="{off: f.discarded}" :href="f.discarded ? null : '/api/files/'+f.id+'/download?inline=1'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11 12 20a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8L15 6"/></svg><b dir="auto" x-text="f.original_name"></b><small x-text="f.discarded ? 'רק ב-Outlook' : fmtSize(f.size)"></small></a>
+        </template>
+      </div>
       <div class="b-tasks" style="margin:10px 0" x-show="emailView.tasks.length"><template x-for="t in emailView.tasks" :key="t.id"><button class="tchip" @click="openTask(t.id)" x-text="'משימה '+t.id+': '+t.title"></button></template></div>
       <div class="mail-actions" data-test="mail-actions">
         <button class="btn small" x-show="!emailView.tasks.length" @click="apFormFromMail(emailView.id)" data-test="act-create-task">צור משימה מהמייל</button>

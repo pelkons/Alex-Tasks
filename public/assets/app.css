@@ -2307,3 +2307,21 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 /* a message stays readable: a tap closes it, and it moves up above an undo bar instead of covering it */
 .toast:not(.done-toast) span { pointer-events: auto; cursor: pointer; }
 .toast.up { top: calc(env(safe-area-inset-top) + 76px); bottom: auto !important; }
+
+/* the task's files (task page) */
+.tv-file { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; min-width: 0; }
+.tv-lbl + template + .tv-file, .tv-lbl + .tv-file { border-top: 0; }
+.tv-file > i { flex: none; color: var(--primary); display: grid; place-items: center; }
+.tv-file .fn { display: flex; flex-direction: column; min-width: 0; }
+.tv-file .fn b { font-weight: 600; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-file .fn small { color: var(--muted); font-size: .78rem; }
+.tv-file.off { opacity: .6; pointer-events: none; }
+.tv-ti-f { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-size: .78rem; }
+/* the mail page: its files right under the header; on a wide screen (not the mail split) they are in the side column instead */
+.em-fstrip { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.em-fs { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); text-decoration: none; font-size: .88rem; }
+.em-fs svg { flex: none; color: var(--muted); }
+.em-fs b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.em-fs small { color: var(--muted); flex: none; }
+.em-fs.off { opacity: .6; pointer-events: none; }
+@media (min-width: 1000px) { .email-page .em-fstrip { display: none; } }

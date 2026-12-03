@@ -109,6 +109,13 @@ test('list and detail: the latest event of each task, the waiting days, the time
   const named = L.store.createTask(L.a, { title: 'משימה אחרת', project: L.proj.id, description: `קשור למשימה ${fresh.id}` });
   const rel = L.tv.detail(named.id).related; assert.ok(rel.some((r) => r.id === fresh.id && r.why === 'named'));
   assert.ok(L.tv.detail(t.id).related.some((r) => r.id === sib.id && r.why === 'person'));
+  // the files: of its mails and of the task itself; the inline logo left out, the same file sent again shown once; the mail row carries its count
+  const later = L.db.prepare("SELECT id FROM emails WHERE body_text LIKE '%עדיין מחכים%'").get().id;
+  const addF = (name, emailId, taskId, sha) => L.db.prepare("INSERT INTO files (original_name, path, size, source, created_at, email_id, task_id, sha256) VALUES (?,?,?,?,?,?,?,?)").run(name, '/x', 2048, emailId ? 'email' : 'web', new Date().toISOString(), emailId, taskId, sha);
+  addF('תוכנית קומה 3.pdf', src, null, 'a'); addF('image001.png', src, null, 'b'); addF('תוכנית קומה 3.pdf', later, null, 'a'); addF('כתב כמויות.xlsx', later, null, 'c'); addF('צילום אתר.jpg', null, t.id, 'd');
+  const fd = L.tv.detail(t.id);
+  assert.deepEqual(fd.files.map((f) => f.name).sort(), ['כתב כמויות.xlsx', 'צילום אתר.jpg', 'תוכנית קומה 3.pdf']);
+  assert.equal(fd.timeline.find((x) => x.email_id === later).files, 2, 'the later mail: its own file and the newest copy of the repeated one');
 });
 
 test('source of a task Alex opened from the owner\'s chat message; a signature and a greeting are not the gist', () => {
