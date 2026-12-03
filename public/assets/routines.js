@@ -15,13 +15,14 @@
     check: '<path d="M20 6 9 17l-5-5"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
   cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  run: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
   minus: '<path d="M5 12h14"/>',
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
   const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', skipped: 'דולג', done: 'בוצע' };
   const TRIG_HE = { schedule: 'לפי זמן', mail: 'דואר חדש', manual: 'ידני', approved: 'אחרי אישור' };
   window.MesimotRoutines = {
-    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, specOpen: false, repDays: 7 }),
+    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7 }),
     methods: {
       rtIcon(k) { return svg(k); },
       rtRunHe(s) { return RUN_HE[s] || s; },
@@ -34,7 +35,7 @@
       rtBadge() { if (this.boot) this.boot.routines_waiting = this.rt.items.reduce((n, x) => n + (x.open && x.open.status === 'waiting' ? 1 : 0) + (x.disputes_n || 0), 0); },
       async rtOpen(id) {
         const s = this.rt; s.err = '';
-        try { const r = await this.api('GET', '/api/routines/' + id); if (this.route.name === 'routines' && this.route.id === id) { s.cur = r; s.specOpen = !r.ready; } }
+        try { const r = await this.api('GET', '/api/routines/' + id); if (this.route.name === 'routines' && this.route.id === id) { s.cur = r; s.insOpen = false; } }
         catch (e) { s.err = e.message || 'השגרה לא נמצאה'; s.cur = null; }
         this.rtPoll();
       },
@@ -56,6 +57,11 @@
       },
       rtToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
       async rtSince(v) { if (this.rt.cur && (this.rt.cur.mail_since || '') !== (v || '')) await this.rtSet({ mail_since: v || null }); },
+      async rtName(el) {
+        const c = this.rt.cur; if (!c) return; const v = el.value.trim();
+        if (!v) { el.value = c.name; return; }
+        if (v !== c.name) await this.rtSet({ title: v });
+      },
       async rtMode(m) { if (this.rt.cur && this.rt.cur.mode !== m) await this.rtSet({ mode: m }); },
       async rtToggle() {
         const c = this.rt.cur; if (!c || this.rt.busy) return; this.rt.busy = true;

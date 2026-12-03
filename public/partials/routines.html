@@ -20,61 +20,75 @@
 
 <template x-if="route.name==='routines' && route.id">
 <div class="rt-page rt-one" data-test="routine">
-  <div class="page-h"><button class="icon-btn" @click="go('/routines')" aria-label="חזרה" title="חזרה" x-html="rtIcon('back')"></button><h1 x-text="rt.cur ? rt.cur.title : ''" dir="auto"></h1>
-    <span class="rt-st" x-show="rt.cur" :class="rt.cur ? 's-'+rt.cur.status : ''" x-text="rt.cur ? rt.cur.status_he : ''"></span></div>
   <p class="error" x-show="rt.err" x-text="rt.err"></p>
   <template x-if="rt.cur">
+  <div>
+  <!-- the head: the name (the owner writes it; Alex keeps it) and the state -->
+  <div class="rt-head">
+    <button class="icon-btn" @click="go('/routines')" aria-label="חזרה" title="חזרה" x-html="rtIcon('back')"></button>
+    <input class="rt-name" type="text" maxlength="120" :value="rt.cur.name" placeholder="שם השגרה" aria-label="שם השגרה" dir="auto" data-test="rt-name"
+      x-init="if (!rt.cur.name) $nextTick(() => $el.focus())" @keydown.enter.prevent="$el.blur()" @keydown.escape="$el.value = rt.cur.name; $el.blur()" @blur="rtName($el)">
+    <span class="rt-st" :class="'s-'+rt.cur.status" x-text="rt.cur.status_he"></span>
+  </div>
   <div class="rt-grid">
     <div class="rt-side">
+      <!-- what the routine does: Alex's explanation (written in the chat) and the facts -->
+      <div class="sect rt-card2 rt-about">
+        <h3>הסבר</h3>
+        <div class="rt-ins" :class="{clamp: !rt.insOpen}" x-show="rt.cur.instructions" x-text="rt.cur.instructions" dir="auto" data-test="rt-ins"></div>
+        <button type="button" class="rt-more" x-show="rt.cur.instructions && rt.cur.instructions.split('\n').length + rt.cur.instructions.length / 60 > 7" @click="rt.insOpen = !rt.insOpen" x-text="rt.insOpen ? 'פחות' : 'עוד'"></button>
+        <p class="muted rt-empty" x-show="!rt.cur.instructions">יופיע אחרי השיחה עם <span x-text="assistantName()"></span></p>
+        <dl class="rt-facts" x-show="rt.cur.schedule_he || rt.cur.mail_rule || rt.cur.outputs">
+          <template x-if="rt.cur.schedule_he"><div><dt><span x-html="rtIcon('clock')"></span>זמן</dt><dd x-text="rt.cur.schedule_he"></dd></div></template>
+          <template x-if="rt.cur.mail_he"><div><dt><span x-html="rtIcon('mail')"></span>דואר</dt><dd x-text="rt.cur.mail_he" dir="auto"></dd></div></template>
+          <template x-if="rt.cur.mail_rule"><div class="rt-since" data-test="rt-since"><dt><span x-html="rtIcon('cal')"></span>דואר ישן</dt>
+            <dd><input type="date" :value="rt.cur.mail_since || ''" :max="rtToday()" @change="rtSince($event.target.value)" aria-label="דואר ישן מתאריך"><span class="muted" x-show="rt.cur.inbox" x-text="'נשארו '+rt.cur.inbox"></span></dd></div></template>
+          <template x-if="rt.cur.outputs"><div><dt><span x-html="rtIcon('out')"></span>יעד</dt><dd x-text="rt.cur.outputs" dir="auto"></dd></div></template>
+          <template x-if="rt.cur.status==='active' && rt.cur.next_run_at"><div><dt><span x-html="rtIcon('play')"></span>הבא</dt><dd x-text="rtWhen(rt.cur.next_run_at)"></dd></div></template>
+        </dl>
+      </div>
+
       <!-- the controls: the work mode and on / off are the owner's -->
-      <div class="sect rt-ctl">
-        <div class="rt-modes" role="radiogroup" aria-label="מצב עבודה">
-          <template x-for="m in [['auto','אוטומטי'],['first','ריצה ראשונה איתי'],['ask','תמיד לשאול']]" :key="m[0]">
-            <button type="button" class="chip" role="radio" :aria-checked="rt.cur.mode===m[0]" :class="{on: rt.cur.mode===m[0]}" @click="rtMode(m[0])" x-text="m[1]" :data-test="'rt-mode-'+m[0]"></button>
+      <div class="sect rt-card2 rt-ctl">
+        <div class="rt-seg" role="radiogroup" aria-label="מצב עבודה">
+          <template x-for="m in [['auto','אוטומטי'],['first','ריצה ראשונה'],['ask','תמיד לשאול']]" :key="m[0]">
+            <button type="button" role="radio" :aria-checked="rt.cur.mode===m[0]" :class="{on: rt.cur.mode===m[0]}" @click="rtMode(m[0])" x-text="m[1]" :data-test="'rt-mode-'+m[0]"></button>
           </template>
         </div>
-        <div class="btnrow">
+        <div class="rt-btns">
           <button class="btn" :class="{primary: rt.cur.status!=='active'}" @click="rtToggle()" :disabled="rt.busy || (!rt.cur.ready && rt.cur.status!=='active')" data-test="rt-toggle"><span x-html="rtIcon(rt.cur.status==='active' ? 'pause' : 'play')"></span><span x-text="rt.cur.status==='active' ? 'השהיה' : 'הפעלה'"></span></button>
-          <button class="btn" @click="rtRun()" :disabled="rt.busy || !rt.cur.ready || !!(rt.cur.open && ['running','approved'].includes(rt.cur.open.status))" data-test="rt-run">הרץ עכשיו</button>
-          <button class="icon-btn danger" @click="rtDelete()" aria-label="מחיקה" title="מחיקה" x-html="rtIcon('trash')"></button>
-        </div>
-        <div class="rt-facts sm">
-          <div x-show="rt.cur.schedule_he"><span x-html="rtIcon('clock')"></span><span x-text="rt.cur.schedule_he"></span></div>
-          <div x-show="rt.cur.mail_he"><span x-html="rtIcon('mail')"></span><span x-text="rt.cur.mail_he" dir="auto"></span></div>
-          <div class="rt-since" x-show="rt.cur.mail_rule" data-test="rt-since"><span x-html="rtIcon('cal')"></span><span>דואר ישן מ-</span><input type="date" :value="rt.cur.mail_since || ''" :max="rtToday()" @change="rtSince($event.target.value)" aria-label="דואר ישן מתאריך"><span class="muted" x-show="rt.cur.inbox" x-text="'נשארו '+rt.cur.inbox"></span></div>
-          <div x-show="rt.cur.outputs"><span x-html="rtIcon('out')"></span><span x-text="rt.cur.outputs" dir="auto"></span></div>
-          <div class="muted" x-show="rt.cur.status==='active' && rt.cur.next_run_at" x-text="'הבא: '+rtWhen(rt.cur.next_run_at)"></div>
-          <div class="muted" x-show="!rt.cur.ready">עוד לא הוגדר</div>
+          <button class="btn" @click="rtRun()" :disabled="rt.busy || !rt.cur.ready || !!(rt.cur.open && ['running','approved'].includes(rt.cur.open.status))" data-test="rt-run"><span x-html="rtIcon('run')"></span>הרץ עכשיו</button>
+          <button class="btn rt-del" @click="rtDelete()" aria-label="מחיקה" title="מחיקה" x-html="rtIcon('trash')"></button>
         </div>
       </div>
 
       <!-- disputes: the assistant and the second opinion (Jev) still disagree after his second look; the owner decides -->
-      <div class="sect rt-disp" x-show="(rt.cur.disputes||[]).length" data-test="rt-disputes">
+      <div class="sect rt-card2 rt-disp" x-show="(rt.cur.disputes||[]).length" data-test="rt-disputes">
         <h3 x-text="'לבירור ('+(rt.cur.disputes||[]).length+')'"></h3>
         <template x-for="o in rt.cur.disputes" :key="o.run+'-'+o.email_id">
           <div class="rt-dq sm">
             <a :href="'/email/'+o.email_id" @click.prevent="go('/email/'+o.email_id)" x-text="o.subject || ('#'+o.email_id)" dir="auto"></a>
             <div><b>אלכס:</b> <span x-text="rtDecHe(o)"></span><span x-show="o.why || o.detail" x-text="' · '+(o.why || o.detail)" dir="auto"></span></div>
             <div><b>ג׳ף:</b> <span x-text="rtJevSays(o)"></span></div>
-            <div class="btnrow"><button class="btn small" @click="rtRule(o, 'alex')" :disabled="rt.busy">אלכס צודק</button><button class="btn small" @click="rtRule(o, 'jev')" :disabled="rt.busy">ג׳ף צודק</button></div>
+            <div class="rt-pair"><button class="btn small" @click="rtRule(o, 'alex')" :disabled="rt.busy">אלכס צודק</button><button class="btn small" @click="rtRule(o, 'jev')" :disabled="rt.busy">ג׳ף צודק</button></div>
           </div>
         </template>
       </div>
 
       <!-- the report: the owner looks here when he wants (no message is sent) -->
-      <div class="sect rt-rep" x-show="rtRep() && rtRep().runs" data-test="rt-report">
+      <div class="sect rt-card2 rt-rep" x-show="rtRep() && rtRep().runs" data-test="rt-report">
         <div class="rt-rep-h"><h3>דוח</h3>
-          <div class="rt-modes"><template x-for="d in [7, 30]" :key="d"><button type="button" class="chip" :class="{on: rt.repDays===d}" @click="rt.repDays=d" x-text="d+' ימים'"></button></template></div></div>
+          <div class="rt-seg sm"><template x-for="d in [7, 30]" :key="d"><button type="button" :class="{on: rt.repDays===d}" @click="rt.repDays=d" x-text="d+' ימים'"></button></template></div></div>
         <template x-if="rtRep()">
           <div>
-            <div class="rt-nums">
+            <div class="rt-nums n5">
               <template x-for="c in [['מיילים', rtRep().mails], ['בוצעו', rtRep().done], ['דולגו', rtRep().skipped], ['בלי דיווח', rtRep().missing], ['שגיאות', rtRep().errors]]" :key="c[0]">
                 <div :class="{bad: (c[0]==='שגיאות' || c[0]==='בלי דיווח') && c[1]}"><b x-text="c[1]"></b><span x-text="c[0]"></span></div>
               </template>
             </div>
             <p class="sm muted" x-show="rtRep().reasons.length" x-text="'דולגו: '+rtRep().reasons.map(r => r[0]+' ('+r[1]+')').join(', ')" dir="auto"></p>
             <h4 class="rt-jev-h">ג׳ף</h4>
-            <div class="rt-nums">
+            <div class="rt-nums n4">
               <template x-for="c in [['נבדקו', rtRep().jev.checked], ['הסכים', rtRep().jev.agree], ['ספק', rtRep().jev.doubts], ['אלכס שינה', rtRep().jev.changed], ['אלכס עמד', rtRep().jev.kept], ['לבירור', rtRep().jev.open], ['הוכרע: אלכס', rtRep().jev.alex], ['הוכרע: ג׳ף', rtRep().jev.jev]]" :key="c[0]">
                 <div><b x-text="c[1]"></b><span x-text="c[0]"></span></div>
               </template>
@@ -84,13 +98,13 @@
       </div>
 
       <!-- runs: a plan that waits is answered here -->
-      <div class="sect rt-runs" x-show="(rt.cur.runs||[]).length">
+      <div class="sect rt-card2 rt-runs" x-show="(rt.cur.runs||[]).length">
         <h3>ריצות</h3>
         <template x-for="x in rt.cur.runs" :key="x.id">
           <div class="rt-run" :class="'s-'+x.status">
             <div class="rt-run-h sm"><span class="muted" x-text="rtWhen(x.started_at)"></span><span x-text="rtTrigHe(x.trigger)"></span><b x-text="rtRunHe(x.status)"></b></div>
             <p class="rt-run-t sm" x-show="x.status==='waiting' && x.plan" x-text="x.plan" dir="auto"></p>
-            <div class="btnrow" x-show="x.status==='waiting' && x.confirm_id"><button class="btn primary small" @click="rtAnswer(x, true)" :disabled="rt.busy">כן, לבצע</button><button class="btn small" @click="rtAnswer(x, false)" :disabled="rt.busy">לא</button></div>
+            <div class="rt-pair" x-show="x.status==='waiting' && x.confirm_id"><button class="btn primary small" @click="rtAnswer(x, true)" :disabled="rt.busy">כן, לבצע</button><button class="btn small" @click="rtAnswer(x, false)" :disabled="rt.busy">לא</button></div>
             <p class="rt-run-t sm" x-show="x.status!=='waiting' && x.summary" x-text="x.summary" dir="auto"></p>
             <p class="rt-run-t sm error" x-show="x.status==='error' && x.error" x-text="x.error" dir="auto"></p>
             <details class="rt-oc sm" x-show="(x.outcomes||[]).length">
@@ -108,15 +122,14 @@
         </template>
       </div>
 
-      <!-- the spec Alex wrote (read-only here: it is changed in the chat) -->
-      <details class="sect rt-spec" :open="rt.specOpen" x-show="rt.cur.instructions || rt.cur.state">
-        <summary>הגדרה</summary>
-        <p class="rt-ins sm" x-text="rt.cur.instructions" dir="auto"></p>
-        <p class="rt-ins sm muted" x-show="rt.cur.state" x-text="rt.cur.state" dir="auto"></p>
+      <!-- Alex's own notes between runs (sheet ids, what was filed) -->
+      <details class="sect rt-card2 rt-notes" x-show="rt.cur.state">
+        <summary>הערות של <span x-text="assistantName()"></span></summary>
+        <p class="rt-ins sm muted" x-text="rt.cur.state" dir="auto"></p>
       </details>
     </div>
 
-<div class="sect sc-chat rt-chat" x-data x-init="scLoad('routine:'+rt.cur.id)">
+<div class="sect rt-card2 sc-chat rt-chat" x-data x-init="scLoad('routine:'+rt.cur.id)">
   <h3>שיחה עם <span x-text="assistantName()"></span></h3>
   <div class="tc-feed sc-feed" x-show="scMsgs('routine:'+rt.cur.id).length>0" x-effect="scMsgs('routine:'+rt.cur.id).length && scScroll()">
     <button type="button" class="tc-more" x-show="convHidden(scMsgs('routine:'+rt.cur.id), 'routine:'+rt.cur.id)" @click="unfold('routine:'+rt.cur.id)" x-text="'הודעות קודמות ('+convHidden(scMsgs('routine:'+rt.cur.id), 'routine:'+rt.cur.id)+')'"></button>
@@ -142,6 +155,7 @@
     <button type="submit" class="btn primary" :disabled="sc.sending || !sc.text.trim()">שליחה</button>
   </form>
 </div>
+  </div>
   </div>
   </template>
 </div>
