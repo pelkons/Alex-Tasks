@@ -277,7 +277,7 @@
                   <div class="att-row" :title="f.summary ? '' : (f.chunks ? 'אלכס עדיין לא סיכם את הקובץ' : 'אין טקסט לקריאה בקובץ')"><span class="att-ic" x-text="fileIcon(f)"></span>
                     <span class="att-main"><b dir="auto" x-text="f.name"></b>
                       <span class="att-sum" x-show="f.summary" x-text="f.summary"></span></span>
-                    <a class="att-open" :href="'/api/files/'+f.id+'/download?inline=1'" target="_blank" rel="noopener">פתיחה</a></div>
+                    <a class="att-open" :href="'/api/files/'+f.id+'/download?inline=1'" :data-pdf="pdfF(f)" target="_blank" rel="noopener">פתיחה</a></div>
                 </template>
               </div>
               <template x-if="c.src && detail.email">
@@ -666,7 +666,7 @@
       <div class="muted" x-show="!emailView.archive" x-text="'התקבל במערכת: '+fmtDateTime(emailView.received_at)"></div>
       <div class="em-fstrip" x-show="emailView.files.length" data-test="em-fstrip">
         <template x-for="f in emailView.files" :key="'s'+f.id">
-          <a class="em-fs" :class="{off: f.discarded}" :href="f.discarded ? null : '/api/files/'+f.id+'/download?inline=1'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11 12 20a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8L15 6"/></svg><b dir="auto" x-text="f.original_name"></b><small x-text="f.discarded ? 'רק ב-Outlook' : fmtSize(f.size)"></small></a>
+          <a class="em-fs" :class="{off: f.discarded}" :href="f.discarded ? null : '/api/files/'+f.id+'/download?inline=1'" :data-pdf="pdfF(f)" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11 12 20a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8L15 6"/></svg><b dir="auto" x-text="f.original_name"></b><small x-text="f.discarded ? 'רק ב-Outlook' : fmtSize(f.size)"></small></a>
         </template>
       </div>
       <div class="b-tasks" style="margin:10px 0" x-show="emailView.tasks.length"><template x-for="t in emailView.tasks" :key="t.id"><button class="tchip" @click="openTask(t.id)" x-text="'משימה '+t.id+': '+t.title"></button></template></div>
@@ -719,7 +719,7 @@
           <div class="kitem em-file"><div class="ef-top"><span x-text="fileIcon(f)"></span> <b dir="auto" x-text="f.original_name"></b></div>
             <div class="muted k-m" x-text="[fmtSize(f.size), textStatusHe(f.text_status)].filter(Boolean).join(' · ')"></div>
             <div class="k-b" x-show="f.summary" x-text="f.summary"></div>
-            <div class="ef-act" x-show="!f.discarded"><a class="btn small ghost" :href="'/api/files/'+f.id+'/download?inline=1'" target="_blank" rel="noopener">פתיחה</a><a class="btn small ghost" :href="'/api/files/'+f.id+'/download'" download>הורדה</a></div>
+            <div class="ef-act" x-show="!f.discarded"><a class="btn small ghost" :href="'/api/files/'+f.id+'/download?inline=1'" :data-pdf="pdfF(f)" target="_blank" rel="noopener">פתיחה</a><a class="btn small ghost" :href="'/api/files/'+f.id+'/download'" download>הורדה</a></div>
             <div class="muted sm only-outlook" x-show="f.discarded" data-test="only-outlook">הקובץ נמצא רק ב-Outlook</div></div>
         </template>
       </aside></div>
@@ -986,7 +986,7 @@
                 <input type="file" multiple class="sr" x-ref="pfile" @change="uploadToProject($event.target.files); $event.target.value=''" tabindex="-1"></div>
               <ul class="sl">
                 <template x-for="f in pp.files.slice(0, 4)" :key="'f'+f.id">
-                  <li><a class="sl-row" :href="'/api/files/'+f.id+'/download?inline=1'" target="_blank" rel="noopener"><span class="sl-t" x-text="f.original_name"></span><span class="sl-m" x-text="dayOf(f.created_at)"></span></a></li>
+                  <li><a class="sl-row" :href="'/api/files/'+f.id+'/download?inline=1'" :data-pdf="pdfF(f)" target="_blank" rel="noopener"><span class="sl-t" x-text="f.original_name"></span><span class="sl-m" x-text="dayOf(f.created_at)"></span></a></li>
                 </template>
                 <template x-for="e in pp.emails.slice(0, 4)" :key="'e'+e.id">
                   <li><button type="button" class="sl-row" @click="go('/email/'+e.id)"><span class="sl-t" x-text="e.subject || '(ללא נושא)'"></span><span class="sl-m" x-text="[pjSender(e.from_sender), dayOf(e.date)].filter(Boolean).join(' · ')"></span></button></li>
@@ -2389,6 +2389,20 @@
 </div>
 
 <div class="toast done-toast" x-show="doneUndo" x-cloak x-transition.opacity><span class="dt-msg" x-text="(doneUndo && doneUndo.msg) || '✔ הושלם'">✔ הושלם</span><button type="button" class="dt-undo" @click="undoDoneNow()">ביטול</button></div>
+<!-- the PDF viewer (desktop): PdfCraft in a sandboxed frame without allow-same-origin, so a PDF can never reach the site (lib/viewer.js) -->
+<template x-if="pdfv">
+<section class="pdfv" :class="{full: pdfv.full}" role="dialog" aria-label="PDF" data-test="pdfv">
+  <div class="pdfv-h">
+    <b dir="auto" x-text="pdfv.name"></b>
+    <button type="button" class="pdfv-b" @click="pdfv.full = !pdfv.full" :title="pdfv.full ? 'חצי מסך' : 'מסך מלא'" :aria-label="pdfv.full ? 'חצי מסך' : 'מסך מלא'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path x-show="!pdfv.full" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/><path x-show="pdfv.full" d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
+    <a class="pdfv-b" :href="'/api/files/'+pdfv.id+'/download?inline=1'" target="_blank" rel="noopener" title="בכרטיסייה" aria-label="בכרטיסייה"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="pdfv-b" :href="'/api/files/'+pdfv.id+'/download'" download title="הורדה" aria-label="הורדה"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
+    <button type="button" class="pdfv-b" @click="pdfv = null" title="סגירה" aria-label="סגירה" data-test="pdfv-x"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="pdfv-load" x-show="!pdfv.url">…</div>
+  <template x-if="pdfv.url"><iframe :src="pdfv.url" sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals" referrerpolicy="no-referrer" allow="fullscreen; clipboard-write" title="PDF" data-test="pdfv-frame"></iframe></template>
+</section>
+</template>
 <div class="toast" :class="{err: toastErr, up: doneUndo || (purgeUndo && purgeLeft()>0)}" x-show="toastMsg" x-cloak x-transition.opacity role="status" aria-live="polite"><span x-text="toastMsg" @click="toastMsg=''"></span></div>
 
 <!-- project settings: a real dialog on document.body level (fixed, centered, backdrop), never inside a pane -->

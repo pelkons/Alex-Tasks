@@ -1,0 +1,89 @@
+'use strict';
+// The PDF viewer (lib/viewer.js): the owner's session mints a short signed link; the link alone opens that one PDF, nothing else.
+process.env.MESIMOT_SEMANTIC = '0';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+process.env.MESIMOT_FILES = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-files-'));
+const VDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mesimot-viewer-'));
+process.env.MESIMOT_VIEWER_DIR = VDIR;
+fs.writeFileSync(path.join(VDIR, 'index.html'), '<!doctype html><title>viewer</title>');
+fs.writeFileSync(path.join(VDIR, 'app-123.wasm'), Buffer.alloc(10000, 1));
+fs.writeFileSync(path.join(VDIR, 'app-123.wasm.br'), Buffer.from('br-bytes'));
+const { open } = require('../lib/db');
+const auth = require('../lib/auth');
+const { build } = require('../lib/server');
+
+const TOKEN = 't-123';
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+async function upload(app, headers, name, buffer, mime) {
+  const boundary = '----fx' + Math.random().toString(16).slice(2);
+  const parts = [Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${mime}\r\n\r\n`), buffer, Buffer.from(`\r\n--${boundary}--\r\n`)];
+  const r = await app.inject({ method: 'POST', url: '/api/files', headers: { ...headers, 'content-type': `multipart/form-data; boundary=${boundary}` }, payload: Buffer.concat(parts) });
+  assert.equal(r.statusCode, 201, r.body);
+  return r.json()[0];
+}
+
+test('viewer: a signed link opens one PDF without a cookie; bad, expired, other files and token callers are refused', async () => {
+  const db = open(':memory:');
+  auth.setPassword(db, 'correct horse battery'); auth.resetFailures();
+  const app = build({ db, token: TOKEN, loginDelayMs: 0 }); require('./helpers/owner')(app, db, 'correct horse battery');
+  const bearer = { authorization: `Bearer ${TOKEN}` };
+  const r0 = await app.inject({ method: 'POST', url: '/api/login', payload: { password: 'correct horse battery' } });
+  const web = { cookie: `mesimot_session=${r0.cookies[0].value}`, 'x-mesimot': '1' };
+  const pdf = await upload(app, bearer, 'תוכנית קומה.pdf', PDF, 'application/pdf');
+  const txt = await upload(app, bearer, 'notes.txt', Buffer.from('hello'), 'text/plain');
+
+  // only the owner's browser mints; the CLI token and no login get nothing
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer`, headers: bearer })).statusCode, 403);
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer` })).statusCode, 401);
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${txt.id}/viewer`, headers: web })).statusCode, 400);
+  const v = (await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/viewer`, headers: web })).json();
+  assert.equal(v.available, true);
+  assert.ok(v.url.startsWith('/pdfcraft/index.html?file='));
+  assert.equal(decodeURIComponent(v.url.split('?file=')[1]), v.file);
+  assert.ok(v.file.includes('/raw/תוכנית קומה.pdf?'), 'the name stays readable for the viewer tab');
+
+  // the link works with no cookie at all, from any origin
+  const enc = (u) => { const [p, q] = u.split('?'); return p.split('/').map(encodeURIComponent).join('/') + '?' + q; };
+  let r = await app.inject({ method: 'GET', url: enc(v.file) });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.equal(r.headers['content-type'], 'application/pdf');
+  assert.equal(r.headers['access-control-allow-origin'], '*');
+  assert.match(r.headers['cache-control'], /no-store/);
+  assert.equal(r.rawPayload.toString(), PDF.toString());
+
+  // a changed id, signature or expiry is refused; so is an old link
+  const q = new URLSearchParams(v.file.split('?')[1]);
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${txt.id}/raw/x.pdf?exp=${q.get('exp')}&sig=${q.get('sig')}` })).statusCode, 403);
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/raw/x.pdf?exp=${q.get('exp')}&sig=${'0'.repeat(64)}` })).statusCode, 403);
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/raw/x.pdf?exp=${+q.get('exp') + 1}&sig=${q.get('sig')}` })).statusCode, 403);
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/raw/x.pdf` })).statusCode, 403);
+  const realNow = Date.now;
+  try { Date.now = () => realNow() + 11 * 60 * 1000; assert.equal((await app.inject({ method: 'GET', url: enc(v.file) })).statusCode, 403); } finally { Date.now = realNow; }
+  // a link never opens the rest of the API
+  assert.equal((await app.inject({ method: 'GET', url: `/api/files/${pdf.id}/download?exp=${q.get('exp')}&sig=${q.get('sig')}` })).statusCode, 401);
+
+  // the viewer's own files: open, framable by the site only, compressed when the browser takes it, no way out of the folder
+  r = await app.inject({ method: 'GET', url: '/pdfcraft/index.html' });
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.headers['x-frame-options'], 'SAMEORIGIN');
+  assert.match(r.headers['cache-control'], /no-cache/);
+  r = await app.inject({ method: 'GET', url: '/pdfcraft/app-123.wasm', headers: { 'accept-encoding': 'gzip, br' } });
+  assert.equal(r.headers['content-type'], 'application/wasm');
+  assert.equal(r.headers['content-encoding'], 'br');
+  assert.match(r.headers['cache-control'], /immutable/);
+  r = await app.inject({ method: 'GET', url: '/pdfcraft/app-123.wasm' });
+  assert.equal(r.headers['content-encoding'], undefined);
+  assert.equal(r.rawPayload.length, 10000);
+  for (const u of ['/pdfcraft/../package.json', '/pdfcraft/..%2f..%2fpackage.json', '/pdfcraft/%2e%2e/package.json']) {
+    const x = await app.inject({ method: 'GET', url: u });
+    assert.ok([302, 404].includes(x.statusCode), u + ' ' + x.statusCode);
+    assert.ok(!x.body.includes('"name"'), u);
+  }
+  // other pages keep refusing to be framed
+  assert.equal((await app.inject({ method: 'GET', url: '/login' })).headers['x-frame-options'], 'DENY');
+  db.close();
+});

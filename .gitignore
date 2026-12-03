@@ -45,3 +45,5 @@ connector/windows/build/
 connector/windows/dist/
 connector/windows/out/
 *.exe.sig
+# the PDF viewer (scripts/fetch-pdfcraft.js), downloaded per installation
+viewer/

@@ -94,7 +94,7 @@
           <div class="tv-card" x-show="tv.d && tv.d.files && tv.d.files.length" data-test="tv-files">
             <div class="tv-lbl" x-text="'קבצים · ' + (tv.d && tv.d.files ? tv.d.files.length : 0)"></div>
             <template x-for="f in tvFiles()" :key="'f'+f.id">
-              <a class="tv-file" :class="{off: f.discarded}" :href="f.discarded ? null : '/api/files/' + f.id + '/download?inline=1'" target="_blank" rel="noopener">
+              <a class="tv-file" :class="{off: f.discarded}" :href="f.discarded ? null : '/api/files/' + f.id + '/download?inline=1'" :data-pdf="pdfF(f)" target="_blank" rel="noopener">
                 <i x-html="tvIc('file', 18)"></i>
                 <span class="fn"><b dir="auto" x-text="f.name"></b><small x-text="f.discarded ? 'רק ב-Outlook' : tvFileMeta(f)"></small></span>
               </a>
@@ -152,7 +152,7 @@
           <div class="tv-pop-s" x-show="tv.pop.subject" x-text="tv.pop.subject"></div>
           <div class="tv-pop-b" x-text="tv.pop.loading ? '…' : tv.pop.body"></div>
           <div class="tv-pop-f" x-show="tv.pop.files && tv.pop.files.length">
-            <template x-for="f in (tv.pop.files || [])" :key="f.id"><a :href="'/api/files/' + f.id + '/download?inline=1'" target="_blank" rel="noopener"><i x-html="tvIc('clip', 14)"></i><span x-text="f.name"></span></a></template>
+            <template x-for="f in (tv.pop.files || [])" :key="f.id"><a :href="'/api/files/' + f.id + '/download?inline=1'" :data-pdf="pdfF(f)" target="_blank" rel="noopener"><i x-html="tvIc('clip', 14)"></i><span x-text="f.name"></span></a></template>
           </div>
           <details class="tv-pop-q" x-show="tv.pop.quoted"><summary>הודעות קודמות</summary><div x-text="tv.pop.quoted"></div></details>
           <div class="tv-go" x-show="tv.pop.email_id"><button type="button" class="btn" @click="const id = tv.pop.email_id; tv.pop = null; go('/email/' + id)">פתיחה בדואר</button></div>
