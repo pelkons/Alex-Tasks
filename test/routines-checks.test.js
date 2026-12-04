@@ -356,3 +356,18 @@ test('redo with a run: only that run\'s mail goes back', () => {
   mk(a); const r2 = mk(b);
   assert.equal(rt.redo(1, id, { run: r2 }).requeued, 1); assert.equal(rt.get(id).inbox, 1);
 });
+
+test('a project folder spelled another way goes to the folder the routine already saves to', () => {
+  const { db, rt, id, mail } = setup();
+  const a = mail('בטיחות');
+  db.prepare("INSERT INTO files (email_id, original_name, path, mime, size, source, created_at) VALUES (?,?,?,?,?,?,?)").run(a, 'דוח.pdf', 'x/דוח.pdf', 'application/pdf', 1, 'email', new Date().toISOString());
+  const fa = db.prepare('SELECT id FROM files WHERE email_id=?').get(a).id;
+  const rr = Number(db.prepare("INSERT INTO routine_runs (routine_id, run_id, trigger, phase, status, started_at) VALUES (?,?,?,?,?,?)").run(id, 777001, 'mail', 'run', 'ok', new Date().toISOString()).lastInsertRowid); assert.ok(rr);
+  for (let i = 0; i < 2; i++) db.prepare("INSERT INTO drive_jobs (kind, args, status, created_at, expires_at, origin) VALUES ('save',?,'done',?,?,?)").run(JSON.stringify({ dir: 'בטיחות/מגדל הדקל 7 עיר' }), new Date().toISOString(), new Date().toISOString(), JSON.stringify({ run_id: 777001 }));
+  const dirOf = (dir) => rt.checkActions(rt.row(id), { saves: [{ mail: a, file: fa, dir }], sheets: [], tasks: [] }).actions.saves[0].dir;
+  assert.equal(dirOf('בטיחות/מיגדל הדקל 7'), 'בטיחות/מגדל הדקל 7 עיר');
+  assert.equal(dirOf('בטיחות/מגדל הדקל 7'), 'בטיחות/מגדל הדקל 7 עיר');
+  assert.equal(dirOf('בטיחות/גן הזית'), 'בטיחות/גן הזית');
+  db.prepare("INSERT INTO drive_jobs (kind, args, status, created_at, expires_at, origin) VALUES ('save',?,'done',?,?,?)").run(JSON.stringify({ dir: 'בטיחות/מגדל הדקל 7' }), new Date().toISOString(), new Date().toISOString(), JSON.stringify({ run_id: 777001 }));
+  assert.equal(dirOf('בטיחות/מגדל הדקל 7'), 'בטיחות/מגדל הדקל 7 עיר', 'a stray folder used once still goes to the main one');
+});
