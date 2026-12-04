@@ -419,6 +419,7 @@ async function main() {
       if (sub === 'show') return out(await api('GET', `/api/routines/${id}`));
       if (sub === 'log') return out(await api('GET', `/api/routines/${id}/runs${opt.limit ? '?limit=' + +opt.limit : ''}`));
       if (sub === 'run') return out(await api('POST', `/api/routines/${id}/run`, {}));
+      if (sub === 'redo') return out(await api('POST', `/api/routines/${id}/redo`, {})); // every mail it already went through, back to its inbox (owner's word)
       if (sub === 'state') { if (opt.text === undefined || opt.text === true) fail('usage: routine state <id> --text "..." (the whole text, replaces the old one)'); return out(await api('PATCH', `/api/routines/${id}`, { state: opt.text })); }
       if (sub === 'set') {
         const b = pick(opt, ['title', 'instructions', 'outputs', 'mode']);
@@ -431,7 +432,7 @@ async function main() {
         if (!Object.keys(b).length) fail('usage: routine set <id> --title | --instructions | --steps \'<json array>\' | --schedule | --mail | --mail-since | --outputs | --mode | --status');
         return out(await api('PATCH', `/api/routines/${id}`, b));
       }
-      fail('usage: routine list | show | log | set | state | run'); }
+      fail('usage: routine list | show | log | set | state | run | redo'); }
     case 'drive': { // THE WORK FOLDER (OneDrive / Google Drive / Dropbox / a folder; done by its executor: Alex Link or Google Drive): writes ONLY when the owner asks in the chat. Paths are relative to
       // the work folder (or to the project folder with --project). delete only posts a confirmation card. The owner gets one chat line with each result.
       const P = pick(opt, ['project']);

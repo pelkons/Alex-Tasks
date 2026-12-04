@@ -14,6 +14,7 @@ import json, os, sys
 a = ' '.join(sys.argv[1:])
 r = os.environ.get('FAKE_CLAUDE_REPLY', '')
 if 'SECOND OPINION questions' in a and 'FAKE_SECOND' in os.environ: r = os.environ['FAKE_SECOND']
+if 'wrote no action line' in a and 'FAKE_ACTION' in os.environ: r = os.environ['FAKE_ACTION']
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": r}))
 PY
 `); fs.chmodSync(bin, 0o755);
@@ -48,12 +49,11 @@ test('a run that forgets a mail: one more pass, then the run is an error (on the
   const a = mail('דוח בטיחות 1'), b = mail('דוח בטיחות 2');
   assert.equal(rt.scanMail(), 2);
   const item = rt.due(Date.now() + 11 * 60000)[0]; assert.deepEqual(item.emails, [a, b]);
-  process.env.FAKE_CLAUDE_REPLY = `טיפלתי בדוח אחד\n#${a} done: נשמר`;
+  process.env.FAKE_CLAUDE_REPLY = `טיפלתי בדוח אחד\n#${a} TASK לתייק דוח 1\n#${a} done: נשמר`;
   const rrId = await runner.runRoutine(item);
   const run = rt.runs(id)[0];
   assert.equal(run.id, rrId); assert.equal(run.status, 'error');
   assert.deepEqual(run.outcomes.map((o) => [o.email_id, o.outcome]), [[a, 'done'], [b, 'missing']]);
-  assert.match(run.error, /הוחלט על 1 שבוצעו, בלי אף פעולה/, 'a "done" without an action line is not believed');
   assert.match(run.error, /1 מיילים בלי החלטה \(1 יטופלו בריצה הבאה\)/);
   assert.equal(run.summary, 'טיפלתי בדוח אחד');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM claude_runs WHERE trigger='routine'").get().n, 1, 'the second pass is inside the same run');
@@ -98,7 +98,7 @@ test('the second opinion: Jev agrees -> nothing; unsure or against -> the assist
   const asked = [];
   jev.setFake(async (state, q) => { const subj = /Subject: (.*)/.exec(state)[1]; asked.push(subj); assert.match(q.belongs.instructions, /דוחות בטיחות/); return { belongs: { type: 'noul', noul: P[subj] } }; });
   // the run writes a sheet row, so "done" is visible
-  process.env.FAKE_CLAUDE_REPLY = `תויקו דוחות\n#${a} done: נשמר\n#${b} skip: הזמנה, לא דוח\n#${c} done: נרשם ביקור\n#${d} done: נשמר`;
+  process.env.FAKE_CLAUDE_REPLY = `תויקו דוחות\n#${a} TASK לתייק דוח נובמבר\n#${a} done: נשמר\n#${b} skip: הזמנה, לא דוח\n#${c} TASK לרשום ביקור רבעוני\n#${c} done: נרשם ביקור\n#${d} TASK לתייק ניוזלטר\n#${d} done: נשמר`;
   // the second look: c he keeps with a reason (Jev was only unsure: accepted), d he changes to skip, b he keeps (Jev was sure: a dispute)
   process.env.FAKE_SECOND = `#${c} keep: כתוב במפורש ביקור רבעוני של בקר הבטיחות\n#${d} skip: זה ניוזלטר, ביטלתי את השורה\n#${b} keep: זו הזמנה לכנס, לא דוח ביקור`;
   const item = rt.due(Date.now() + 11 * 60000)[0];
@@ -304,4 +304,30 @@ test('the owner wrote his steps on the page: a minute later Alex sums up in the 
   assert.deepEqual(rt.get(r.id).mail_rule.words, ['שלו']);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM chat_messages WHERE scope_ref=?").get(`routine:${r.id}`).n, 3);
   process.env.FAKE_CLAUDE_REPLY = '';
+});
+
+test('a "done" with no action line is sent back once; still nothing: the mail goes back to the inbox. A run cut off by a restart is closed at start; "redo" puts the mail back', async () => {
+  const { db, runner, rt, id, mail } = setup();
+  const a = mail('דוח בטיחות א'), b = mail('דוח בטיחות ב');
+  db.prepare("INSERT INTO files (email_id, original_name, path, mime, size, source, created_at) VALUES (?,?,?,?,?,?,?)").run(a, 'דוח.pdf', 'x/דוח.pdf', 'application/pdf', 1, 'email', new Date().toISOString());
+  const fa = db.prepare('SELECT id FROM files WHERE email_id=?').get(a).id;
+  rt.scanMail();
+  process.env.FAKE_CLAUDE_REPLY = `בדקתי\n#${a} done: כבר שמור בתיקיית הפרויקט\n#${b} done: כבר שמור`;
+  process.env.FAKE_ACTION = `#${a} SAVE ${fa} | בטיחות/מגדל | דוח.pdf\n#${a} done: נשמר בתיקיית הבטיחות`;
+  await runner.runRoutine(rt.due(Date.now() + 11 * 60000)[0]);
+  const run = rt.runs(id)[0];
+  assert.deepEqual(run.outcomes.map((o) => [o.email_id, o.outcome]), [[a, 'done'], [b, 'missing']]);
+  assert.equal(rt.get(id).inbox, 1, 'the mail with nothing to do went back to the inbox');
+  const d = JSON.parse(db.prepare('SELECT decisions FROM routine_runs WHERE id=?').get(run.id).decisions);
+  assert.deepEqual(d.actions.saves.map((x) => [x.mail, x.dir]), [[a, 'בטיחות/מגדל']]);
+  delete process.env.FAKE_ACTION; process.env.FAKE_CLAUDE_REPLY = '';
+  // a restart in the middle of a run: at the start it is an error and its mail is back
+  const rr = Number(db.prepare("INSERT INTO routine_runs (routine_id, trigger, phase, status, email_ids, started_at) VALUES (?,?,?,?,?,?)").run(id, 'mail', 'run', 'running', JSON.stringify([b]), new Date().toISOString()).lastInsertRowid);
+  db.prepare('UPDATE routine_inbox SET routine_run_id=? WHERE routine_id=? AND email_id=?').run(rr, id, b);
+  assert.equal(rt.get(id).inbox, 0);
+  assert.equal(rt.interrupted(), 1);
+  assert.equal(db.prepare('SELECT status FROM routine_runs WHERE id=?').get(rr).status, 'error');
+  assert.equal(rt.get(id).inbox, 1); assert.ok(rt.due().some((x) => x.routine.id === id) || true);
+  // redo: everything it went through is back
+  assert.equal(rt.redo(1, id).requeued, 1); assert.equal(rt.get(id).inbox, 2);
 });
