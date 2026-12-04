@@ -48,6 +48,13 @@ The **owner** chooses the work mode and turns the routine on or off (the buttons
 | אישור ראשון (`first`) | The first run only plans and waits for his "כן, לבצע"; after that run worked the mode becomes `auto`. |
 | אישור תמיד (`ask`) | Every run plans and waits. |
 
+**The trial** (any mode, until one run was approved and done: `approved_runs` = 0). Turning the routine on asks for a run at once. The trial takes at most
+15 collected mails (`TRIAL_N`; the rest stays in the inbox), decides on them as for real and does nothing. The page lists every line (save, sheet row, task,
+DO, and the skipped mails under "דילגתי") with ✓ / ✗ and a box "תיקונים". "לתקן ולנסות שוב" (`POST /api/routines/:id/review`, `routines.revise`): the run
+becomes `revised` with the review stored, its outcomes are dropped, its mail goes back to the inbox, the text becomes the last step (`do`), and a new trial runs
+at once with the review in its prompt (`trialNote`: the lines marked wrong, a wrong skip means "handle it"). With nothing marked ✗ and no text, the button is
+"הכול מתאים, להפעיל": the ordinary yes, the code does the plan, and the routine runs in its mode from then on.
+
 **The assistant decides, the code does** (the owner's first rule). Every run starts with a read-only pass (trigger `routine_plan`: the server refuses
 every non-GET call of the assistant except the read-only POSTs `drive/list|read|search`, `sheets/read`, and every chat message). Its final answer is lines
 the code reads (`parsePlan` in `lib/routines.js`), one group per mail:
