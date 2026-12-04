@@ -120,6 +120,8 @@ test('runs: schedule, mail and "run now" become due; "first" plans once, the own
   const r = (await call('POST', '/api/routines', owner, {})).json();
   await call('PATCH', `/api/routines/${r.id}`, owner, SPEC);
   await call('POST', `/api/routines/${r.id}/status`, owner, { status: 'active' });
+  assert.ok(db.prepare('SELECT run_requested_at FROM routines WHERE id=?').get(r.id).run_requested_at, 'turned on: the trial is asked for at once');
+  db.prepare('UPDATE routines SET run_requested_at=NULL WHERE id=?').run(r.id); // (the trial itself: routines-checks.test.js) here the mail starts it
   // mail that arrived before the routine was turned on is not collected; new matching mail is, the rest not
   const mail = (subj, extra = '') => Number(db.prepare(`INSERT INTO emails (message_id, from_addr, subject, received_at, body_text${extra ? ', archived' : ''}) VALUES (?,?,?,?,?${extra ? ',1' : ''})`).run('m' + Math.random(), 'x@y.example', subj, new Date().toISOString(), 'גוף').lastInsertRowid);
   const a = mail('דוח בטיחות נובמבר'); mail('חשבונית'); mail('בטיחות ארכיון', 'archived');

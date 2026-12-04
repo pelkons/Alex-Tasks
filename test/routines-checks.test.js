@@ -15,6 +15,7 @@ a = ' '.join(sys.argv[1:])
 r = os.environ.get('FAKE_CLAUDE_REPLY', '')
 if 'SECOND OPINION questions' in a and 'FAKE_SECOND' in os.environ: r = os.environ['FAKE_SECOND']
 if 'wrote no action line' in a and 'FAKE_ACTION' in os.environ: r = os.environ['FAKE_ACTION']
+if 'FAKE_DUMP' in os.environ: open(os.environ['FAKE_DUMP'], 'a').write(a + '\\n=====\\n')
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "result": r}))
 PY
 `); fs.chmodSync(bin, 0o755);
@@ -39,7 +40,7 @@ function setup() {
   const r0 = rt.create(store.assistantId(), {});
   rt.update(store.assistantId(), r0.id, { title: 'דוחות בטיחות', instructions: 'לשמור דוחות בטיחות בתיקיית הפרויקט', mail_rule: { words: ['בטיחות'] } });
   rt.setStatus(store.ownerId(), r0.id, 'active', { owner: true });
-  db.prepare("UPDATE routines SET mode='auto' WHERE id=?").run(r0.id);
+  db.prepare("UPDATE routines SET mode='auto', approved_runs=1 WHERE id=?").run(r0.id);
   const mail = (subj) => Number(db.prepare('INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES (?,?,?,?,?)').run('m' + Math.random(), 'x@y.example', subj, new Date().toISOString(), 'גוף').lastInsertRowid);
   return { db, store, runner, rt, id: r0.id, mail };
 }
@@ -168,7 +169,7 @@ test('old mail from a date: on activation the matching mail from that Jerusalem 
   for (let i = 0; i < 45; i++) at('דוח בטיחות ' + i, '2025-11-01T08:00:00Z');
   rt.update(store.ownerId(), r0.id, { mail_since: '2025-08-01' }, { owner: true }); // the same date again: nothing new, the mail after the cursor is the scan's
   assert.equal(inbox().length, 5); rt.scanMail(); assert.equal(inbox().length, 50);
-  db.prepare("UPDATE routines SET mode='auto' WHERE id=?").run(r0.id);
+  db.prepare("UPDATE routines SET mode='auto', approved_runs=1 WHERE id=?").run(r0.id);
   const item = rt.due(Date.now() + 11 * 60000).find((x) => x.routine.id === r0.id); assert.equal(item.emails.length, 40);
   const p = runner.routinePrompt(rt.row(r0.id), item, 'run');
   assert.match(p, /OLD mail comes to you through NEW ITEMS[^\n]*from 2025-08-01/); assert.doesNotMatch(p, /find it now with/);
@@ -287,7 +288,7 @@ test('the owner wrote his steps on the page: a minute later Alex sums up in the 
   const old = Number(db.prepare('INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES (?,?,?,?,?)').run('m-old', 'x@y.example', 'דוח בטיחות ישן', '2025-03-01T08:00:00Z', 'גוף').lastInsertRowid);
   rt.setStatus(store.ownerId(), r.id, 'active', { owner: true });
   assert.equal(rt.get(r.id).inbox, 1); assert.ok(old);
-  assert.equal(rt.due().find((x) => x.routine.id === r.id).trigger, 'mail', 'old mail starts at once, no quiet wait');
+  { const it = rt.due().find((x) => x.routine.id === r.id); assert.equal(it.trigger, 'manual', 'turned on: the trial starts at once'); assert.deepEqual(it.emails, [old]); }
   // new steps: read again; the words Alex filled follow the steps, the date and the schedule stay
   rt.update(store.ownerId(), r.id, { steps: ['לסרוק את המיילים על ביקורי בטיחות'] });
   assert.deepEqual(rt.stepsReadDue(later()).map((x) => x.id), [r.id]);
@@ -370,4 +371,54 @@ test('a project folder spelled another way goes to the folder the routine alread
   assert.equal(dirOf('בטיחות/גן הזית'), 'בטיחות/גן הזית');
   db.prepare("INSERT INTO drive_jobs (kind, args, status, created_at, expires_at, origin) VALUES ('save',?,'done',?,?,?)").run(JSON.stringify({ dir: 'בטיחות/מגדל הדקל 7' }), new Date().toISOString(), new Date().toISOString(), JSON.stringify({ run_id: 777001 }));
   assert.equal(dirOf('בטיחות/מגדל הדקל 7'), 'בטיחות/מגדל הדקל 7 עיר', 'a stray folder used once still goes to the main one');
+});
+
+test('the trial: turned on, Alex decides on a short batch and does nothing; the owner marks each line and writes corrections; a new trial follows his review; "all fits" starts the real work', async () => {
+  const db = open(':memory:'); const store = createStore(db); const runner = createRunner(db); const rt = runner.routines;
+  const r0 = rt.create(store.assistantId(), {});
+  rt.update(store.assistantId(), r0.id, { title: 'דוחות בטיחות', instructions: 'לשמור דוחות בטיחות', mail_rule: { words: ['בטיחות'] } });
+  const id = r0.id;
+  rt.setStatus(store.ownerId(), id, 'active', { owner: true });
+  assert.equal(rt.get(id).trial, true); assert.ok(rt.row(id).run_requested_at, 'turned on: the trial runs at once');
+  const ids = []; for (let i = 0; i < rt.TRIAL_N + 2; i++) ids.push(Number(db.prepare('INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES (?,?,?,?,?)').run('t' + i, 'x@y.example', 'דוח בטיחות ' + i, new Date(Date.now() + i).toISOString(), 'גוף').lastInsertRowid));
+  rt.scanMail();
+  db.prepare("INSERT INTO files (id, original_name, path, source, created_at, email_id, text_status) VALUES (10, 'r.pdf', '/x', 'email', ?, ?, 'ok')").run(new Date().toISOString(), ids[0]);
+  const item = rt.due().find((x) => x.routine.id === id); assert.equal(item.trigger, 'manual'); assert.equal(rt.phaseFor(item.routine, item), 'plan');
+  const lines = (n) => ids.slice(0, n).map((e, i) => (i === 0 ? `#${e} SAVE 10 | בטיחות/מגדל הדוגמה | דוח.pdf\n#${e} done: דוח` : `#${e} skip: לא רלוונטי`)).join('\n');
+  process.env.FAKE_CLAUDE_REPLY = lines(rt.TRIAL_N);
+  const dump = path.join(tmp, 'prompts.txt'); process.env.FAKE_DUMP = dump;
+  const rr1 = await runner.runRoutine(item);
+  let run = rt.runs(id)[0];
+  assert.equal(run.id, rr1); assert.equal(run.status, 'waiting', run.error);
+  assert.equal(run.items.length, rt.TRIAL_N, 'one save line and the skipped mails'); assert.deepEqual(run.items[0], { key: 's0', kind: 'save', mail: ids[0], what: 'דוח.pdf', where: 'בטיחות/מגדל הדוגמה', from: 'דוח בטיחות 0' });
+  assert.equal(run.items[1].kind, 'skip'); assert.equal(run.items[1].key, 'k' + ids[1]);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM routine_inbox WHERE routine_id=? AND routine_run_id IS NULL').get(id).n, 2, 'a short batch: the rest waits');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM drive_jobs').get().n, 0, 'nothing is done');
+  assert.match(db.prepare("SELECT text FROM confirmations WHERE kind='routine_plan'").get().text, /ניסיון ראשון/);
+  assert.match(fs.readFileSync(dump, 'utf8'), /THIS IS A TRIAL/);
+  // his review: nothing marked wrong and no words is no review
+  assert.throws(() => rt.revise(store.ownerId(), id, rr1, { marks: { s0: 'ok' } }), /אין תיקונים/);
+  rt.revise(store.ownerId(), id, rr1, { marks: { s0: 'ok', ['k' + ids[1]]: 'no', zz: 'no' }, text: 'גם פרוטוקולים לשמור' });
+  run = rt.runs(id)[0];
+  assert.equal(run.status, 'revised'); assert.deepEqual(run.review.marks, { s0: 'ok', ['k' + ids[1]]: 'no' });
+  assert.deepEqual(rt.get(id).steps.at(-1), { kind: 'do', text: 'גם פרוטוקולים לשמור' }, 'his corrections hold for every run');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM routine_outcomes WHERE routine_run_id=?').get(rr1).n, 0);
+  assert.equal(db.prepare("SELECT status FROM confirmations WHERE kind='routine_plan'").get().status !== 'open', true, 'the card is closed');
+  // the next trial: the same mail, his review in front of Alex
+  fs.writeFileSync(dump, '');
+  const item2 = rt.due().find((x) => x.routine.id === id); assert.equal(item2.trigger, 'manual'); assert.deepEqual(item2.emails.slice(0, rt.TRIAL_N), ids.slice(0, rt.TRIAL_N));
+  process.env.FAKE_CLAUDE_REPLY = lines(rt.TRIAL_N);
+  const rr2 = await runner.runRoutine(item2);
+  const p = fs.readFileSync(dump, 'utf8');
+  assert.match(p, new RegExp(`✗ you SKIPPED mail #${ids[1]} "דוח בטיחות 1"`)); assert.match(p, /✓ SAVE דוח\.pdf -> בטיחות\/מגדל הדוגמה/); assert.match(p, /His corrections \(now also the last step\): גם פרוטוקולים לשמור/);
+  assert.equal(rt.runs(id)[0].status, 'waiting');
+  // "all fits": the yes; the code does it; from now on the runs are real
+  rt.approvePlan(rr2);
+  runner.store.hooks.drive = { save: async (cl, b2) => { db.prepare("INSERT INTO drive_jobs (kind, args, status, created_at, expires_at, origin, result, file_id) VALUES ('save',?,'done',?,?,?,?,?)").run(JSON.stringify({ dir: b2.dir, name: b2.name }), new Date().toISOString(), new Date().toISOString(), JSON.stringify({ run_id: cl.run }), JSON.stringify({ path: `${b2.dir}/${b2.name}` }), b2.files[0]); return { queued: true, status: 'done', jobs: [] }; },
+    exists: async () => ({ exists: true }) };
+  const ex = rt.due().find((x) => x.phase === 'exec'); assert.ok(ex);
+  await runner.runRoutine(ex); delete runner.store.hooks.drive;
+  assert.equal(rt.runs(id)[0].status, 'ok', rt.runs(id)[0].error);
+  assert.equal(rt.row(id).approved_runs, 1); assert.equal(rt.get(id).trial, false); assert.equal(rt.isTrial(rt.row(id)), false);
+  delete process.env.FAKE_DUMP;
 });

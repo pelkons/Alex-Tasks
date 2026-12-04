@@ -47,7 +47,37 @@
   </div>
   <div class="rt-col">
       <!-- a plan that waits for the owner: first thing on the page -->
-      <template x-for="x in (rt.cur.runs||[]).filter(x => x.status==='waiting')" :key="'w'+x.id">
+      <!-- THE TRIAL: each line fits / does not; corrections in words; all fits: it starts working -->
+      <template x-for="x in (rt.cur.runs||[]).filter(x => x.status==='waiting' && rt.cur.trial)" :key="'t'+x.id">
+        <div class="sect rt-card2 rt-wait rt-trial" data-test="rt-trial">
+          <h3>ניסיון: מה אלכס יעשה</h3>
+          <p class="sm muted" x-text="(x.emails||[]).length + ' מיילים · כלום עוד לא בוצע'"></p>
+          <ul class="rt-ti">
+            <template x-for="it in (x.items||[]).filter(i => i.kind!=='skip')" :key="it.key">
+              <li class="rt-it" :class="'m-'+rtMarkOf(x,it)" data-test="rt-item">
+                <span class="rt-ik" x-html="rtItemIc(it.kind)"></span>
+                <div class="rt-itx"><b x-text="it.what" dir="auto"></b><span class="sm" x-show="it.where" x-text="it.where" dir="auto"></span><span class="sm muted" x-show="it.from" x-text="it.from" dir="auto"></span></div>
+                <div class="rt-yn"><button type="button" class="rt-y" :class="{on: rtMarkOf(x,it)==='ok'}" @click="rtMark(x,it,'ok')" aria-label="מתאים" title="מתאים" x-html="rtIcon('check')" data-test="rt-ok"></button><button type="button" class="rt-n" :class="{on: rtMarkOf(x,it)==='no'}" @click="rtMark(x,it,'no')" aria-label="לא מתאים" title="לא מתאים" x-html="rtIcon('x')" data-test="rt-no"></button></div>
+              </li>
+            </template>
+            <li class="sm muted" x-show="!(x.items||[]).some(i => i.kind!=='skip')">לא מצאתי מה לעשות</li>
+          </ul>
+          <details class="rt-oc sm" x-show="(x.items||[]).some(i => i.kind==='skip')"><summary x-text="'דילגתי (' + (x.items||[]).filter(i => i.kind==='skip').length + ')'"></summary>
+            <ul class="rt-ti">
+              <template x-for="it in (x.items||[]).filter(i => i.kind==='skip')" :key="it.key">
+                <li class="rt-it" :class="'m-'+rtMarkOf(x,it)">
+                  <span class="rt-ik" x-html="rtItemIc('skip')"></span>
+                  <div class="rt-itx"><b x-text="it.what || ('מייל ' + it.mail)" dir="auto"></b><span class="sm muted" x-show="it.from" x-text="it.from" dir="auto"></span></div>
+                  <div class="rt-yn"><button type="button" class="rt-y" :class="{on: rtMarkOf(x,it)==='ok'}" @click="rtMark(x,it,'ok')" aria-label="נכון לדלג" title="נכון לדלג" x-html="rtIcon('check')"></button><button type="button" class="rt-n" :class="{on: rtMarkOf(x,it)==='no'}" @click="rtMark(x,it,'no')" aria-label="צריך לטפל" title="צריך לטפל" x-html="rtIcon('x')"></button></div>
+                </li>
+              </template>
+            </ul>
+          </details>
+          <textarea class="rt-fix" x-model="rt.fix" rows="2" dir="auto" placeholder="תיקונים" data-test="rt-fix"></textarea>
+          <button class="btn primary" @click="rtSend(x)" :disabled="rt.busy" x-text="rtFixing(x) ? 'לתקן ולנסות שוב' : 'הכול מתאים, להפעיל'" data-test="rt-send"></button>
+        </div>
+      </template>
+      <template x-for="x in (rt.cur.runs||[]).filter(x => x.status==='waiting' && !rt.cur.trial)" :key="'w'+x.id">
         <div class="sect rt-card2 rt-wait" data-test="rt-wait">
           <h3>ממתין לאישור שלך</h3>
           <p class="rt-run-t" x-text="x.summary" dir="auto"></p>

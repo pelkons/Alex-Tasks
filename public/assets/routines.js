@@ -26,10 +26,10 @@
   task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
-  const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', skipped: 'דולג', done: 'בוצע' };
+  const RUN_HE = { running: 'רצה', ok: 'בוצע', error: 'שגיאה', waiting: 'ממתין לאישור', approved: 'אושר', rejected: 'נדחה', revised: 'נשלח לתיקון', skipped: 'דולג', done: 'בוצע' };
   const TRIG_HE = { schedule: 'לפי זמן', mail: 'דואר חדש', manual: 'ידני', approved: 'אחרי אישור' };
   window.MesimotRoutines = {
-    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7, edit: null, addOpen: false, when: null }),
+    state: () => ({ items: [], cur: null, loading: false, err: '', busy: false, poll: null, insOpen: false, repDays: 7, edit: null, addOpen: false, when: null, marks: {}, fix: '' }),
     methods: {
       rtIcon(k) { return svg(k); },
       rtRunHe(s) { return RUN_HE[s] || s; },
@@ -160,6 +160,18 @@
       async rtDelete() {
         const c = this.rt.cur; if (!c || !confirm(`למחוק את השגרה "${c.title}"?`)) return;
         try { await this.api('DELETE', '/api/routines/' + c.id); this.toast('השגרה נמחקה'); this.go('/routines'); } catch (e) { this.fail(e); }
+      },
+      // THE TRIAL (the first run): the owner marks each line fits / does not and writes corrections; all fits: the plan is approved, else Alex tries again
+      rtItemIc(k) { return svg({ save: 'folder', sheet: 'sheet', task: 'task', do: 'run', skip: 'minus' }[k] || 'run'); },
+      rtMarkOf(x, it) { return this.rt.marks[x.id + ':' + it.key] || ''; },
+      rtMark(x, it, v) { const k = x.id + ':' + it.key; this.rt.marks = { ...this.rt.marks, [k]: this.rt.marks[k] === v ? '' : v }; },
+      rtFixing(x) { return !!this.rt.fix.trim() || (x.items || []).some((it) => this.rtMarkOf(x, it) === 'no'); },
+      async rtSend(x) {
+        if (!this.rtFixing(x)) return this.rtAnswer(x, true);
+        if (this.rt.busy) return; this.rt.busy = true;
+        const marks = Object.fromEntries((x.items || []).map((it) => [it.key, this.rtMarkOf(x, it)]).filter(([, v]) => v));
+        try { await this.api('POST', `/api/routines/${this.rt.cur.id}/review`, { run: x.id, marks, text: this.rt.fix }); this.rt.marks = {}; this.rt.fix = ''; this.toast('אלכס מנסה שוב עם התיקונים'); await this.rtOpen(this.rt.cur.id); }
+        catch (e) { this.fail(e); } finally { this.rt.busy = false; }
       },
       // a plan that waits for the owner: the same confirmation card as in the chat
       async rtAnswer(run, yes) {
