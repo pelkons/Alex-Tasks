@@ -331,3 +331,28 @@ test('a "done" with no action line is sent back once; still nothing: the mail go
   // redo: everything it went through is back
   assert.equal(rt.redo(1, id).requeued, 1); assert.equal(rt.get(id).inbox, 2);
 });
+
+test('a sheet named without its folder: the code writes to the sheet this routine already wrote to under that name', async () => {
+  const { db, runner, rt, id, mail } = setup();
+  const sid = 'S'.repeat(30);
+  const old = Number(db.prepare("INSERT INTO routine_runs (routine_id, run_id, trigger, phase, status, started_at) VALUES (?,?,?,?,?,?)").run(id, 999001, 'manual', 'run', 'ok', new Date().toISOString()).lastInsertRowid);
+  assert.ok(old);
+  db.prepare("INSERT INTO sheet_writes (run_id, kind, sheet_id, sheet_name, range, rows, at) VALUES (999001,'append',?,?,?,?,?)").run(sid, 'בקרה', 'Sheet1!A2:B2', '[]', new Date().toISOString());
+  const a = mail('ביקור בטיחות');
+  rt.scanMail();
+  const wrote = [];
+  runner.store.hooks.drive = { sheetAppend: async (c, w) => { if (!w.id) { const e = new Error('הקובץ או התיקייה לא נמצאו'); e.code = 'not_found'; throw e; } wrote.push(w.id); return { ok: true }; },
+    exists: async () => ({ exists: true }), rangeNow: async () => ({ available: false }) };
+  process.env.FAKE_CLAUDE_REPLY = `#${a} SHEET בקרה | 1 ; 2\n#${a} done: נרשם בגיליון`;
+  try { await runner.runRoutine(rt.due(Date.now() + 11 * 60000)[0]); } finally { delete runner.store.hooks.drive; process.env.FAKE_CLAUDE_REPLY = ''; }
+  assert.deepEqual(wrote, [sid]);
+  assert.ok(!(rt.runs(id)[0].verify?.problems || []).some((p) => /בקרה/.test(p)), JSON.stringify(rt.runs(id)[0].verify));
+});
+
+test('redo with a run: only that run\'s mail goes back', () => {
+  const { db, rt, id, mail } = setup();
+  const a = mail('בטיחות 1'), b = mail('בטיחות 2'); rt.scanMail();
+  const mk = (e) => { const rr = Number(db.prepare("INSERT INTO routine_runs (routine_id, trigger, phase, status, started_at) VALUES (?,?,?,?,?)").run(id, 'mail', 'run', 'ok', new Date().toISOString()).lastInsertRowid); db.prepare('UPDATE routine_inbox SET routine_run_id=? WHERE email_id=?').run(rr, e); return rr; };
+  mk(a); const r2 = mk(b);
+  assert.equal(rt.redo(1, id, { run: r2 }).requeued, 1); assert.equal(rt.get(id).inbox, 1);
+});
