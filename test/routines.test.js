@@ -61,14 +61,14 @@ function setup() {
 }
 const SPEC = { title: 'מעקב בטיחות', instructions: 'לשמור דוחות בטיחות בתיקיית הפרויקט ולעדכן את הגיליון.', schedule: { kind: 'monthly', nth: 2, weekday: 4, time: '14:00' }, mail_rule: { words: ['בטיחות'] }, outputs: 'Google Drive' };
 
-test('who may change what: the owner everything; Alex in the routine chat the spec; a routine run only its notes; mode and on/off are the owner\'s', async () => {
+test('who may change what: the owner everything; Alex in the routine chat the spec; a routine run only its notes; on/off is the owner\'s; one way of work', async () => {
   const { app, run, agent, cli, call, db } = setup();
   const owner = await app.ownerH();
   const mail = run('import'); // a background run: not the owner's word
   assert.equal((await call('POST', '/api/routines', agent(mail), {})).statusCode, 403);
   const r = (await call('POST', '/api/routines', owner, {})).json();
-  assert.equal(r.status, 'draft'); assert.equal(r.mode, 'first');
-  // Alex in the routine's chat writes the spec; the mode and turning it on he may not
+  assert.equal(r.status, 'draft'); assert.equal(r.mode, 'auto'); assert.equal(r.trial, true);
+  // Alex in the routine's chat writes the spec; turning it on he may not
   const chatRun = run('chat');
   let x = await call('PATCH', `/api/routines/${r.id}`, agent(chatRun), SPEC);
   assert.equal(x.statusCode, 200, x.body); assert.equal(x.json().ready, true);
@@ -79,8 +79,8 @@ test('who may change what: the owner everything; Alex in the routine chat the sp
   assert.equal((await call('POST', `/api/routines/${r.id}/run`, agent(bg), {})).statusCode, 403);
   assert.equal((await call('DELETE', `/api/routines/${r.id}`, agent(bg))).statusCode, 403);
   db.prepare('UPDATE claude_runs SET finished_at=? WHERE id=?').run(new Date().toISOString(), bg);
-  // the owner: mode and on
-  assert.equal((await call('PATCH', `/api/routines/${r.id}`, owner, { mode: 'ask' })).json().mode, 'ask');
+  // the owner: on (there is one way of work: no other mode)
+  assert.equal((await call('PATCH', `/api/routines/${r.id}`, owner, { mode: 'ask' })).statusCode, 400);
   x = (await call('POST', `/api/routines/${r.id}/status`, owner, { status: 'active' })).json();
   assert.equal(x.status, 'active'); assert.ok(x.next_run_at, 'turned on: the next run is set');
   // a routine run may keep its notes, nothing else
@@ -113,7 +113,7 @@ test('the PLAN phase is read-only in code: every write of the assistant is refus
   assert.notEqual((await call('POST', '/api/drive/search', agent(plan), { q: 'x' })).statusCode, 403);
 });
 
-test('runs: schedule, mail and "run now" become due; "first" plans once, the owner\'s yes executes and then it works alone; a no rejects', async () => {
+test('runs: schedule, mail and "run now" become due; the first run is the trial, the owner\'s yes executes and then it works alone', async () => {
   const { db, store, app, call, cli } = setup();
   const owner = await app.ownerH();
   const rt = R.createRoutines({ db, store });
@@ -130,7 +130,7 @@ test('runs: schedule, mail and "run now" become due; "first" plans once, the own
   assert.equal(rt.due(t0).length, 0, 'the mail waits for quiet');
   let due = rt.due(t0 + 11 * 60000);
   assert.equal(due.length, 1); assert.equal(due[0].trigger, 'mail'); assert.deepEqual(due[0].emails, [a]);
-  // mode "first": the first run plans
+  // the first run is the trial: it plans
   assert.equal(rt.phaseFor(due[0].routine, due[0]), 'plan');
   const b = rt.begin(due[0], null); assert.equal(b.phase, 'plan');
   assert.equal(rt.due(t0 + 30 * 60000).length, 0, 'the mail left the inbox; a running routine is not started twice');
@@ -147,7 +147,7 @@ test('runs: schedule, mail and "run now" become due; "first" plans once, the own
   const e = rt.begin(due[0], null); assert.equal(e.phase, 'exec');
   rt.finish(e.id, { status: 'ok', summary: 'נשמר דוח אחד' });
   let v = (await call('GET', `/api/routines/${r.id}`, cli)).json();
-  assert.equal(v.mode, 'auto', '"first run with me" became automatic after the approved run');
+  assert.equal(v.trial, false, 'the approved trial worked: automatic from now on');
   assert.equal(v.last_summary, 'נשמר דוח אחד');
   assert.deepEqual(v.runs.map((x) => [x.phase, x.status]), [['exec', 'ok'], ['plan', 'done']]);
   // run now: the next run works directly
@@ -161,17 +161,8 @@ test('runs: schedule, mail and "run now" become due; "first" plans once, the own
   v = (await call('GET', `/api/routines/${r.id}`, cli)).json(); assert.ok(Date.parse(v.next_run_at) > at);
   assert.equal(rt.due(Date.parse(v.next_run_at) + 2 * 86400000).length, 0);
   assert.equal((await call('GET', `/api/routines/${r.id}/runs`, cli)).json()[0].status, 'skipped');
-  // mode "ask": every run plans; the owner's no rejects it
-  await call('PATCH', `/api/routines/${r.id}`, owner, { mode: 'ask' });
-  await call('POST', `/api/routines/${r.id}/run`, owner, {});
-  due = rt.due(); const p = rt.begin(due[0], null); assert.equal(p.phase, 'plan');
-  const c2 = confirm.ask(store.assistantId(), 'routine_plan', p.id, { internal: require('../lib/confirm').INTERNAL, text: 'תוכנית', main: true });
-  rt.finish(p.id, { status: 'waiting', plan: 'x', confirmId: c2.id });
-  await call('POST', `/api/confirm/${c2.id}/answer`, owner, { yes: false });
-  assert.equal(rt.due().length, 0);
-  assert.equal((await call('GET', `/api/routines/${r.id}/runs`, cli)).json()[0].status, 'rejected');
   // a plan card cannot be made from outside
-  assert.equal((await call('POST', '/api/confirm', owner, { kind: 'routine_plan', id: p.id })).statusCode, 400);
+  assert.equal((await call('POST', '/api/confirm', owner, { kind: 'routine_plan', id: b.id })).statusCode, 400);
 });
 
 test('the run prompt: the instructions, the notes, the phase; the plan phase says nothing may change', () => {

@@ -10,7 +10,7 @@
         <div class="rt-top"><b class="rt-title" x-text="r.title" dir="auto"></b>
           <span class="rt-st" :class="'s-'+r.status" x-text="r.disputes_n ? 'לבירור '+r.disputes_n : r.open && r.open.status==='waiting' ? 'ממתין לאישור' : r.open && r.open.status==='running' ? 'רצה עכשיו' : r.status_he"></span></div>
         <div class="rt-meta muted sm"><span x-html="rtIcon(r.schedule ? 'clock' : 'mail')"></span><span x-text="rtLine(r)" dir="auto"></span></div>
-        <div class="rt-meta muted sm" x-show="r.status==='active' && r.next_run_at"><span>הבא:</span><span x-text="rtWhen(r.next_run_at)"></span><span x-text="'· '+r.mode_he"></span></div>
+        <div class="rt-meta muted sm" x-show="r.status==='active' && r.next_run_at"><span>הבא:</span><span x-text="rtWhen(r.next_run_at)"></span></div>
         <div class="rt-last sm" x-show="r.last_summary" dir="auto"><span class="muted" x-text="rtWhen(r.last_run_at)"></span> <span :class="{error: r.last_status==='error'}" x-text="r.last_summary"></span></div>
       </a>
     </template>
@@ -32,18 +32,12 @@
       <span class="rt-st" :class="'s-'+rtState()[0]" data-test="rt-state"><span class="dots" x-show="rtState()[0]==='busy'"><i></i><i></i><i></i></span><span x-text="rtState()[1]"></span></span>
     </div>
     <div class="rt-ctlrow">
-      <div class="rt-seg" role="radiogroup" aria-label="מצב עבודה">
-        <template x-for="m in RT_MODES" :key="m[0]">
-          <button type="button" role="radio" :aria-checked="rt.cur.mode===m[0]" :class="{on: rt.cur.mode===m[0]}" @click="rtMode(m[0])" x-text="m[1]" :title="m[2]" :data-test="'rt-mode-'+m[0]"></button>
-        </template>
-      </div>
       <div class="rt-btns">
         <button class="btn" :class="{primary: rt.cur.status!=='active'}" @click="rtToggle()" :disabled="rt.busy || (rt.cur.status!=='active' && rtHeld())" data-test="rt-toggle"><span x-html="rtIcon(rt.cur.status==='active' ? 'pause' : 'play')"></span><span x-text="rt.cur.status==='active' ? 'השהיה' : 'הפעלה'"></span></button>
         <button class="btn" @click="rtRun()" :disabled="rt.busy || rtHeld() || !!(rt.cur.open && ['running','approved'].includes(rt.cur.open.status))" data-test="rt-run"><span x-html="rtIcon('run')"></span>הרץ עכשיו</button>
         <button class="btn rt-del" @click="rtDelete()" aria-label="מחיקת השגרה" title="מחיקת השגרה" x-html="rtIcon('trash')"></button>
       </div>
     </div>
-    <p class="rt-hint sm muted" x-text="(RT_MODES.find(m => m[0]===rt.cur.mode) || [])[2]"></p>
   </div>
   <div class="rt-col">
       <!-- a plan that waits for the owner: first thing on the page -->

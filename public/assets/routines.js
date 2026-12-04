@@ -1,6 +1,6 @@
 /* THE "שגרות" SCREEN (lib/routines.js, docs/ROUTINES.md): the owner's standing jobs for the assistant.
    The list shows each routine with its trigger, mode and last result; "שגרה חדשה" opens a routine page where the owner and Alex set it up in
-   the routine's own chat (scope 'routine:ID'). The page shows the spec Alex wrote, the work mode (the owner's choice), on / off, run now and the runs log
+   the routine's own chat (scope 'routine:ID'). The page shows the spec Alex wrote, on / off (turning on starts the trial the owner reviews), run now and the runs log
    (a plan that waits for the owner is approved or rejected right there). Merged into the Alpine app by app.js like approvals.js. */
 (function () {
   const IC = {
@@ -33,7 +33,6 @@
     methods: {
       rtIcon(k) { return svg(k); },
       rtRunHe(s) { return RUN_HE[s] || s; },
-      RT_MODES: [['auto', 'אוטומטי', 'אלכס עובד לבד; הכול נרשם בדף הזה'], ['first', 'אישור ראשון', 'בריצה הראשונה אלכס מציג תוכנית ומחכה לאישור שלך; אחר כך לבד'], ['ask', 'אישור תמיד', 'לפני כל ריצה אלכס מציג תוכנית ומחכה לאישור שלך']],
       RT_STEP: { filter: ['סינון', 'filter'], save: ['שמירה ל-Drive', 'folder'], sheet: ['גיליון', 'sheet'], task: ['משימה', 'task'] },
       // THE CHAIN of steps: shown in order; one step at a time is edited (rt.edit), a new one is a draft at the end until it is saved
       rtSteps() { return (this.rt.cur && this.rt.cur.steps) || []; },
@@ -142,7 +141,6 @@
         if (!v) { el.value = c.name; return; }
         if (v !== c.name) await this.rtSet({ title: v });
       },
-      async rtMode(m) { if (this.rt.cur && this.rt.cur.mode !== m) await this.rtSet({ mode: m }); },
       async rtToggle() {
         const c = this.rt.cur; if (!c || this.rt.busy) return;
         if (c.status !== 'active' && !c.ready) { this.toast('קודם להוסיף שלב: מה השגרה עושה'); this.rtStepAdd(); return; }

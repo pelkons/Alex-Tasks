@@ -40,20 +40,15 @@ The spec:
 
 ## Who decides what
 
-The **owner** chooses the work mode and turns the routine on or off (the buttons on the page; the assistant only when he says so in that chat):
+The **owner** turns the routine on or off (the buttons on the page; the assistant only when he says so in that chat). There is ONE way of work (his rule,
+2026-12-04; no mode to choose, the `mode` column is always `auto`): a trial he reviews line by line, then automatic.
 
-| Mode | What a run does |
-|---|---|
-| אוטומטי (`auto`) | The work, straight away. |
-| אישור ראשון (`first`) | The first run only plans and waits for his "כן, לבצע"; after that run worked the mode becomes `auto`. |
-| אישור תמיד (`ask`) | Every run plans and waits. |
-
-**The trial** (any mode, until one run was approved and done: `approved_runs` = 0). Turning the routine on asks for a run at once. The trial takes at most
+**The trial** (until one run was approved and done: `approved_runs` = 0; the only run that plans and waits). Turning the routine on asks for a run at once. The trial takes at most
 15 collected mails (`TRIAL_N`; the rest stays in the inbox), decides on them as for real and does nothing. The page lists every line (save, sheet row, task,
 DO, and the skipped mails under "דילגתי") with ✓ / ✗ and a box "תיקונים". "לתקן ולנסות שוב" (`POST /api/routines/:id/review`, `routines.revise`): the run
 becomes `revised` with the review stored, its outcomes are dropped, its mail goes back to the inbox, the text becomes the last step (`do`), and a new trial runs
 at once with the review in its prompt (`trialNote`: the lines marked wrong, a wrong skip means "handle it"). With nothing marked ✗ and no text, the button is
-"הכול מתאים, להפעיל": the ordinary yes, the code does the plan, and the routine runs in its mode from then on.
+"הכול מתאים, להפעיל": the ordinary yes, the code does the plan, and the routine works automatically from then on. His "no" on the card rejects the trial.
 
 **The assistant decides, the code does** (the owner's first rule). Every run starts with a read-only pass (trigger `routine_plan`: the server refuses
 every non-GET call of the assistant except the read-only POSTs `drive/list|read|search`, `sheets/read`, and every chat message). Its final answer is lines
@@ -71,7 +66,7 @@ Then, before anything is done:
 3. `checkActions` drops what does not fit the steps: a file that is not that mail's own, a folder outside the save step's folder, a sheet that is not the
    step's sheet, an empty row; a file already in that folder is not saved again. The dropped ones are listed on the page and counted on the card.
 
-In a plan run (`first` before its first approved run, `ask` always) the code builds the owner's short card (`planCard`: folders with counts, sheet rows,
+In the trial (the plan run) the code builds the owner's short card (`planCard`: folders with counts, sheet rows,
 skipped mail, questions, "נדחו N"; no ids, no markdown) and keeps the decisions in `routine_runs.decisions`; the lines are under "פירוט" on the page. "yes"
 lets the next tick carry out exactly those decisions, with no model at all; "no" rejects them. In a working run the code carries them out straight away.
 
@@ -117,7 +112,7 @@ Without the bridge (`~/.config/mesimot/jev.env`) or with no answer, the verdict 
 
 ## The report (on the page, never sent)
 
-Nothing about routines is sent to the chat. That covers the run errors, the failed checks and the summaries. The page shows everything; the only exception is the plan confirmation card of the "first" and "ask" modes. The tab's badge counts the plans that wait and the open disputes.
+Nothing about routines is sent to the chat. That covers the run errors, the failed checks and the summaries. The page shows everything; the only exception is the trial's confirmation card. The tab's badge counts the plans that wait and the open disputes.
 
 The routine's page has a "דוח" section for 7 or 30 days. It shows:
 
@@ -140,7 +135,7 @@ typed (`USER_ENTERED`). The Google Cloud project of the Drive connection needs t
 |---|---|
 | `GET /api/routines`, `GET /api/routines/:id`, `GET /api/routines/:id/runs` | anyone signed in |
 | `POST /api/routines`, `POST /api/routines/:id/status`, `/run`, `/restore`, `DELETE /api/routines/:id` | the owner (his session, the CLI by hand, or the assistant in his chat) |
-| `PATCH /api/routines/:id` | the spec; `mode` / `status` only the owner; in a routine run only `state` |
+| `PATCH /api/routines/:id` | the spec; `status` only the owner; in a routine run only `state` |
 | `POST /api/sheets/create|read|append|update` | read any run; write the owner's chat or a routine run |
 
 Tests: `test/routines.test.js`, the sheets part of `test/drive-google.test.js`.

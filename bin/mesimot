@@ -108,7 +108,7 @@ const USAGE = `mesimot <command>
   drive status [job] | save <fileid,..> [--project P --subfolder S --name N] | list [path] [--project P] | mkdir <path> | move <path> --to <folder> | rename <path> --name N | delete <path> | cancel <job>   (the owner's work folder (OneDrive...): ONLY when he asks; delete asks him with a card)
   drive read <path> [--project P --offset N --max N] | search "<words>" [--project P --names-only --limit N]   (read-only, Google Drive: the text of a document, a search in the work folder)
   sheet create --name N [--project P | --dir D] [--headers "a,b,c"] | read <path>|--id ID [--project P --range "A1:F50"] | append <path>|--id ID --rows '[["..",".."]]' [--tab T] | update <path>|--id ID --range "B5:C5" --rows '[[..]]'   (Google Sheets in the work folder; writing: the owner's request or his routine)
-  routine list | show <id> | log <id> | set <id> [--title T --instructions "..." --schedule '<json>|none' --mail '<json>|none' --outputs "..." --mode auto|first|ask --status active|paused] | state <id> --text "..." | run <id>   (the owner's standing jobs "שגרות")
+  routine list | show <id> | log <id> | set <id> [--title T --instructions "..." --schedule '<json>|none' --mail '<json>|none' --outputs "..." --status active|paused] | state <id> --text "..." | run <id>   (the owner's standing jobs "שגרות")
   confirm task-delete <id> | project-delete <project> --tasks move:<project>|unassign|delete | person-delete <id> | protocol-delete <id>   (asks the owner with two buttons; his "yes" moves it to the recycle bin)
   trash list [--kind task|project|person|protocol|calendar|chat|filter] | restore <trash id> | delete <trash id> | empty   (recycle bin; delete and empty are PERMANENT: they ask the owner like confirm)
   filter list|add|preview|delete|enable|disable   (owner mail filters: --sender/--domain/--text/--regex --action delete|skip|fyi|task [--project P] [--earlier])  filter earlier <id> [--apply]
@@ -422,14 +422,14 @@ async function main() {
       if (sub === 'redo') return out(await api('POST', `/api/routines/${id}/redo`, opt.run && opt.run !== true ? { run: Number(opt.run) } : {})); // every mail it already went through, back to its inbox (owner's word)
       if (sub === 'state') { if (opt.text === undefined || opt.text === true) fail('usage: routine state <id> --text "..." (the whole text, replaces the old one)'); return out(await api('PATCH', `/api/routines/${id}`, { state: opt.text })); }
       if (sub === 'set') {
-        const b = pick(opt, ['title', 'instructions', 'outputs', 'mode']);
+        const b = pick(opt, ['title', 'instructions', 'outputs']);
         if (opt.schedule !== undefined) b.schedule = opt.schedule === true || opt.schedule === 'none' ? null : opt.schedule;
         if (opt.mail !== undefined) b.mail_rule = opt.mail === true || opt.mail === 'none' ? null : opt.mail;
         if (opt['mail-since'] !== undefined) b.mail_since = opt['mail-since'] === true || opt['mail-since'] === 'none' ? null : opt['mail-since'];
         if (opt.state !== undefined) b.state = opt.state === true ? '' : opt.state;
         if (opt.status) b.status = opt.status;
         if (opt.steps !== undefined) b.steps = opt.steps === true || opt.steps === 'none' ? [] : opt.steps;
-        if (!Object.keys(b).length) fail('usage: routine set <id> --title | --instructions | --steps \'<json array>\' | --schedule | --mail | --mail-since | --outputs | --mode | --status');
+        if (!Object.keys(b).length) fail('usage: routine set <id> --title | --instructions | --steps \'<json array>\' | --schedule | --mail | --mail-since | --outputs | --status');
         return out(await api('PATCH', `/api/routines/${id}`, b));
       }
       fail('usage: routine list | show | log | set | state | run | redo [--run <run id>]'); }

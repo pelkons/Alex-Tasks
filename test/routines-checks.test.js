@@ -185,7 +185,7 @@ test('the plan is lines the code reads: the owner gets a short card (folders and
   assert.doesNotMatch(card, /\*\*|`|#\d|10|11|12/);
   // the plan run: the card is the short one
   const { db, store, runner, rt, id, mail } = setup();
-  db.prepare("UPDATE routines SET mode='ask' WHERE id=?").run(id);
+  db.prepare("UPDATE routines SET approved_runs=0 WHERE id=?").run(id); // a trial
   rt.update(store.ownerId(), id, { steps: [{ kind: 'filter', text: 'רק דוחות ביקור' }, { kind: 'save', folder: 'בטיחות/{פרויקט}', name: '{תאריך} {נושא}' }] }, { owner: true });
   const a = mail('דוח בטיחות 1'), b = mail('בטיחות: פרסומת'); rt.scanMail();
   const file = (fid, em) => db.prepare("INSERT INTO files (id, original_name, path, source, created_at, email_id, text_status) VALUES (?, 'r.pdf', '/x', 'email', ?, ?, 'ok')").run(fid, new Date().toISOString(), em);
@@ -194,7 +194,7 @@ test('the plan is lines the code reads: the owner gets a short card (folders and
   process.env.FAKE_CLAUDE_REPLY = `נמצא דוח אחד\n#${a} SAVE 10 | בטיחות/מגדל הדוגמה | דוח.pdf\n#${a} SAVE 10 | מגדל הדוגמה/בטיחות | דוח.pdf\n#${a} SAVE 11 | בטיחות/מגדל הדוגמה | x.pdf\n#${a} done: דוח ביקור\n#${b} skip: פרסומת`;
   const rrId = await runner.runRoutine(rt.due(Date.now() + 11 * 60000)[0]);
   const c = db.prepare("SELECT * FROM confirmations WHERE kind='routine_plan'").get();
-  assert.equal(c.text.split('\n📌')[0], 'דוחות בטיחות: לבצע?\nלשמור 1 קבצים:\n• בטיחות/מגדל הדוגמה — 1\nלא רלוונטי: 1 מתוך 2 מיילים\nנדחו 2 (פירוט בדף)');
+  assert.equal(c.text.split('\n📌')[0], 'דוחות בטיחות: ניסיון, לבדוק בדף\nלשמור 1 קבצים:\n• בטיחות/מגדל הדוגמה — 1\nלא רלוונטי: 1 מתוך 2 מיילים\nנדחו 2 (פירוט בדף)');
   assert.equal(rt.runs(id)[0].summary, c.text.split('\n📌')[0].split('\n').slice(1).join('\n'));
   assert.equal(db.prepare("SELECT COUNT(*) n FROM drive_jobs").get().n, 0, 'nothing is done before the yes');
   // the owner's yes: the CODE saves exactly the approved file into the approved folder (from the root), then reads it back
@@ -250,12 +250,12 @@ test('a step is any action in words; a DO line is one allowed mesimot command th
   for (const bad of ['chat send --text x', 'drive delete a.pdf', 'trash empty', 'outbox submit 3', 'task add --title "x']) assert.ok(R.doCheck(bad).error, bad);
   const { db, store, runner, rt, id, mail } = setup();
   rt.update(store.ownerId(), id, { steps: [{ text: 'רק דוחות ביקור' }, { text: 'לקבוע ביקור הבא ביומן' }, { text: 'הערה במשימה של הפרויקט' }] }, { owner: true });
-  db.prepare("UPDATE routines SET mode='ask' WHERE id=?").run(id);
+  db.prepare("UPDATE routines SET approved_runs=0 WHERE id=?").run(id); // a trial
   const a = mail('דוח בטיחות 3'); rt.scanMail();
   process.env.FAKE_CLAUDE_REPLY = `ביקור אחד\n#${a} DO ביקור הבא ביומן 10/12 | mesimot calendar add --title "ביקור בקר בטיחות" --start 2026-12-10T09:00\n#${a} DO הערה במשימה 7 | note add --task 7 --text "התקבל דוח"\n#${a} DO למחוק את הדוח | drive delete "בטיחות/a.pdf"\n#${a} done: נקבע ביקור`;
   const rrId = await runner.runRoutine(rt.due(Date.now() + 11 * 60000)[0]);
   const c = db.prepare("SELECT * FROM confirmations WHERE kind='routine_plan'").get();
-  assert.equal(c.text.split('\n📌')[0], 'דוחות בטיחות: לבצע?\nפעולות (2):\n• ביקור הבא ביומן 10/12\n• הערה במשימה 7\nנדחו 1 (פירוט בדף)');
+  assert.equal(c.text.split('\n📌')[0], 'דוחות בטיחות: ניסיון, לבדוק בדף\nפעולות (2):\n• ביקור הבא ביומן 10/12\n• הערה במשימה 7\nנדחו 1 (פירוט בדף)');
   rt.approvePlan(rrId);
   const ran = []; runner.store.hooks.routineCli = async (argv) => { ran.push(argv); return argv[0] === 'note' ? { ok: false, error: 'task 7 not found' } : { ok: true }; };
   await runner.runRoutine(rt.due(Date.now() + 11 * 60000).find((x) => x.phase === 'exec'));
@@ -394,7 +394,7 @@ test('the trial: turned on, Alex decides on a short batch and does nothing; the 
   assert.equal(run.items[1].kind, 'skip'); assert.equal(run.items[1].key, 'k' + ids[1]);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM routine_inbox WHERE routine_id=? AND routine_run_id IS NULL').get(id).n, 2, 'a short batch: the rest waits');
   assert.equal(db.prepare('SELECT COUNT(*) n FROM drive_jobs').get().n, 0, 'nothing is done');
-  assert.match(db.prepare("SELECT text FROM confirmations WHERE kind='routine_plan'").get().text, /ניסיון ראשון/);
+  assert.match(db.prepare("SELECT text FROM confirmations WHERE kind='routine_plan'").get().text, /ניסיון, לבדוק בדף/);
   assert.match(fs.readFileSync(dump, 'utf8'), /THIS IS A TRIAL/);
   // his review: nothing marked wrong and no words is no review
   assert.throws(() => rt.revise(store.ownerId(), id, rr1, { marks: { s0: 'ok' } }), /אין תיקונים/);

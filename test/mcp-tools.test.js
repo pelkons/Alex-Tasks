@@ -171,7 +171,7 @@ const BAD = {
   sheet_read: [{ range: 'A1' }, /"path" or "id" is required/],
   sheet_write: [{ path: 'x' }, /"rows" is required/],
   routine_show: [{ id: 'x' }, /"id" must be an integer/],
-  routine_set: [{ id: 1, mode: 'fast' }, /"mode" must be one of/],
+  routine_set: [{ id: 1, status: 'fast' }, /"status" must be one of/],
   routine_run: [{}, /"id" is required/],
   style_check: [{ to: 'a' }, /"body" is required/],
   confirm: [{ kind: 'task_delete' }, /"id" is required for kind "task_delete"/],
