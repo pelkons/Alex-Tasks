@@ -201,6 +201,7 @@ test('deletion: only a confirmation card; the owner\'s yes creates a job that ca
   assert.equal(r.asked, true); assert.equal(L.db.prepare('SELECT COUNT(*) n FROM drive_jobs').get().n, 0, 'nothing to do before yes');
   const card = L.db.prepare('SELECT * FROM chat_messages WHERE confirm_id=?').get(r.confirm_id);
   assert.equal(card.text, 'האם למחוק מ-OneDrive את "מגדל הים/ישן.pdf"? הפריט יעבור לסל המיחזור של המחשב, ואפשר לשחזר אותו משם.');
+  assert.equal(card.author, 'claude', 'the card is Alex\'s question even when the owner\'s own call asked it: an owner bubble shows no buttons');
   assert.equal(L.confirm.get(r.confirm_id).yes_label, 'כן, למחוק');
   const no = L.drive.requestDelete(L.owner, { path: 'a.pdf' }); L.confirm.answer(L.store.ownerId(), no.confirm_id, false);
   assert.equal(L.db.prepare('SELECT COUNT(*) n FROM drive_jobs').get().n, 0);
