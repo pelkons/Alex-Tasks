@@ -63,6 +63,9 @@ test('the owner and the assistant keep the list together: his cells are final (t
   x = await call('POST', url, owner, { role: 'אדריכל', name: 'דן דוגמה' });
   assert.equal(x.statusCode, 201); assert.equal(x.json().person_id, r1.person_id, 'the same name is the same person');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM people WHERE name_he='דן דוגמה'").get().n, 1);
+  // rows the assistant adds in a chat run ("fill the list") are the assistant's, not his
+  x = await call('POST', url, agent(run('chat')), { role: 'מודד', name: 'גל מדידות' });
+  assert.equal(x.statusCode, 201); assert.deepEqual(x.json().owner_fields, []);
   // an empty row is the owner's start of a row on the page; the assistant's is refused
   assert.equal((await call('POST', url, owner, {})).statusCode, 201);
   assert.equal((await call('POST', url, agent(mail), {})).statusCode, 400);
@@ -71,8 +74,8 @@ test('the owner and the assistant keep the list together: his cells are final (t
   assert.equal((await call('DELETE', `/api/consultants/${r1.id}`, agent(run('chat')))).statusCode, 400);
   assert.equal((await call('DELETE', `/api/consultants/${r1.id}`, owner)).statusCode, 200);
   const rows = (await call('GET', url, owner)).json().rows;
-  assert.deepEqual(rows.map((r) => r.role), ['אדריכל', '']);
-  assert.equal((await call('GET', `/api/projects/${p.id}/page`, owner)).json().consultants_count, 2);
+  assert.deepEqual(rows.map((r) => r.role), ['אדריכל', 'מודד', '']);
+  assert.equal((await call('GET', `/api/projects/${p.id}/page`, owner)).json().consultants_count, 3);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM events WHERE entity='consultant' AND processed_at IS NULL").get().n, 0, 'a log only: no run is woken');
   // "who is the architect?": the list answers first
   const who = (await call('GET', `/api/projects/${p.id}/people?role=${encodeURIComponent('אדריכל')}`, owner)).json();
