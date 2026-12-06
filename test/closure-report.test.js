@@ -79,3 +79,14 @@ test('POST /api/tasks/:id/reopen: the owner reopens in one tap (an assistant clo
   const again = (await app.inject({ method: 'POST', url: `/api/tasks/${t.id}/reopen`, headers: await app.ownerH() })).json();
   assert.equal(again.already_open, true);
 });
+
+test('mail intake stopped (Outlook closed on the connector computer): a chat run is told, so a missing mail is explained, not denied', () => {
+  const db = open(':memory:'); createStore(db); const runner = createRunner(db);
+  db.prepare("INSERT INTO emails (message_id, from_addr, subject, received_at, body_text) VALUES ('m1','x@example.test','נושא','2026-12-05T19:29:00Z','גוף')").run();
+  db.prepare("INSERT INTO connector_devices (name, token_sha, created_at, hb_at, hb_outlook_ok, role) VALUES ('PC1','x',?,?,1,'active')").run(new Date().toISOString(), new Date().toISOString());
+  assert.doesNotMatch(runner.buildPrompt('chat', [], []), /MAIL INTAKE IS STOPPED/, 'Outlook open: no note');
+  db.prepare('UPDATE connector_devices SET hb_outlook_ok=0').run();
+  const p = runner.buildPrompt('chat', [], []);
+  assert.match(p, /MAIL INTAKE IS STOPPED: Outlook is closed on the computer "PC1"\. The newest mail in the system came in at 05\/12\/2026 21:29/);
+  assert.doesNotMatch(runner.buildPrompt('import', [], []), /MAIL INTAKE IS STOPPED/);
+});

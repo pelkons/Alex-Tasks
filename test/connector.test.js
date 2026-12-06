@@ -101,7 +101,7 @@ test('watchdog: Outlook closed or paused in work hours is told once, recovery on
   const wed10 = Date.parse('2026-12-02T08:00:00Z'); const fri10 = Date.parse('2026-12-04T08:00:00Z');
   const beat = (at, b) => { L.connector.heartbeat(j.device_id, { computer_name: 'OFFICE', ...b }); L.db.prepare('UPDATE connector_devices SET hb_at=? WHERE id=?').run(new Date(at).toISOString(), j.device_id); };
   beat(fri10, { outlook_ok: false }); assert.deepEqual(await wd.checkDevices(fri10), {}); assert.equal(tg.length, 0, 'Friday: nothing');
-  beat(wed10, { outlook_ok: false }); assert.equal((await wd.checkDevices(wed10)).alerted, true); assert.match(tg[0], /OFFICE.*Outlook סגור/);
+  beat(wed10, { outlook_ok: false }); assert.equal((await wd.checkDevices(wed10)).alerted, true); assert.match(tg[0], /המיילים לא נקלטים: Outlook סגור במחשב OFFICE/);
   await wd.checkDevices(wed10 + 60000); assert.equal(tg.length, 1, 'once');
   beat(wed10 + 600000, { outlook_ok: true }); assert.equal((await wd.checkDevices(wed10 + 600000)).recovered, true); assert.equal(tg.length, 2);
   beat(wed10 + 900000, { outlook_ok: true, paused_send: true }); await wd.checkDevices(wed10 + 900000); assert.match(tg[2], /שליחת המיילים מושהית/);
