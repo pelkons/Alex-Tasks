@@ -526,8 +526,9 @@ function app() {
 
     // ---------- filters / navigation helpers
     async setFilter(k, v) { this.filters[k] = v; await this.loadTasks(); },
-    filterByProject(id) { this.filters = { q: '', project: id, assignee: null, status: null, requester: null, priority: null, group: this.filters.group }; this.go('/tasks'); },
-    filterByAssignee(id) { this.filters = { q: '', project: null, assignee: id, status: null, requester: null, priority: null, group: this.filters.group }; this.go('/tasks'); },
+    // a project's / a person's "משימות" button: the task list filtered to it (the new task view has its own project filter and search; all segments)
+    filterByProject(id) { this.filters = { q: '', project: id, assignee: null, status: null, requester: null, priority: null, group: this.filters.group }; if (this.tvOn()) { this.tv.seg = 'all'; this.tv.q = ''; this.tvSetProj(String(id)); if (this.tv.proj !== String(id)) this.tvSetProj(String(id)); } this.go('/tasks'); },
+    filterByAssignee(id) { this.filters = { q: '', project: null, assignee: id, status: null, requester: null, priority: null, group: this.filters.group }; if (this.tvOn()) { const p = (this.boot.people || []).find((x) => x.id === id); this.tv.seg = 'all'; this.tv.q = p ? p.name_he : ''; if (this.tv.proj) this.tvSetProj(this.tv.proj); } this.go('/tasks'); },
     // THE LIST STAYS WHERE IT WAS: the row of the task you open is remembered with its place on the screen; when you come back that row is put at the same
     // place again, also when something above it loaded meanwhile (attention cards, a refreshed list), until you scroll yourself
     listScroller() { const m = document.querySelector('.pane-list'); return m && m.offsetParent !== null && m.scrollHeight > m.clientHeight + 2 && getComputedStyle(m).overflowY !== 'visible' ? m : null; },
