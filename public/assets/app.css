@@ -2542,3 +2542,24 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .rt-it.m-no .rt-itx b { text-decoration: line-through; opacity: .7; }
 .rt-fix { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border-radius: 8px; border: 1px solid var(--border); font: inherit; resize: vertical; background: transparent; color: inherit; }
 .rt-trial .btn.primary { width: 100%; }
+
+/* THE CONSULTANTS LIST (/projects/:id/consultants): a plain table, every cell editable in place; it scrolls sideways on a phone */
+.cs-h { font-size: 1.25rem; margin: 0; }
+.cs-n { display: inline-block; min-width: 20px; margin-inline-start: 6px; padding: 0 6px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); font-size: .78rem; line-height: 20px; text-align: center; }
+.cs-wrap { overflow-x: auto; margin: 12px 0 90px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.cs-t { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.cs-t th { position: sticky; top: 0; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: .82rem; text-align: start; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.cs-t td { padding: 0; border-bottom: 1px solid var(--border); vertical-align: middle; cursor: text; }
+.cs-t tbody tr:last-child td { border-bottom: 0; }
+.cs-t td + td, .cs-t th + th { border-inline-start: 1px solid var(--border); }
+.cs-v { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 6px 10px; }
+.cs-t td.ed { box-shadow: inset 0 0 0 2px var(--primary); }
+.cs-t input { width: 100%; min-width: 0; min-height: 42px; padding: 6px 10px; border: 0; background: transparent; color: inherit; font: inherit; outline: none; }
+.cs-t .c-role { min-width: 105px; font-weight: 600; } .cs-t .c-name { min-width: 115px; } .cs-t .c-company { min-width: 115px; }
+.cs-t .c-phone { min-width: 135px; white-space: nowrap; } .cs-t .c-email { min-width: 170px; } .cs-t .c-notes { min-width: 130px; }
+.cs-t .c-x { width: 40px; min-width: 40px; cursor: default; }
+.cs-ln { display: inline-flex; flex: none; width: 28px; height: 28px; align-items: center; justify-content: center; border-radius: 8px; color: var(--primary); margin-inline-start: auto; }
+.cs-ln svg, .cs-del svg { width: 16px; height: 16px; }
+.cs-del { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.cs-del:hover { color: var(--danger); background: var(--danger-soft); }
+.cs-empty { padding: 16px; margin: 0; }

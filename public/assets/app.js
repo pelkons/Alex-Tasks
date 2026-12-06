@@ -77,7 +77,7 @@ function app() {
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
     wz: { st: null, step: 'profile', form: { name_he: '', name_en: '', emails: '', role: '', company: '', timezone: '', assistant_he: 'אלכס', assistant_en: 'Alex' }, formLoaded: false, busy: '', env: {}, story: '', proj: '', projRes: '', tgToken: '', timer: null }, tg: { code: null, link: '', busy: false, poll: null }, an: null, anEst: null, cg: null, setupBrief: null,
-    pp: null, ppErr: '', ppSearch: { q: '', results: [] }, pjSumOpen: false, pjEdit: null, pjAddProc: false, pjFq: '', pjHist: false, pjMore: {}, pjClosedMap: (() => { try { return JSON.parse(localStorage.getItem('pjClosed') || '{}'); } catch (e) { return {}; } })(), projQ: '', pjDrag: null, showNewProj: false, kNote: '', menuOpen: false,
+    pp: null, cs: { rows: [], cols: [], edit: null }, ppErr: '', ppSearch: { q: '', results: [] }, pjSumOpen: false, pjEdit: null, pjAddProc: false, pjFq: '', pjHist: false, pjMore: {}, pjClosedMap: (() => { try { return JSON.parse(localStorage.getItem('pjClosed') || '{}'); } catch (e) { return {}; } })(), projQ: '', pjDrag: null, showNewProj: false, kNote: '', menuOpen: false,
 
     async init() {
       // the copy buttons inside chat messages (chatHtml): one listener for every chat on every screen
@@ -171,6 +171,7 @@ function app() {
       let m;
       if ((m = /^\/task\/(\d+)$/.exec(path))) return { name: 'task', id: +m[1] };
       if ((m = /^\/projects\/(\d+)$/.exec(path))) return { name: 'projects', id: +m[1] };
+      if ((m = /^\/projects\/(\d+)\/consultants$/.exec(path))) return { name: 'projects', id: +m[1], sub: 'consultants' }; // the project's consultants list
       if ((m = /^\/email\/(\d+)$/.exec(path))) return { name: 'email', id: +m[1] };
       if (path === '/projects') return { name: 'projects', id: null };
       if (path === '/people') return { name: 'people', id: null };
@@ -255,7 +256,7 @@ function app() {
             let last = null; try { last = +localStorage.getItem('lastProject') || null; } catch (e) {}
             if (last && window.matchMedia('(min-width: 900px)').matches && this.boot.projects.some((p) => p.id === last)) { return this.go('/projects/' + last, true); }
             this.pp = null;
-          } else { window.scrollTo(0, 0); await this.loadProjectPage(r.id); }
+          } else { window.scrollTo(0, 0); await this.loadProjectPage(r.id); if (r.sub === 'consultants') await this.csLoad(r.id); }
         } else await this.loadBoot();
       }
     },
@@ -932,6 +933,16 @@ function app() {
     async saveSummary(v) {
       try { await this.api('PATCH', '/api/projects/' + this.pp.project.id, { summary: v }); this.toast('נשמר'); await this.loadProjectPage(this.pp.project.id, true); } catch (e) { this.fail(e); }
     },
+    // THE CONSULTANTS LIST "רשימת יועצים" (lib/consultants.js): a table the owner edits cell by cell; Alex fills it from the mail; a cell he wrote stays his
+    async csLoad(id) { if (this.cs.pid !== id) { this.cs.rows = []; this.cs.edit = null; this.cs.pid = id; } try { const d = await this.api('GET', `/api/projects/${id}/consultants`); if (this.route.id === id) { this.cs.rows = d.rows; this.cs.cols = d.columns; } } catch (e) { this.fail(e); } },
+    csEdit(r, c) { if (this.cs.edit && this.cs.edit.id === r.id && this.cs.edit.col === c) return; this.cs.edit = { id: r.id, col: c, value: r[c] || '' }; },
+    async csSave(next) {
+      const e = this.cs.edit; if (!e) return; const r = this.cs.rows.find((x) => x.id === e.id); this.cs.edit = null;
+      if (r && (r[e.col] || '') !== e.value.trim()) { try { const n = await this.api('PATCH', `/api/consultants/${e.id}`, { [e.col]: e.value }); Object.assign(r, n); } catch (err) { this.fail(err); } }
+      if (next && r) { const i = this.cs.cols.findIndex((c) => c.key === e.col); if (i < this.cs.cols.length - 1) this.csEdit(r, this.cs.cols[i + 1].key); }
+    },
+    async csAdd() { try { const r = await this.api('POST', `/api/projects/${this.route.id}/consultants`, {}); this.cs.rows.push(r); this.pp && (this.pp.consultants_count = this.cs.rows.length); this.$nextTick(() => this.csEdit(r, 'role')); } catch (e) { this.fail(e); } },
+    async csDel(r) { if (!confirm('למחוק את השורה?')) return; try { await this.api('DELETE', `/api/consultants/${r.id}`); this.cs.rows = this.cs.rows.filter((x) => x.id !== r.id); if (this.pp) this.pp.consultants_count = this.cs.rows.length; } catch (e) { this.fail(e); } },
     async loadProjectPage(id, quiet) {
       try {
         const d = await this.api('GET', `/api/projects/${id}/page`);

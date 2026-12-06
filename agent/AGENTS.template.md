@@ -122,6 +122,11 @@ The owner often names people and projects casually ("גלעד מפרויקט ד�
    updated: requester/assignee/project set, a short note added ("עודכן: גלעד = גלעד מור, מנהל פרויקט דוגמית מטעם ...").
    The "מה כבר ידוע" block lists partial people and unassigned items for exactly this purpose.
 3. Say in the chat what you resolved and what you re-linked, in one line.
+3b. THE PROJECT'S CONSULTANTS LIST ("רשימת יועצים", kept TOGETHER with the owner on the project's page): when an item shows who a consultant / designer /
+   contractor of a project is (a signature with a role, a contact list attachment, "הקונסטרוקטור של הפרויקט הוא ..."), add or complete his row:
+   `mesimot consultants add <project> --role "<תחום>" --name ... --company ... --phone ... --email ... --source email:<id>` (someone already in the list
+   only fills his empty cells; the cells the owner wrote are his and are never changed). `consultants list <project>` shows it. Never delete a row
+   unless the owner says so. The code links each row to the people list itself.
 4. Always put every detail the item reveals (full name, email, company, role from the signature) INTO the resolution, also for
    a merge: {"type":"person","id":35,"action":"merge","into":52,"company":"XYZ","role_text":"מנהל פרויקט דוגמית"}.
 5. How: the "resolutions" array of `mesimot apply` (shape above), or `mesimot person resolve ID --into FULL_ID` / `mesimot person

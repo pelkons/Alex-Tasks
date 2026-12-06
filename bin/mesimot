@@ -108,6 +108,7 @@ const USAGE = `mesimot <command>
   drive status [job] | save <fileid,..> [--project P --subfolder S --name N] | list [path] [--project P] | mkdir <path> | move <path> --to <folder> | rename <path> --name N | delete <path> | cancel <job>   (the owner's work folder (OneDrive...): ONLY when he asks; delete asks him with a card)
   drive read <path> [--project P --offset N --max N] | search "<words>" [--project P --names-only --limit N]   (read-only, Google Drive: the text of a document, a search in the work folder)
   sheet create --name N [--project P | --dir D] [--headers "a,b,c"] | read <path>|--id ID [--project P --range "A1:F50"] | append <path>|--id ID --rows '[["..",".."]]' [--tab T] | update <path>|--id ID --range "B5:C5" --rows '[[..]]'   (Google Sheets in the work folder; writing: the owner's request or his routine)
+  consultants list <project> | add <project> [--role T --name N --company C --phone P --email E --notes "..." --source email:<id>|file:<id>] | set <row id> [same fields] | delete <row id>   (the project's "רשימת יועצים", kept with the owner: his cells stay his; delete only on his word)
   routine list | show <id> | log <id> | set <id> [--title T --instructions "..." --schedule '<json>|none' --mail '<json>|none' --outputs "..." --status active|paused] | state <id> --text "..." | run <id>   (the owner's standing jobs "שגרות")
   confirm task-delete <id> | project-delete <project> --tasks move:<project>|unassign|delete | person-delete <id> | protocol-delete <id>   (asks the owner with two buttons; his "yes" moves it to the recycle bin)
   trash list [--kind task|project|person|protocol|calendar|chat|filter] | restore <trash id> | delete <trash id> | empty   (recycle bin; delete and empty are PERMANENT: they ask the owner like confirm)
@@ -412,6 +413,14 @@ async function main() {
       if (sub === 'append') return out(await api('POST', '/api/sheets/append', { ...ref, rows: rowsOf(), ...(opt.tab ? { tab: opt.tab } : {}) }));
       if (sub === 'update') { if (!opt.range || opt.range === true) fail('usage: sheet update <path>|--id ID --range "B5:C5" --rows \'[["..",".."]]\''); return out(await api('POST', '/api/sheets/update', { ...ref, range: opt.range, rows: rowsOf() })); }
       fail('usage: sheet create | read | append | update'); }
+    case 'consultants': { // THE PROJECT'S CONSULTANTS LIST "רשימת יועצים" (lib/consultants.js): the owner and the assistant keep it together
+      const F = ['role', 'name', 'company', 'phone', 'email', 'notes', 'source'];
+      if (sub === 'list' || !sub) { if (!arg) fail('usage: consultants list <project>'); return out(await api('GET', `/api/projects/${encodeURIComponent(arg)}/consultants`)); }
+      if (sub === 'add') { if (!arg) fail('usage: consultants add <project> --role T --name N [--company C --phone P --email E --notes "..." --source email:<id>]'); return out(await api('POST', `/api/projects/${encodeURIComponent(arg)}/consultants`, pick(opt, F))); }
+      if (sub === 'set') { if (!arg) fail('usage: consultants set <row id> --role|--name|--company|--phone|--email|--notes'); const b = pick(opt, F); if (!Object.keys(b).length) fail('nothing to set'); return out(await api('PATCH', `/api/consultants/${encodeURIComponent(arg)}`, b)); }
+      if (sub === 'delete') { if (!arg) fail('usage: consultants delete <row id>'); return out(await api('DELETE', `/api/consultants/${encodeURIComponent(arg)}`)); }
+      fail('usage: consultants list|add|set|delete');
+    }
     case 'routine': { // THE OWNER'S STANDING JOBS "שגרות" (lib/routines.js): the spec is written in the routine's chat; its runs keep their notes with `state`
       const id = arg;
       if (sub === 'list' || !sub) return out(await api('GET', '/api/routines'));
