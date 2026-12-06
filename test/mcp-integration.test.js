@@ -256,13 +256,12 @@ test('the real MCP server against the real API: every tool is called for real', 
       await refused('routine_run', { id: rt.id }, /HTTP 4\d\d/);
     } else { called.add('routine_show'); called.add('routine_set'); called.add('routine_run'); assert.fail('routine create: ' + JSON.stringify(rt)); }
 
-    // the consultants list: add (the person is linked), list, delete
+    // the consultants list: add (the person is linked), list, set
     { const pr = db.prepare('SELECT id FROM projects ORDER BY id LIMIT 1').get();
       const r = (await ok('consultants', { action: 'add', project: String(pr.id), role: 'קונסטרוקטור', name: 'דן דוגמה', phone: '050-0000000' })).json;
       assert.ok(r.id && r.person_id, JSON.stringify(r));
       assert.equal((await ok('consultants', { action: 'list', project: String(pr.id) })).json.rows.length, 1);
-      await ok('consultants', { action: 'delete', id: r.id }); // here the tools run as the owner's own CLI (who may delete: test/consultants.test.js)
-      assert.equal((await ok('consultants', { action: 'list', project: String(pr.id) })).json.rows.length, 0); }
+      assert.equal((await ok('consultants', { action: 'set', id: r.id, company: 'דוגמה הנדסה' })).json.company, 'דוגמה הנדסה'); }
 
     // the assistant's own changes are logged as the assistant, like the CLI
     const actors = db.prepare("SELECT DISTINCT actor_id FROM events WHERE entity='task' AND action='create'").all();

@@ -19,7 +19,7 @@ function setup() {
   return { db, store, app, run, agent, call, p };
 }
 
-test('the owner and the assistant keep the list together: his cells stay his, a known one fills its row, only he deletes; every name is a person', async () => {
+test('the owner and the assistant keep the list together: his cells are final (the assistant suggests, he answers), a known one fills its row, only he deletes; every name is a person', async () => {
   const { db, app, run, agent, call, p } = setup();
   const owner = await app.ownerH();
   const url = `/api/projects/${p.id}/consultants`;
@@ -39,9 +39,26 @@ test('the owner and the assistant keep the list together: his cells stay his, a 
   x = await call('PATCH', `/api/consultants/${r1.id}`, owner, { phone: '052-7654321' });
   assert.equal(x.statusCode, 200, x.body); assert.deepEqual(x.json().owner_fields, ['phone']);
   assert.ok(JSON.parse(db.prepare('SELECT phones FROM people WHERE id=?').get(r1.person_id).phones).some((ph) => ph.replace(/\D/g, '').endsWith('527654321')));
-  // the assistant may not overwrite his cell; other cells it may
-  x = await call('PATCH', `/api/consultants/${r1.id}`, agent(mail), { phone: '050-1234567', company: 'דוגמה הנדסה בע"מ' });
-  assert.equal(x.json().phone, '052-7654321'); assert.deepEqual(x.json().kept_owner, ['טלפון']); assert.equal(x.json().company, 'דוגמה הנדסה בע"מ');
+  // the assistant may not overwrite his cell: its value becomes a suggestion; other cells it may change
+  x = await call('PATCH', `/api/consultants/${r1.id}`, agent(mail), { phone: '050-1234567', company: 'דוגמה הנדסה בע"מ', source: 'email:9' });
+  assert.equal(x.json().phone, '052-7654321'); assert.deepEqual(x.json().suggested, ['טלפון']); assert.equal(x.json().company, 'דוגמה הנדסה בע"מ');
+  assert.equal(x.json().suggest.phone.value, '050-1234567'); assert.equal(x.json().suggest.phone.source, 'email:9');
+  // only the owner on the page answers; no: never suggested again
+  assert.equal((await call('POST', `/api/consultants/${r1.id}/answer`, agent(run('chat')), { col: 'phone', yes: false })).statusCode, 403);
+  x = await call('POST', `/api/consultants/${r1.id}/answer`, owner, { col: 'phone', yes: false });
+  assert.equal(x.statusCode, 200, x.body); assert.deepEqual(x.json().suggest, {}); assert.equal(x.json().phone, '052-7654321');
+  x = await call('PATCH', `/api/consultants/${r1.id}`, agent(mail), { phone: '050-1234567' });
+  assert.deepEqual(x.json().suggest, {}, 'a rejected value is not suggested again');
+  // another one, accepted: the value is his now (still his cell)
+  x = await call('PATCH', `/api/consultants/${r1.id}`, agent(mail), { phone: '054-1111111' });
+  assert.equal(x.json().suggest.phone.value, '054-1111111');
+  x = await call('POST', `/api/consultants/${r1.id}/answer`, owner, { col: 'phone', yes: true });
+  assert.equal(x.json().phone, '054-1111111'); assert.deepEqual(x.json().owner_fields, ['phone']); assert.deepEqual(x.json().suggest, {});
+  assert.equal((await call('POST', `/api/consultants/${r1.id}/answer`, owner, { col: 'phone', yes: true })).statusCode, 404, 'nothing left to answer');
+  // his own edit of the cell answers a pending suggestion
+  await call('PATCH', `/api/consultants/${r1.id}`, agent(mail), { phone: '053-2222222' });
+  x = await call('PATCH', `/api/consultants/${r1.id}`, owner, { phone: '054-1111111' });
+  assert.deepEqual(x.json().suggest, {});
   // the owner adds a row of his own, with an existing person: linked, not duplicated
   x = await call('POST', url, owner, { role: 'אדריכל', name: 'דן דוגמה' });
   assert.equal(x.statusCode, 201); assert.equal(x.json().person_id, r1.person_id, 'the same name is the same person');
@@ -49,10 +66,10 @@ test('the owner and the assistant keep the list together: his cells stay his, a 
   // an empty row is the owner's start of a row on the page; the assistant's is refused
   assert.equal((await call('POST', url, owner, {})).statusCode, 201);
   assert.equal((await call('POST', url, agent(mail), {})).statusCode, 400);
-  // delete: never the assistant on its own; the owner (page, or his word in the chat) yes
+  // delete: never the assistant (not even in the chat); only the owner on the page
   assert.equal((await call('DELETE', `/api/consultants/${r1.id}`, agent(mail))).statusCode, 400);
-  const chat = run('chat');
-  assert.equal((await call('DELETE', `/api/consultants/${r1.id}`, agent(chat))).statusCode, 200);
+  assert.equal((await call('DELETE', `/api/consultants/${r1.id}`, agent(run('chat')))).statusCode, 400);
+  assert.equal((await call('DELETE', `/api/consultants/${r1.id}`, owner)).statusCode, 200);
   const rows = (await call('GET', url, owner)).json().rows;
   assert.deepEqual(rows.map((r) => r.role), ['אדריכל', '']);
   assert.equal((await call('GET', `/api/projects/${p.id}/page`, owner)).json().consultants_count, 2);

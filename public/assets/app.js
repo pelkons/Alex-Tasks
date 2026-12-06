@@ -77,7 +77,7 @@ function app() {
     emailView: null, emailErr: '', mailThreadOpen: null, _emailTpl: null,
     mail: { f: { q: '', folder: 'all', project: '', person: '', personName: '', from: '', to: '', att: false, linked: '', archive: '1', noise: '', mode: 'threads' }, range: '', pq: '', sug: [], showF: false, items: [], next: null, total: null, newCount: 0, since: null, capped: false, loading: false, loaded: false, err: '', openId: null, open: {}, sub: {}, seq: 0, urlKey: null, visited: false, scroll: 0 },
     wz: { st: null, step: 'profile', form: { name_he: '', name_en: '', emails: '', role: '', company: '', timezone: '', assistant_he: 'אלכס', assistant_en: 'Alex' }, formLoaded: false, busy: '', env: {}, story: '', proj: '', projRes: '', tgToken: '', timer: null }, tg: { code: null, link: '', busy: false, poll: null }, an: null, anEst: null, cg: null, setupBrief: null,
-    pp: null, cs: { rows: [], cols: [], edit: null }, ppErr: '', ppSearch: { q: '', results: [] }, pjSumOpen: false, pjEdit: null, pjAddProc: false, pjFq: '', pjHist: false, pjMore: {}, pjClosedMap: (() => { try { return JSON.parse(localStorage.getItem('pjClosed') || '{}'); } catch (e) { return {}; } })(), projQ: '', pjDrag: null, showNewProj: false, kNote: '', menuOpen: false,
+    pp: null, cs: { rows: [], cols: [], edit: null, open: null }, ppErr: '', ppSearch: { q: '', results: [] }, pjSumOpen: false, pjEdit: null, pjAddProc: false, pjFq: '', pjHist: false, pjMore: {}, pjClosedMap: (() => { try { return JSON.parse(localStorage.getItem('pjClosed') || '{}'); } catch (e) { return {}; } })(), projQ: '', pjDrag: null, showNewProj: false, kNote: '', menuOpen: false,
 
     async init() {
       // the copy buttons inside chat messages (chatHtml): one listener for every chat on every screen
@@ -942,6 +942,8 @@ function app() {
       if (next && r) { const i = this.cs.cols.findIndex((c) => c.key === e.col); if (i < this.cs.cols.length - 1) this.csEdit(r, this.cs.cols[i + 1].key); }
     },
     async csAdd() { try { const r = await this.api('POST', `/api/projects/${this.route.id}/consultants`, {}); this.cs.rows.push(r); this.pp && (this.pp.consultants_count = this.cs.rows.length); this.$nextTick(() => this.csEdit(r, 'role')); } catch (e) { this.fail(e); } },
+    csSugs(r) { const s = r.suggest || {}; return this.cs.cols.filter((c) => s[c.key]).map((c) => ({ col: c.key, label: c.label, value: s[c.key].value })); },
+    async csAnswer(r, col, yes) { try { const n = await this.api('POST', `/api/consultants/${r.id}/answer`, { col, yes }); const i = this.cs.rows.findIndex((x) => x.id === r.id); if (i >= 0) this.cs.rows.splice(i, 1, n); if (!this.csSugs(n).length) this.cs.open = null; } catch (e) { this.fail(e); } },
     async csDel(r) { if (!confirm('למחוק את השורה?')) return; try { await this.api('DELETE', `/api/consultants/${r.id}`); this.cs.rows = this.cs.rows.filter((x) => x.id !== r.id); if (this.pp) this.pp.consultants_count = this.cs.rows.length; } catch (e) { this.fail(e); } },
     async loadProjectPage(id, quiet) {
       try {
