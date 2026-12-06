@@ -25,6 +25,8 @@ test('the daily report: not on Friday, not before 16:15; the sweep at 16:15, the
   const run = db.prepare("INSERT INTO claude_runs (started_at, trigger) VALUES (?, 'email')").run(new Date().toISOString()).lastInsertRowid;
   store.updateTask(a, t.id, { status: 'הושלם' }); db.prepare('UPDATE events SET run_id=? WHERE entity=? AND entity_id=? AND actor_id=?').run(run, 'task', t.id, a);
   db.prepare("INSERT INTO decisions (run_id, task_id, action, reason, created_at) VALUES (?,?,'close','החשבון אושר במייל',?)").run(run, t.id, new Date().toISOString());
+  const morning = '2026-12-06T08:00:00.000Z'; // the closing happened that morning, whatever the real time of the test run (after 16:31 it would be "later than the report")
+  db.prepare('UPDATE decisions SET created_at=?').run(morning); db.prepare("UPDATE events SET created_at=? WHERE entity='task'").run(morning); db.prepare('UPDATE claude_runs SET started_at=?').run(morning);
   const cards = () => db.prepare("SELECT COUNT(*) n FROM proposal_batches WHERE kind='closed'").get().n;
   assert.equal((await runner.closureDailyOnce({ at: at('04', '16:30') })).skipped, 'not the time', 'Friday waits for Sunday');
   assert.equal((await runner.closureDailyOnce({ at: at('06', '16:00') })).skipped, 'not the time');
