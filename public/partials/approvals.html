@@ -63,7 +63,7 @@
 
         <footer class="ap-acts">
           <template x-if="ap.seg==='open'">
-            <span class="btnrow"><button class="btn primary" @click="apApprove(it)" :disabled="it.busy || apWorking(it)" data-test="ap-approve"><span x-html="apIcon('check')"></span> אישור</button><button class="btn" @click="apReject(it)" :disabled="it.busy" data-test="ap-reject"><span x-html="apIcon('x')"></span> דחייה</button></span>
+            <span class="btnrow"><button class="btn primary" @click="apApprove(it)" :disabled="it.busy || apWorking(it)" data-test="ap-approve"><span x-html="apIcon('check')"></span> אישור</button><button class="btn ap-done" x-show="it.kind!=='close'" @click="apApprove(it, null, true)" :disabled="it.busy || apWorking(it)" data-test="ap-done" title="כבר בוצע: לאשר ולסגור"><span x-html="apIcon('done')"></span> בוצע</button><button class="btn" @click="apReject(it)" :disabled="it.busy" data-test="ap-reject"><span x-html="apIcon('x')"></span> דחייה</button></span>
           </template>
           <template x-if="ap.seg==='rejected'"><button class="btn small" @click="apRestore(it)" data-test="ap-restore"><span x-html="apIcon('undo')"></span> שחזור</button></template>
           <template x-if="ap.seg==='done' && it.result_task_id"><a class="btn small ghost" :href="'/task/'+it.result_task_id" @click.prevent="go('/task/'+it.result_task_id)" x-text="'#'+it.result_task_id"></a></template>

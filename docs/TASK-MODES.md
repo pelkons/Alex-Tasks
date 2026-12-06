@@ -24,6 +24,8 @@ The owner chooses how much the assistant may do with tasks on its own (Settings 
   run (`POST /api/notes`, `POST /api/tasks/:id/notes`) are held the same way.
 - Approving: a new task is created with the card's fields (the owner's priority is locked); "צרף" merges the card into a similar open
   task (its mails are linked, the wording becomes a note); updates and closures are applied as the owner's act.
+- "בוצע" (new-task and update cards): the owner says it is already done: the card is approved and the task closed at once
+  (`POST /api/approvals/:id/done`, owner only).
 - Rejecting teaches: a later new-task proposal from the same sender that looks like a rejected one (same thread, or title word overlap
   ≥ 0.5) is filed as rejected at once, with the reason. A rejected closure is not proposed again on the same evidence. Restoring a card
   forgets the rule.

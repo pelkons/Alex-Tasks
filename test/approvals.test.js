@@ -159,3 +159,21 @@ test('semi mode: the assistant\'s note outside a chat run waits as an update car
   const c = await app.inject({ method: 'POST', url: `/api/tasks/${t.id}/notes`, headers: bearer, payload: { text: 'הבעלים ביקש לרשום' } });
   assert.equal(c.statusCode, 201, c.body);
 });
+
+test('"בוצע" on a card: the new task is made and closed at once, an update is applied and its task closed; the assistant cannot', async () => {
+  const { store, app, p, mail, run, finish } = setup('semi');
+  const t = store.createTask(store.ownerId(), { title: 'לתאם ביקור יועץ', project: p.id });
+  const m = mail('dan@example.com', 'עדכון'); run();
+  const r = await app.inject({ method: 'POST', url: '/api/apply', headers: bearer, payload: { email: m, new_tasks: [{ title: 'לשלוח פרוטוקול ליועצים', project: p.id }], decisions: [{ task: t.id, action: 'update', reason: 'הביקור נקבע', due_date: '2026-12-20' }] } });
+  assert.equal(r.statusCode, 200, r.body); finish();
+  const h = await app.ownerH();
+  const items = (await app.inject({ method: 'GET', url: '/api/approvals', headers: h })).json().items;
+  const nw = items.find((x) => x.kind === 'new'); assert.ok(nw, JSON.stringify(items));
+  assert.equal((await app.inject({ method: 'POST', url: `/api/approvals/${nw.id}/done`, headers: bearer })).statusCode, 403);
+  const d = await app.inject({ method: 'POST', url: `/api/approvals/${nw.id}/done`, headers: h, payload: {} });
+  assert.equal(d.statusCode, 200, d.body); assert.equal(d.json().status, 'approved'); assert.match(d.json().result, /נסגרה כבוצעה/);
+  const nt = store.getTask(d.json().result_task_id); assert.equal(nt.title, 'לשלוח פרוטוקול ליועצים'); assert.equal(nt.status_closed, 1); assert.equal(nt.source_email_id, m);
+  const up = items.find((x) => x.kind === 'update');
+  assert.ok(up, 'an update card'); { const u = await app.inject({ method: 'POST', url: `/api/approvals/${up.id}/done`, headers: h, payload: {} }); assert.equal(u.statusCode, 200, u.body); assert.equal(store.getTask(t.id).status_closed, 1); }
+  assert.equal((await app.inject({ method: 'POST', url: `/api/approvals/${nw.id}/done`, headers: h, payload: {} })).statusCode, 400, 'decided already');
+});

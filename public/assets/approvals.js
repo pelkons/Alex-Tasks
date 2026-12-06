@@ -5,6 +5,7 @@
 (function () {
   const IC = {
     check: '<path d="M20 6 9 17l-5-5"/>',
+    done: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     send: '<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
@@ -39,16 +40,16 @@
       },
       apSetText(it, key, val) { clearTimeout(it['_t' + key]); it['_t' + key] = setTimeout(() => this.apSet(it, key, val), 600); },
       apDrop(it) { this.ap.items = this.ap.items.filter((x) => x.id !== it.id); },
-      async apApprove(it, mergeInto) {
+      async apApprove(it, mergeInto, doneToo) {
         if (it.busy) return; it.busy = true;
         try {
           const body = mergeInto ? { merge_into: mergeInto } : {};
           if (it.kind === 'new' && !mergeInto) Object.assign(body, { title: it.fields.title, description: it.fields.description });
           if (it.kind !== 'new') { clearTimeout(it._ttext); body.text = it.text || ''; }
-          const v = await this.api('POST', `/api/approvals/${it.id}/approve`, body);
+          const v = await this.api('POST', `/api/approvals/${it.id}/${doneToo ? 'done' : 'approve'}`, body);
           this.apDrop(it); this.ap.counts.open = Math.max(0, this.ap.counts.open - 1); this.ap.counts.done++;
           if (this.boot) this.boot.approvals_open = this.ap.counts.open;
-          this.toast(v.result || 'אושר'); this.loadLists && this.loadLists().catch(() => {});
+          this.toast(doneToo ? 'בוצע' : (v.result || 'אושר')); this.loadLists && this.loadLists().catch(() => {});
         } catch (e) { this.fail(e); } finally { it.busy = false; }
       },
       async apReject(it) {
