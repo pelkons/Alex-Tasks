@@ -3,6 +3,58 @@
 Newest first. Every release has an English part and a Hebrew part; the Hebrew part is what the site shows in Settings, "עדכונים".
 Write for the owner, in plain words: what changed for you, not how the code changed.
 
+## 0.1.3 - 2026-12-07
+
+### English
+- Three work modes (Settings, "מצב עבודה"): automatic, semi-automatic and manual. In semi-automatic mode every new task, update and closure the assistant wants waits for you on the new "הצעות" screen: edit the card, ask Alex to rephrase it (also by voice), merge it into a similar task, approve or reject. A rejected kind of request is not proposed again from that sender. In manual mode Alex still reads everything but only proposes closures; "make a task" on a mail opens a form he fills in.
+- A home screen: open, overdue, new today, closed this week, proposals and the week's trend; projects by load; what happened; and today's meetings, due tasks, reminders and long waits for a reply. The task list moved to its own tab, "משימות".
+- Projects: drag a project by its handle to set your own order. A project page opens with its numbers and what happened in it lately.
+- Meeting invites: ask the assistant for a meeting ("set a weekly meeting on Wednesdays at 12:30 with ...") and you get a meeting card: attendees, day and time, length, place and weekly repeat. After you tap ✅, your Outlook sends a real calendar invitation. Needs Alex Link 1.4.0 on the active computer; its installer comes with a later release.
+- Tasks close themselves: when a mail shows that a task is done, the assistant closes it with the reason, and every day at 16:30 you get one short report with a one-tap "reopen" per task. The same matter from the same person in the same project, said in other words, is recognised as one task, and duplicates are closed too.
+- A new, simpler task screen (Settings, "תצוגת משימות חדשה"): where the task came from first (the mail or your own message, with its real date), the whole history with every mail and message opening on tap, and related tasks. Tapping the open task again does nothing.
+- No invented due dates: a task gets a date only when someone asked for one. The date shown is when the mail really arrived.
+- Mail filters: delete, archive, keep facts only, or always make a task. A rule can also be applied to mail already stored; you confirm it on one card in the chat.
+- The task list has a sort menu (due date, newest, received date, importance), remembered on each device.
+- An answer about a person you asked about ends with that person's phones and emails. Machine addresses (calendar, no-reply) are never shown as a person.
+- A project chat stays inside its project. Contact details have copy buttons. A message in the chat can be sent to the developer from its menu.
+- Alex Link: a work folder for project files (save, list, move, rename), and the site learns when you delete or move mail in Outlook.
+- Smaller things: the Antigravity CLI replaces Gemini CLI, new icons, and rarely used assistant instructions load only when needed.
+- Routines ("שגרות"): standing jobs you describe in your own words, step by step (for example: save the safety files from mail into the project folders and add a row to a sheet). They run on new mail or on a schedule, can include old mail from a date you choose, and work with Google Sheets and the work folder. When you turn a routine on, Alex first makes a trial on 15 mails and does nothing: you mark each line fits / does not fit and write corrections; real work starts after "all fits". Reports stay on the routine's page, not in the chat.
+- Consultants list ("רשימת יועצים") in every project: one table you and Alex keep together. Alex fills it from the mail; what you write is final, and Alex can only suggest a change to your cell with a small button at the end of the row. Only you delete rows.
+- Proposals: a "בוצע" button approves the card and closes the task at once. All fields on the card have the same height.
+- Task list and task page: a delete button (to the recycle bin, with undo).
+- Files: on the phone a PDF opens in a full-screen viewer; on a wide screen it opens beside the list in the chat's place. A task page shows its files and its mails' files.
+- The Mail tab shows the attachments under the mail header.
+- Pop-up messages stay long enough to read, and a tap closes them.
+- Answers in the chat come faster, and a new message from you stops the assistant's self-check of the previous answer.
+- If mail stops arriving from Outlook, you get a clear alert.
+- The top bar: a reload button, and the theme button shows a sun in light mode and a moon in dark mode. A new font for the Alex Tasks name.
+
+### עברית
+- שלושה מצבי עבודה (הגדרות, "מצב עבודה"): אוטומטי, חצי אוטומטי וידני. בחצי אוטומטי כל משימה חדשה, עדכון וסגירה שהעוזר רוצה לעשות מחכים לך במסך החדש "הצעות": עורכים את הכרטיס, מבקשים מאלכס לנסח מחדש (גם בקול), מצרפים למשימה דומה, מאשרים או דוחים. בקשה מסוג שנדחה לא תוצע שוב מאותו שולח. במצב ידני אלכס ממשיך לקרוא הכול אבל מציע רק סגירות; "צור משימה מהמייל" פותח טופס שהוא ממלא.
+- מסך ראשי: פתוחות, באיחור, חדשות היום, נסגרו השבוע, הצעות ומגמת השבוע; פרויקטים לפי עומס; מה קרה; ופגישות היום, יעדי היום, תזכורות והמתנות ארוכות לתשובה. רשימת המשימות עברה ללשונית משלה, "משימות".
+- פרויקטים: גוררים פרויקט בידית כדי לקבוע סדר משלך. דף פרויקט נפתח עם המספרים שלו ומה קרה בו לאחרונה.
+- זימונים לפגישות: מבקשים מהעוזר פגישה ("תקבע ישיבה קבועה בימי רביעי ב-12:30 עם ...") ומקבלים כרטיס זימון: משתתפים, יום ושעה, משך, מקום וחזרה שבועית. אחרי ✅, ה-Outlook שלך שולח הזמנה אמיתית ליומן. דורש Alex Link 1.4.0 במחשב הפעיל; תוכנת ההתקנה שלו תגיע בגרסה מאוחרת יותר.
+- משימות נסגרות לבד: כשמייל מראה שמשימה בוצעה, העוזר סוגר אותה עם הסיבה, ובכל יום ב-16:30 מגיע דיווח קצר אחד עם "פתח מחדש" בלחיצה לכל משימה. אותו עניין מאותו אדם באותו פרויקט, גם במילים אחרות, מזוהה כמשימה אחת, וגם כפילויות נסגרות.
+- מסך משימות חדש ופשוט יותר (הגדרות, "תצוגת משימות חדשה"): קודם מאיפה המשימה הגיעה (המייל או ההודעה שלך, עם התאריך האמיתי), כל ההיסטוריה כשכל מייל והודעה נפתחים בלחיצה, ומשימות קשורות. לחיצה נוספת על המשימה הפתוחה לא עושה כלום.
+- בלי תאריכי יעד מומצאים: משימה מקבלת תאריך רק כשמישהו ביקש. התאריך שמוצג הוא מתי המייל באמת הגיע.
+- סינון מיילים: מחיקה, ארכיון, רק עובדות, או תמיד משימה. אפשר להחיל כלל גם על מיילים שכבר נשמרו, באישור בכרטיס אחד בצ׳אט.
+- לרשימת המשימות יש תפריט מיון (תאריך יעד, החדשות, תאריך קבלה, חשיבות), שנשמר בכל מכשיר.
+- תשובה על אדם ששאלת עליו מסתיימת בטלפונים ובמיילים שלו. כתובות של מערכות (יומן, no-reply) לא מוצגות כאדם.
+- צ׳אט של פרויקט נשאר בתוך הפרויקט. לפרטי קשר יש כפתורי העתקה. אפשר לשלוח הודעה מהצ׳אט למפתח מהתפריט שלה.
+- Alex Link: תיקיית עבודה לקבצי פרויקטים (שמירה, רשימה, העברה, שינוי שם), והאתר יודע כשמוחקים או מעבירים מייל ב-Outlook.
+- דברים קטנים: Antigravity CLI במקום Gemini CLI, אייקונים חדשים, והוראות נדירות של העוזר נטענות רק כשצריך.
+- שגרות: עבודות קבועות שמתארים במילים שלך, צעד אחר צעד (למשל: לשמור קבצי בטיחות מהמיילים בתיקיות הפרויקטים ולהוסיף שורה לגיליון). הן רצות על מייל חדש או לפי לוח זמנים, יכולות לכלול מיילים ישנים מתאריך שבוחרים, ועובדות עם Google Sheets ועם תיקיית העבודה. כשמפעילים שגרה, אלכס עושה קודם ניסיון על 15 מיילים ולא מבצע כלום: מסמנים כל שורה מתאים / לא מתאים וכותבים תיקונים; העבודה האמיתית מתחילה אחרי "הכול מתאים". הדיווחים נשארים בדף השגרה, לא בצ׳אט.
+- רשימת יועצים בכל פרויקט: טבלה אחת שאתה ואלכס מנהלים יחד. אלכס ממלא אותה מהמיילים; מה שאתה כותב הוא סופי, ואלכס יכול רק להציע שינוי בתא שלך בכפתור קטן בסוף השורה. רק אתה מוחק שורות.
+- הצעות: כפתור "בוצע" מאשר את הכרטיס וסוגר את המשימה מיד. כל השדות בכרטיס באותו גובה.
+- רשימת המשימות ודף המשימה: כפתור מחיקה (לסל המחזור, עם ביטול).
+- קבצים: בטלפון PDF נפתח בצופה על כל המסך; במסך רחב הוא נפתח ליד הרשימה במקום הצ׳אט. דף משימה מציג את הקבצים שלה ושל המיילים שלה.
+- בלשונית "דואר" הקבצים המצורפים מופיעים מתחת לכותרת המייל.
+- הודעות קופצות נשארות מספיק זמן לקרוא, ולחיצה סוגרת אותן.
+- תשובות בצ׳אט מגיעות מהר יותר, והודעה חדשה שלך עוצרת את הבדיקה העצמית של התשובה הקודמת.
+- אם המיילים מ-Outlook מפסיקים להגיע, מקבלים התראה ברורה.
+- בסרגל העליון: כפתור רענון, וכפתור המצב מציג שמש במצב בהיר וירח במצב כהה. גופן חדש לשם Alex Tasks.
+
 ## 0.1.2 - 2026-11-30
 
 ### English
