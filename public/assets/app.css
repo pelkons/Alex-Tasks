@@ -2123,7 +2123,10 @@ body[data-density="compact"] .rows .row .tno { margin-inline: 10px; }
 .ap-desc { width: 100%; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: .9rem; background: var(--surface); color: inherit; }
 .ap-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .ap-fields label { display: flex; flex-direction: column; gap: 2px; font-size: .74rem; color: var(--muted); }
-.ap-fields select, .ap-fields input { font-size: .88rem; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 0; }
+.ap-fields select, .ap-fields input { box-sizing: border-box; width: 100%; height: 44px; min-height: 44px; font-size: .88rem; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background-color: var(--surface); color: var(--text); min-width: 0; }
+.ap-fields select { padding-left: 30px; padding-right: 10px; background-position: left 10px center; }
+.ap-title { box-sizing: border-box; min-height: 44px; }
+.ap-ask { box-sizing: border-box; min-height: 48px; }
 .ap-ask { display: flex; align-items: center; gap: 4px; border: 1px dashed var(--border); border-radius: 10px; padding: 2px 4px 2px 2px; }
 .ap-ask input { flex: 1; border: 0; background: transparent; padding: 6px 8px; font-size: .88rem; color: inherit; min-width: 0; }
 .ap-ask input:focus { outline: none; }
