@@ -62,6 +62,7 @@ function app() {
     ap: MesimotApprovals.state(), ...MesimotApprovals.methods, // the "הצעות" screen (assets/approvals.js)
     rt: MesimotRoutines.state(), ...MesimotRoutines.methods, // the "שגרות" screen (assets/routines.js)
     tv: MesimotTaskView.state(), ...MesimotTaskView.methods, // the second task view (assets/taskview.js), Settings "תצוגת משימות חדשה" // web push on this device (assets/push.js)
+    themeNow: document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     ready: false, boot: { statuses: [], priorities: [], people: [], projects: [], today: '' },
     route: { name: 'dash', id: null }, dash: null, dashErr: '', dashTab: (() => { try { return localStorage.getItem('dashTab') || 'overdue'; } catch (e) { return 'overdue'; } })(), dashMore: false, dashPast: false, dashAllProj: false, dashFeedAll: false, dashHov: -1, tasks: [], overdue: [], openTasks: [], attention: [], detail: null, detailError: '',
     filters: { q: '', project: null, assignee: null, status: null, requester: null, priority: null, group: false }, showAttn: false, showFilters: false, 
@@ -2261,6 +2262,7 @@ function app() {
       const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       const next = cur === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = next;
+      this.themeNow = next;
       try { localStorage.setItem('theme', next); } catch (e) {}
     },
     async logout() {
